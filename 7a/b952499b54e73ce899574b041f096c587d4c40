@@ -1,0 +1,78 @@
+docs/product-intent/workers.md
+  s_db704365e35ef2::t_ecd3f3e01e1bb1 31
+docs/product-intent/projects.md
+  s_db704365e35ef2::t_8a50d0f81b629e 1-67
+docs/product-intent/lifecycle.md
+  s_db704365e35ef2::t_c607a80f1b71cb 13,15
+  s_db704365e35ef2::t_ba671639912db3 87-90
+  s_db704365e35ef2::t_b10c576b108114 91-94
+  s_db704365e35ef2::t_41543f7ee78405 55
+  s_db704365e35ef2::t_d270fb0b7fa2fe 58
+docs/product-intent/issues.md
+  s_db704365e35ef2::t_e22611e2675f3c 27
+docs/product-intent/reviews.md
+  s_db704365e35ef2::t_81f133bb2493cc 63
+  s_db704365e35ef2::t_bc54dd5d25b3c4 75
+  s_db704365e35ef2::t_dd62a20e8efa06 29
+  s_db704365e35ef2::t_c73d617361c50c 31
+  s_db704365e35ef2::t_ee1b4b800d03e8 17,19
+docs/product-intent/qa.md
+  s_db704365e35ef2::t_eb625f24dc8ff9 43
+  s_db704365e35ef2::t_0acba7625def22 29,31
+  s_db704365e35ef2::t_889cb672169efc 11
+  s_db704365e35ef2::t_21e51803383cce 51
+docs/product-intent/palette.md
+  s_db704365e35ef2::t_08441726be86b9 21,23
+  s_db704365e35ef2::t_8f883d70b231a8 36-39
+  s_db704365e35ef2::t_9311fb8c0e26cf 19
+docs/product-intent/README.md
+  s_db704365e35ef2::t_3e20f32a1de213 40
+docs/product-intent/tabs.md
+  s_db704365e35ef2::t_999a19b6edc60d 11
+  s_db704365e35ef2::t_488bf86ec295b5 15
+docs/product-intent/configuration.md
+  s_db704365e35ef2::t_7addf4b14896be 15
+GLOSSARY.md
+  s_db704365e35ef2::t_9bc9e1f73d0d6c 133-136
+  s_db704365e35ef2::t_63eb3d6ad28cca 107-110
+  s_db704365e35ef2::t_a96c8dc378e1d4 104
+  s_db704365e35ef2::t_5f48c9535ccbbf 126
+  s_db704365e35ef2::t_565fed0f0bb2e1 42-51
+  s_db704365e35ef2::t_c75f2124440bc9 171-172
+  s_db704365e35ef2::t_37c38c517e1486 62
+  s_db704365e35ef2::t_05e66a0f15e427 221-227
+docs/product-intent/trackers.md
+  s_db704365e35ef2::t_31e65919aa65fd 67
+docs/product-intent/orchestrator.md
+  s_db704365e35ef2::t_90fa2311225f43 64-67
+  s_db704365e35ef2::t_9fa9fd39e76771 11
+  s_db704365e35ef2::t_c2250abd5324f8 21,23
+  s_db704365e35ef2::t_78a31ce083b88b 31
+  s_db704365e35ef2::t_7e5e7a876b8287 57
+  s_db704365e35ef2::t_a7b05cd15e1fe1 29
+  s_db704365e35ef2::t_aca46d17db29c6 59
+docs/product-intent/board.md
+  s_db704365e35ef2::t_1a25db5b45d4e0 59
+  s_db704365e35ef2::t_8010bd16da29ea 83
+  s_db704365e35ef2::t_87bebc4cc57fd3 112-123
+  s_db704365e35ef2::t_6d4f363e3e9659 11
+  s_db704365e35ef2::t_3742e5530bc1e1 7
+  s_db704365e35ef2::t_a7f75759435b07 39
+  s_db704365e35ef2::t_e82254677de6e7 75
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "7ab952499b54e73ce899574b041f096c587d4c40",
+  "prompts": {},
+  "sessions": {
+    "s_db704365e35ef2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f0e1703a-90f0-4496-8f97-c7e4d4be3da4",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
