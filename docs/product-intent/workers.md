@@ -65,3 +65,7 @@ lineup opens a Worker's side pane at each start and restore of the Worker. At it
 ## PROD-WORKER-016: `lineup show` lists the files that a build Task changed
 
 `lineup show <task>` lists the files that the worktree of a build Task changed since it left the default branch. The list holds committed changes, uncommitted changes, and new files that git does not ignore. `lineup show --json` gives the list in `files`. A review Task, a QA Task, and a Task with no worktree list no files.
+
+## PROD-WORKER-017: The status line of each Worker names its Task
+
+The Claude Code status line of each Worker shows the Task ID, the current Stage, and the Project, for example `ENG-590 · Working · Billing`. The status line of a Task outside a Project shows no Project. `lineup statusline` prints the line.

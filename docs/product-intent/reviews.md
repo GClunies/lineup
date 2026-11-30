@@ -77,3 +77,7 @@ If the head of the PR moves while its review Task is in Review ready, the Task g
 ## PROD-REVIEW-019: The review summary and findings carry over to pr-explain
 
 Each review leaves a summary of the PR and its findings for the head that it read. The summary gives the what and why, the how, and the validation. `pr-review` shows the summary before the findings. When the user asks the review Worker for `/pr-explain` at that head, the page takes the summary and the findings from the review, with no new review.
+
+## PROD-REVIEW-020: The user starts the reviews that wait
+
+When a fill past the `review` threshold makes PRs wait, the Board header shows their count, for example `2 reviews wait`. The palette action Start Waiting Reviews… and `lineup reviews start` name each PR that waits. They ask the user once, and a yes starts each of those reviews past the threshold. The header line goes away when no PR waits.
