@@ -1,0 +1,23 @@
+docs/product-intent/workers.md
+  s_db704365e35ef2::t_74d70b5cdab2e9 68-71
+docs/product-intent/reviews.md
+  s_db704365e35ef2::t_4016e414ddb583 80-83
+docs/product-intent/configuration.md
+  s_db704365e35ef2::t_7666a6660090d7 64-67
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "72b8acff25625f95923b266325f79b5bc68212c7",
+  "prompts": {},
+  "sessions": {
+    "s_db704365e35ef2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f0e1703a-90f0-4496-8f97-c7e4d4be3da4",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
