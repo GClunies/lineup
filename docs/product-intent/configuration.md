@@ -12,7 +12,7 @@ A setting comes from four levels, from lowest to highest: `[defaults]`, the `[re
 
 ## PROD-CONFIG-003: Each key has one level where it belongs
 
-The top level holds the keys that apply once: `roots`, `start_skills`, `linear_client_id`, `[linear.*]`, `[github.labels]`, `local_tracker`, `local_issues_dir`, `[review]`, `[qa]` with only `slots`, `[board]`, and `[layout]`. `[defaults]` holds each key that a Repo can override: `wip_cap`, `poll_interval`, `[budgets]`, `[review_bot]`, `[landing_bar]`, `[merged]`, `[stage.*]`, and `[qa]` with `enabled` and `max_wait`. A Repo table holds those keys, and `teams`, `tracker`, and `prefix`. `teams` and `prefix` need an `<owner>/<repo>` key. A layer key at the top level stops the load, for example with `wip_cap belongs in [defaults]. Run lineup config migrate to move it`.
+The top level holds the keys that apply once: `roots`, `start_skills`, `linear_client_id`, `[linear.*]`, `[github.labels]`, `local_tracker`, `local_issues_dir`, `[review]`, `[thresholds]`, `[board]`, and `[layout]`. `[defaults]` holds each key that a Repo can override: `poll_interval`, `[budgets]`, `[review_bot]`, `[landing_bar]`, `[merged]`, `[stage.*]`, and `[qa]` with `enabled` and `max_wait`. A Repo table holds those keys, and `teams`, `tracker`, and `prefix`. `teams` and `prefix` need an `<owner>/<repo>` key. A layer key at the top level stops the load, for example with `poll_interval belongs in [defaults]. Run lineup config migrate to move it`.
 
 ## PROD-CONFIG-004: A Task override changes one Task
 
@@ -61,3 +61,7 @@ The selected top group in the config panel shows a one-line doc above the rows t
 ## PROD-CONFIG-015: A row that does not apply says why
 
 The config panel shows a setting that does not apply as a dim row that says why, and it does not edit that row. For a Repo whose Tracker is not linear, Linear teams says `only with the Linear Tracker`. Stage CI debug and Stage Responding each start with the row Model and effort, which says `those of Working (same Worker)`. A group leaves these rows out of its sum.
+
+## PROD-CONFIG-016: The migrate command moves the old limits to the thresholds
+
+`lineup config migrate` moves the old limits to the `[thresholds]` table. The `wip_cap` of `[defaults]` becomes `build`, the `slots` of `[review]` becomes `review`, and the `slots` of `[qa]` becomes `qa`. The command removes each `wip_cap` of a Repo table and the `slots` of each review queue, and it prints each key that it removed. A file with an old limit stops the load with an error that names the command.

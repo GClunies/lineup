@@ -16,11 +16,11 @@ In Rex's command palette, What Needs Me… lists the Tasks of `lineup decide`, t
 
 ## PROD-PALETTE-004: The palette runs the everyday lineup commands
 
-Rex's palette holds a Lineup action for each everyday command. Go to a Task… runs `lineup open`. Start a Task… takes a typed Issue ID. Start an Ad Hoc Task… offers the Repos of the Board's build Tasks or a typed Repo, then asks for the job. Review a PR… takes a PR URL. Close a Task… asks again before `lineup close`. Archive Done Tasks… archives each ticked Done Task. Run a Stage Again… offers the agent Stages of the Task's Kind. Set the WIP Cap…, Pause Reviews, Resume Reviews, and Set a Task's Model… run `lineup cap`, `lineup reviews`, or `lineup set`.
+Rex's palette holds a Lineup action for each everyday command. Go to a Task… runs `lineup open`. Start a Task… takes a typed Issue ID. Start an Ad Hoc Task… offers the Repos of the Board's build Tasks or a typed Repo, then asks for the job. Review a PR… takes a PR URL. Close a Task… asks again before `lineup close`. Archive Done Tasks… archives each ticked Done Task. Run a Stage Again… offers the agent Stages of the Task's Kind. Set a Threshold…, Pause Reviews, Resume Reviews, and Set a Task's Model… run `lineup threshold`, `lineup reviews`, or `lineup set`.
 
-## PROD-PALETTE-005: A start from the palette asks at a full WIP cap
+## PROD-PALETTE-005: A start from the palette asks past a threshold
 
-When Start a Task… or Start an Ad Hoc Task… finds the WIP cap full, the action asks to start the Task once over the cap. If the user says no, it adds nothing, and the Issue stays in Up next.
+When Start a Task… or Start an Ad Hoc Task… passes a threshold, the action asks to start the Task anyway. If the user says no, it adds nothing, and the Issue stays in Up next.
 
 ## PROD-PALETTE-006: The palette needs Rex API revision 17
 
@@ -33,3 +33,7 @@ lineup never edits Rex's init file and owns no key binding. Each time lineup ope
 ## PROD-PALETTE-008: The palette opens the config panel
 
 Configure lineup… in Rex's palette opens `lineup config` in a new tab of the session where the user opened the palette. The tab closes when the user quits the panel.
+
+## PROD-PALETTE-009: The flags of a Project have their own choices
+
+`threshold` offers Start anyway, then Open the tab. `dependency closed` offers Open the tab. A Lead in Split ready offers Run the Project, then Open the tab. A Lead in Project done offers Close the Lead, then Open the tab. A Lead's question about a Worker offers Answer here, Open the tab, and Open the Worker's tab.

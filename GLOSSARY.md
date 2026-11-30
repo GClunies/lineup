@@ -39,8 +39,16 @@ A unit of planned work in a Tracker.
 _Avoid_: Ticket, card
 
 **Project**:
-A Tracker's own group of Issues, for example a Linear project.
-_Avoid_: Area, epic, repo
+A Tracker's own group of Issues: a Linear Project or a GitHub Project. One Lead shapes and runs it, and its Issues can be in more than one Repo.
+_Avoid_: Area, epic, repo, milestone
+
+**Brief**:
+The Markdown that defines a Project, in its Tracker: the overview of a Linear Project, or the readme of a GitHub Project. Its headings are Goal, Non-goals, Done when, Decisions, Constraints, A PR I would reject, Checks, and Skill. The Lead answers Workers only from it.
+_Avoid_: Spec, PRD, charter
+
+**Shaped**:
+An Issue with acceptance criteria and no open dependency, so a Worker can start it.
+_Avoid_: Ready, groomed
 
 **Skip**:
 A PR that the user holds out of every review queue, at every head, until the user unskips it. A skip writes nothing to GitHub. A skip ends the PR's open review Task with the outcome skipped. `lineup review` still reviews a skipped PR.
@@ -51,7 +59,7 @@ One unit of work on the Board, in exactly one Repo, done by one Worker in one is
 _Avoid_: Job, thread, card, item
 
 **QA Task**:
-A Task that checks a merged change after it runs, in a Repo with QA on. A build Task's merge adds it, with the ID `QA-<build ID>`, for example `QA-ENG-12`. Its own Worker waits and checks again until it gives a verdict. A pass ends it and writes `qa_passed` to the Tracker. A fail waits for the user in Needs you. It opens in the `qa` Rex session and never counts toward the WIP cap.
+A Task that checks a merged change after it runs, in a Repo with QA on. A build Task's merge adds it, with the ID `QA-<build ID>`, for example `QA-ENG-12`. Its own Worker waits and checks again until it gives a verdict. A pass ends it and writes `qa_passed` to the Tracker. A fail waits for the user in Needs you. It opens in the `qa` Rex session, or in its Project's session, and never counts toward the `build` threshold.
 _Avoid_: Verify Task, post-merge Task, deploy check
 
 **Ad hoc Task**:
@@ -93,8 +101,12 @@ _Avoid_: Import, claim, enqueue
 ### Surfaces
 
 **Board**:
-The pane of the `my-lineup` tab beside the Orchestrator. It lists the build Tasks and QA Tasks, the user's own Issues that have no Task, and the unassigned Issues of the user's teams, grouped as Needs you, Follow-up, Backlog, Team, Up next, Working, Waiting, and Done. It lists no review Task. Its header counts the review Tasks that need the user. A Done Task leaves the Board when it is archived. It also leaves 7 days after it ends, unless it still keeps its tab or its worktree.
+The pane of the `my-lineup` tab beside the Orchestrator. It lists the build Tasks, QA Tasks, and Leads, the user's own Issues that have no Task, and the unassigned Issues of the user's teams. The Task view groups them as Needs you, Follow-up, Backlog, Team, Up next, Working, Waiting, and Done. The Project view groups them by Project. It lists no review Task. Its header counts the review Tasks that need the user. A Done Task leaves the Board when it is archived. It also leaves 7 days after it ends, unless it still keeps its tab or its worktree.
 _Avoid_: Dashboard, kanban, inbox
+
+**Project view**:
+The view of the Board that has one group for each Project and a plain status word on each row. `v` switches between it and the Task view.
+_Avoid_: Tree view, project board
 
 **Archived**:
 A Done Task that the user hid from the Board. Archiving closes the Task's tab and removes its worktree, if they are still there. Its record and events stay in the store.
@@ -111,12 +123,16 @@ _Avoid_: Home, control tab
 ### Actors
 
 **Scheduler**:
-The deterministic part of lineup that owns the queue, the WIP cap, Worker startup, and Task transitions. It never judges the work.
+The deterministic part of lineup that owns the queue, the thresholds, the run of each Project, Worker startup, and Task transitions. It never judges the work.
 _Avoid_: Coordinator, daemon, engine
 
 **Orchestrator**:
 The long-lived agent that the user talks to in the `LINEUP` pane of the Hub's `my-lineup` tab. It plans Issues in the Trackers, does Intake, starts reviews, reports status when the user asks, passes the user's words to Workers, and applies overrides, for build Tasks and review Tasks alike, always through the Scheduler.
 _Avoid_: Coordinator, manager agent
+
+**Lead**:
+The Task of the Kind `lead` that holds one Project for its whole life. It grills the user, writes the Brief and the split, answers its Workers from the Brief, and asks the user the rest. It writes only to the Tracker and starts no agent.
+_Avoid_: Project manager, sub-orchestrator, supervisor
 
 **Worker**:
 The agent that does every agent Stage of one Task, inside that Task's own tab and worktree. The Scheduler types each new Stage's prompt into the same Worker when it is idle.
@@ -152,6 +168,8 @@ A flag on a Task, in any Stage, that says the user must act and gives the reason
 - a spent Loop budget
 - a PR that closed without a merge
 - a Draft reply
+- a start of lineup's own past a threshold
+- a dependency of a running Project that closed with no merge
 _Avoid_: Blocked, waiting, attention state
 
 **Choice**:
@@ -200,9 +218,13 @@ _Avoid_: Bot round, greploop, review round
 
 ### Capacity
 
-**WIP cap**:
-The most started Tasks, from Working through Ready to land, that can exist at one time. To start a Task past it, the user must confirm or raise the cap. The config panel calls it Build Tasks at once.
-_Avoid_: Lane count, concurrency limit
+**Threshold**:
+A count of the work that the user holds at once, past which lineup asks before a start: `projects`, `build`, `review`, or `qa`. A threshold never blocks a start that the user confirms. A start of lineup's own waits at it for the user's yes.
+_Avoid_: WIP cap, slots, limit, concurrency limit
+
+**Stage group word**:
+A short word for where a Task is in the development cycle: Build, CI, Review, Land, or QA.
+_Avoid_: Lane
 
 ### Configuration
 

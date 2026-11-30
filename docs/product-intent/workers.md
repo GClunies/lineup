@@ -28,7 +28,7 @@ When a Worker wants to defer a person's comment to a follow-up, it drafts the fo
 
 ## PROD-WORKER-007: A change outside the scope of the Task goes to the user first
 
-In CI debug and Responding, a Worker checks each change against the intent of the PR and the scope of the Task. The check covers each change that a CI fix needs, and each suggestion from a person or a review bot. If a change goes against that intent or outside that scope, or the Worker is not sure, the Worker pushes and posts nothing yet. It runs `lineup ask <task> "<question>"` to name the change, who asked for it, and why it is outside the scope. The Task shows `question` in Needs you until the user answers in the Worker's tab.
+In CI debug and Responding, a Worker checks each change against the intent of the PR and the scope of the Task. The check covers each change that a CI fix needs, and each suggestion of a person or a bot. If a change goes against that intent or scope, or the Worker is not sure, it pushes and posts nothing yet. It runs `lineup ask <task> "<question>"` to name the change, who asked for it, and why. A running Project's Lead gets it first. Else the Task shows `question` in Needs you until the user answers in the Worker's tab.
 
 ## PROD-WORKER-008: The user can steer a running Worker
 
@@ -65,3 +65,7 @@ lineup opens a Worker's side pane at each start and restore of the Worker. At it
 ## PROD-WORKER-016: `lineup show` lists the files that a build Task changed
 
 `lineup show <task>` lists the files that the worktree of a build Task changed since it left the default branch. The list holds committed changes, uncommitted changes, and new files that git does not ignore. `lineup show --json` gives the list in `files`. A review Task, a QA Task, and a Task with no worktree list no files.
+
+## PROD-WORKER-017: The status line of each Worker names its Task
+
+The Claude Code status line of each Worker shows the Task ID, the current Stage, and the Project, for example `ENG-590 · Working · Billing`. The status line of a Task outside a Project shows no Project. `lineup statusline` prints the line.
