@@ -10,9 +10,9 @@ This document states the current intended experience for how a build Task moves 
 
 A build Task moves through seven Stages, and each Stage has one owner. The agent owns Working, CI debug, and Responding, and the Board shows them in the Working group. CI owns CI running, and other reviewers own In review. The Board shows these two Stages in the Waiting group. The user owns Ready to land, which shows in the Needs you group. Done has no owner and shows in the Done group. A Task has no Stage before Working.
 
-## PROD-LIFE-003: The WIP cap holds unless the user says yes
+## PROD-LIFE-003: A threshold asks before a start and never blocks
 
-The WIP cap counts the started build Tasks, from Working through Ready to land. Done Tasks, review Tasks, and QA Tasks do not count. If the cap is full, `lineup add` adds nothing and fails with `wip cap full`, and the Issue keeps its row. The Board then asks the user to start the Task once over the cap with `o`, or to raise the cap by one with `c`. `--over-cap` starts the Task once over the cap, and only the user's yes allows it. The Board header counts the Tasks over the cap, for example `+1 over`.
+Four thresholds in `[thresholds]` count the work that the user holds at once. `projects` counts the started Leads, `build` the build Tasks from Working through Ready to land, `review` the started review Tasks, and `qa` the QA Tasks in Verifying. A start that the user asks for past a threshold asks once, for example `6 build Tasks, threshold 5. Start anyway?`. A yes always starts the Task, and a no adds nothing. `lineup add` fails with `over threshold: build 5/5`, and `--over-threshold` gives the yes.
 
 ## PROD-LIFE-004: Each agent Stage leaves a fixed result
 
@@ -52,11 +52,10 @@ A started build Task with a Needs you flag shows in the Needs you group, whateve
 
 ## PROD-LIFE-013: Each Needs you reason has one source
 
-Each Needs you reason has one source. `question`, `permission`, and `auth`: a Worker that is blocked on that kind of request, or `lineup ask` for a `question`. `error`: a Worker error, or a Worker exit with a code other than 0. `setup failed`: a failed worktree setup. `stopped`: a `done` without the contract result. `budget spent`: a spent Loop budget. `draft`: a draft PR. `no bot review`: a review bot that did not score a passing PR. `pr closed`: a PR that closed without a merge. `drafts`: `lineup ask --drafts`. `tab closed`: a lost Worker tab. `worker silent`: a Stage prompt that waits too long.
-
+Each Needs you reason has one source. `question`, `permission`, and `auth`: a Worker that is blocked on that kind of request, or `lineup ask` outside a running Project for a `question`. `error`: a Worker error, or a Worker exit with a code other than 0. `setup failed`: a failed worktree setup. `stopped`: a `done` without the contract result. `budget spent`: a spent Loop budget. `draft`: a draft PR. `no bot review`: a review bot that did not score a passing PR. `pr closed`: a PR that closed without a merge. `drafts`: `lineup ask --drafts`. `tab closed`: a lost Worker tab. `worker silent`: a Stage prompt that waits too long.
 ## PROD-LIFE-014: A flag clears with its cause
 
-lineup removes a flag when its cause clears. `question`, `drafts`, `permission`, `auth`, `error`, `stopped`, and `worker silent` clear when the Worker reports `working` again, for example after the user replies in its tab. `draft` clears when the user marks the PR ready. `no bot review` clears when the review bot scores the head commit. `pr closed` clears when the PR reopens. `tab closed` clears only when the user restores the Worker, for example with `lineup open <task>`.
+lineup removes a flag when its cause clears. `question`, `drafts`, `permission`, `auth`, `error`, `stopped`, and `worker silent` clear when the Worker reports `working` again, for example after the user replies in its tab. `draft` clears when the user marks the PR ready. `no bot review` clears when the review bot scores the head commit. `pr closed` clears when the PR reopens. `tab closed` clears only when the user restores the Worker, for example with `lineup open <task>`. `threshold` clears at the user's yes, or when the count drops below the threshold. `dependency closed` clears when the dependency merges or leaves the split.
 
 ## PROD-LIFE-015: A closed tab replaces the Worker's own flags
 
@@ -85,3 +84,11 @@ If a Stage prompt waits 1 minute for a Worker that has sent no program status, t
 ## PROD-LIFE-021: A new Task ignores the PR of an earlier Task
 
 A build Task reads no PR that merged or closed before the Task started. So a new add of an Issue whose earlier PR merged starts new work in Working. The Task moves on when the Worker opens a new PR from the branch.
+
+## PROD-LIFE-022: A start of lineup's own waits at a threshold
+
+lineup starts nothing by itself past a threshold. A run waits, and its Lead gets the flag `threshold` with the count, for example `build 5/5: ENG-9 waits`. A QA check waits, and its QA Task gets the same flag. A review queue fill waits, and the Board header names the reviews that wait. The user's yes starts the waiting work once. When the count drops below the threshold, the work starts with no ask.
+
+## PROD-LIFE-023: Each flag of lineup's own starts has one source
+
+`threshold`: a start of lineup's own past a threshold, on the Task that waits or on the Lead of its run. `dependency closed`: a dependency of a running Project that ended closed with no merge, on the Lead of the Project.

@@ -8,11 +8,11 @@ The Hub is the Rex session `my-lineup`, with one tab, also `my-lineup`. The tab 
 
 ## PROD-TABS-002: Each Repo has its own Rex session
 
-Each Repo with an open build Task has its own Rex session, named by the Repo key, for example `crexi/data`. A key always holds a `/`, so no Repo session takes the Hub's name `my-lineup`. An ad hoc Task opens in its Repo's session, as an Issue's Task does. Review Tasks open in the `reviews` session, and QA Tasks open in the `qa` session. lineup creates a Repo session with its first Task. It removes the session after the last Task tab in it closes, unless the session holds a tab that the user or another Scheduler opened.
+Each Repo with an open build Task outside a Project has its own Rex session, named by the Repo key, for example `crexi/data`. A key always holds a `/`, so no Repo session takes the Hub's name `my-lineup`. An ad hoc Task opens there, as an Issue's Task does. Review Tasks open in the `reviews` session, and QA Tasks outside a Project in the `qa` session. lineup creates a Repo session with its first Task. It removes the session after the last Task tab in it closes, unless the session holds a tab that the user or another Scheduler opened.
 
 ## PROD-TABS-003: A tab label names the Task
 
-The label of a Task tab is the Task ID and the title, for example `ENG-590 Add billing model`. A GitHub Issue Task's label drops the owner from the ID, for example `lineup#121 Remove the ADRs and…`, because the Repo session names the owner. A label longer than 32 characters ends at a word, with `…`. A review Task's ID, for example `PR-4955`, already names the PR. So its label drops the repository and number, the Issue key, and the commit type from the start of the PR title.
+The label of a Task tab is the Task ID and the title, for example `ENG-590 Add billing model`. A Task of a Project adds its tree prefix before the ID. A GitHub Issue Task's label drops the owner from the ID, for example `lineup#121 Remove the ADRs and…`, because the Repo session names the owner. A label longer than 32 characters ends at a word, with `…`. A review Task's ID, for example `PR-4955`, already names the PR. So its label drops the repository and number, the Issue key, and the commit type from the start of the PR title.
 
 ## PROD-TABS-004: A Task tab opens without the focus
 

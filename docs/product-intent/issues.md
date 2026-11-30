@@ -24,7 +24,7 @@ An Issue whose ID a Task on the Board holds has no Issue row. The Task row shows
 
 ## PROD-ISSUE-006: Blockers mark an Issue blocked or unblocked
 
-An Issue with an open blocker shows `blocked` in pink, and the strip names its open blockers as `blocked by <IDs>`. An Issue that has blockers, all done or canceled, shows `unblocked`. A Linear blocker is a "blocks" relation, and a local blocker is an entry in `blocked_by`. A GitHub blocker is an Issue that a `Blocked by #12` or `Blocked by owner/repo#12` line of the body names. It stays open until GitHub reports the Issue closed, or the PR merged or closed. The strip names a blocker in the same repository as `#12`.
+An Issue with an open blocker shows `blocked` in pink, and the strip names its open blockers as `blocked by <IDs>`. An Issue that has blockers, all done or canceled, shows `unblocked`. A Linear blocker is a "blocks" relation, and a local blocker is an entry in `blocked_by`. A GitHub blocker is an Issue that the native blocked-by link of the Issue names, in any repository. It stays open until GitHub reports the Issue closed, or the PR merged or closed. The strip names a blocker in the same repository as `#12`.
 
 ## PROD-ISSUE-007: The Issue groups sort by blockers, priority, level, and ID
 

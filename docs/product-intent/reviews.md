@@ -14,9 +14,9 @@ Each `[[review.queues]]` table filters open PRs with `repo`, `author`, `author_t
 
 A candidate PR enters a queue only when all of these hold. It is not a draft and not from a fork. Its author is neither the user nor a bot. The user did not skip it, and no review Task holds it. It requests the user again after the user's earlier review, or nobody approved it yet. No other person's review is open on it: a request for changes, or a comment on the current head with no approval. A pending review counts as no review. An approval that a comment follows still counts as an approval.
 
-## PROD-REVIEW-004: Review slots cap the started reviews
+## PROD-REVIEW-004: The review threshold paces the queues
 
-`review.slots` caps the started review Tasks of all queues together. A queue's own `slots` caps its own started reviews, and its default is `review.slots`, else 3. Without `review.slots`, only the cap of each queue applies. A later queue with a lower `slots` keeps slots free for earlier queues. A review in Reviewing or Review ready holds its slot. A review that the user starts with `lineup review` has no queue and takes no slot. Review Tasks never count toward the WIP cap.
+The `review` threshold counts every started review Task, from every queue and from `lineup review`. A review in Reviewing or Review ready counts. A queue fill starts no review past the threshold. A `lineup review` past the threshold asks the user once, and a yes starts it. Review Tasks never count toward the `build` threshold.
 
 ## PROD-REVIEW-005: The first queue in the file owns a PR
 
@@ -26,9 +26,9 @@ The queues fill in the order of the config file, so an earlier queue picks first
 
 Inside one queue, the PRs rank in this order. First come the re-reviews: the PRs that the user reviewed before and that request the user again. Then come the PRs that request the user by name. Then the oldest PR comes first.
 
-## PROD-REVIEW-007: A full queue makes its PRs wait
+## PROD-REVIEW-007: A fill past the threshold makes its PRs wait
 
-A full queue makes its PRs wait, and no fill stops a started review to make room. When a slot frees, the next fill gives it to the first queue that has a candidate. If a queue leaves the config file, its started reviews go on, and it starts no more. If `slots` drops, no review stops, and the fills start nothing until the count is below it. The Scheduler reads the queues when it starts, so a queue change applies after `lineup restart`.
+A fill past the `review` threshold makes its PRs wait, and no fill stops a started review to make room. When the count drops below the threshold, the next fill starts the candidate of the first queue that has one. If a queue leaves the config file, its started reviews go on, and it starts no more. If the threshold drops, no review stops, and the fills start nothing until the count is below it. The Scheduler reads the queues when it starts, so a queue change applies after `lineup restart`.
 
 ## PROD-REVIEW-008: The user can pause every queue
 
@@ -60,7 +60,7 @@ A review Task gives no alert. The Board lists no review Task, makes no toast for
 
 ## PROD-REVIEW-015: A lost review tab keeps the review
 
-If the tab of a review Task closes in Reviewing, the Task gets the flag `tab closed`, and lineup opens no tab. If the tab closes or the Worker exits in Review ready, the Task stays in Review ready with no Worker. It keeps its slot and still needs the user. `lineup open <task>` or `lineup review <url>` restores the Worker in a new tab, in the same conversation, with no new slot. A restore of a Task with no conversation runs the review again. A restart of the Scheduler never runs a finished review again.
+If the tab of a review Task closes in Reviewing, the Task gets the flag `tab closed`, and lineup opens no tab. If the tab closes or the Worker exits in Review ready, the Task stays in Review ready with no Worker. It still counts toward the `review` threshold and still needs the user. `lineup open <task>` or `lineup review <url>` restores the Worker in a new tab, in the same conversation. A restore of a Task with no conversation runs the review again. A restart of the Scheduler never runs a finished review again.
 
 ## PROD-REVIEW-016: A moved head marks the review
 
@@ -72,7 +72,7 @@ If the head of the PR moves while its review Task is in Review ready, the Task g
 
 ## PROD-REVIEW-018: The user can list the queues
 
-`lineup reviews` lists each queue with its slots, its started reviews, and its ranked PRs. Then it lists the skips, then the repositories that have no checkout, under `Unmapped:`. When `review.slots` is set, the list starts with `Reviews: <started>/<slots> started`. `lineup reviews --json` prints the same facts as JSON.
+`lineup reviews` lists each queue with its started reviews and its ranked PRs. Then it lists the skips, then the repositories that have no checkout, under `Unmapped:`. The list starts with `Reviews: <started>/<threshold> started`. `lineup reviews --json` prints the same facts as JSON.
 
 ## PROD-REVIEW-019: The review summary and findings carry over to pr-explain
 
