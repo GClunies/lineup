@@ -2,7 +2,6 @@
   "Checkouts": {
     "repos/crexi-dev/de-interview-exercise": {
       "Resolved": {
-        "WIPCap": 5,
         "PR": true,
         "PollInterval": 30000000000,
         "Budgets": {
@@ -64,7 +63,6 @@
     },
     "repos/crexi/data": {
       "Resolved": {
-        "WIPCap": 5,
         "PR": true,
         "PollInterval": 30000000000,
         "Budgets": {
@@ -132,7 +130,6 @@
     },
     "repos/crexi/de-interview-exercise": {
       "Resolved": {
-        "WIPCap": 5,
         "PR": true,
         "PollInterval": 30000000000,
         "Budgets": {
@@ -200,7 +197,6 @@
     },
     "repos/crexi/web": {
       "Resolved": {
-        "WIPCap": 5,
         "PR": true,
         "PollInterval": 30000000000,
         "Budgets": {
@@ -268,7 +264,6 @@
     },
     "repos/gclunies/brain": {
       "Resolved": {
-        "WIPCap": 5,
         "PR": true,
         "PollInterval": 30000000000,
         "Budgets": {
@@ -330,7 +325,6 @@
     },
     "repos/gclunies/hod": {
       "Resolved": {
-        "WIPCap": 5,
         "PR": true,
         "PollInterval": 30000000000,
         "Budgets": {
@@ -392,7 +386,6 @@
     },
     "repos/gclunies/lineup": {
       "Resolved": {
-        "WIPCap": 5,
         "PR": true,
         "PollInterval": 30000000000,
         "Budgets": {

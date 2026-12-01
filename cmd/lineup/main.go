@@ -36,8 +36,8 @@ const usage = `usage: lineup [command]
                                the Repo and the level that sets it
   lineup config migrate        rewrite the config file from [[repos]] tables to roots
                                and [repos."owner/repo"] tables, from trackers lists
-                               to tracker keys, and from ready and queued in [board]
-                               to up_next
+                               to tracker keys, from ready and queued in [board]
+                               to up_next, and from wip_cap and slots to [thresholds]
   lineup repo detect <owner>/<repo> --json
                                print the detected setup of a Repo: its Tracker, review
                                bot, Landing bar, prefix, Linear teams, and worktree hooks

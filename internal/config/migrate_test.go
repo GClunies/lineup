@@ -10,6 +10,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/gclunies/lineup/internal/lifecycle"
 )
 
 // fixtureCheckouts are the main checkouts below the fixture's ~/repos, by
@@ -117,9 +119,15 @@ func TestMigrateKeepsWhatEachCheckoutResolves(t *testing.T) {
 	if want := "Rewrote " + path + ". The old file is " + path + ".bak."; !strings.HasPrefix(msg, want) {
 		t.Errorf("message %q, want it to start with %q", msg, want)
 	}
+	if want := "\nMoved wip_cap = 5 to thresholds.build.\nMoved review.slots = 5 to thresholds.review."; !strings.HasSuffix(msg, want) {
+		t.Errorf("message %q, want it to end with %q", msg, want)
+	}
 	g, err := Load(path)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if want := (lifecycle.Thresholds{lifecycle.ThresholdBuild: 5, lifecycle.ThresholdReview: 5}); !reflect.DeepEqual(g.Thresholds(), want) {
+		t.Errorf("thresholds %v, want %v", g.Thresholds(), want)
 	}
 	// JSON gives the dump the types that readDump gives.
 	data, err := json.Marshal(dumpSettings(t, g, home))
@@ -187,18 +195,21 @@ skill = "s"
 match = "~/repos/gclunies/brain"
 wip_cap = 1
 `)
-	if _, err := Migrate(path); err != nil {
+	msg, err := Migrate(path)
+	if err != nil {
 		t.Fatal(err)
+	}
+	if want := "\nMoved wip_cap = 4 to thresholds.build.\nRemoved repos.\"local/brain\".wip_cap = 1."; !strings.HasSuffix(msg, want) {
+		t.Errorf("message %q, want it to end with %q", msg, want)
 	}
 	want := `# lineup config
 
 # Every checkout.
 roots = ["~/repos"]
+# How many Tasks run at once.
 start_skills = ["a"]
 
 [defaults]
-# How many Tasks run at once.
-wip_cap = 4
 stage.default = { model = "m" }
 budgets.ci_debug = 2
 
@@ -211,7 +222,9 @@ name = "greptile"
 skill = "s"
 
 [repos."local/brain"]
-wip_cap = 1
+
+[thresholds]
+build = 4
 `
 	if got, _ := os.ReadFile(path); string(got) != want {
 		t.Errorf("migrated file:\n%s\nwant\n%s", got, want)
@@ -224,7 +237,7 @@ func TestMigrateMovesALayerKeyBesideTheRepoTables(t *testing.T) {
 	old := `roots = ["~/repos"]
 
 [defaults]
-wip_cap = 3
+poll_interval = "3s"
 
 [repos."crexi/data"]
 tracker = "linear"
@@ -241,7 +254,7 @@ threads = "resolved" # mine
 	want := `roots = ["~/repos"]
 
 [defaults]
-wip_cap = 3
+poll_interval = "3s"
 
 [repos."crexi/data"]
 tracker = "linear"
@@ -309,19 +322,19 @@ func TestMigrateRefusesWhatNoTableCanReplace(t *testing.T) {
 	gitCheckout(t, home, "deep/a/b/c", "")
 	gitCheckout(t, home, "clone/data", "git@github.com:crexi/data.git")
 	for text, want := range map[string]string{
-		"[[repos]]\nmatch = \"~/repos/gclunies/*\"\nwip_cap = 2\n":                                                   `the checkouts that the [[repos]] glob "~/repos/gclunies/*" matches have more than one owner (local, GClunies)`,
-		"[[repos]]\nmatch = \"~/repos/*/data\"\nwip_cap = 2\n":                                                       `the [[repos]] glob "~/repos/*/data" is not <folder>/*`,
-		"[[repos]]\nmatch = \"~/nothing/*\"\nwip_cap = 2\n":                                                          `the [[repos]] glob "~/nothing/*" matches no checkout`,
-		"[[repos]]\nmatch = \"~/repos/crexi\"\nwip_cap = 2\n":                                                        `the [[repos]] match "~/repos/crexi" is not a main git checkout`,
-		"[[repos]]\nmatch = \"~/repos/crexi/data\"\nwip_cap = 2\n[[repos]]\nmatch = \"~/clone/data\"\nwip_cap = 3\n": `the [[repos]] matches "~/repos/crexi/data" and "~/clone/data" both become [repos."crexi/data"]`,
-		"[[repos]]\nmatch = \"~/repos/crexi/data.review-pr-1\"\nwip_cap = 2\n":                                       `the [[repos]] match "~/repos/crexi/data.review-pr-1" is not a main git checkout`,
-		"[[repos]]\nmatch = \"~/deep/*/*/*\"\n":                                                                      "which is more than two folders below the roots ~/deep",
-		"[[repos]]\nmatch = \"~/repos/crexi/data\"\nteams = [\"\"\"PD\"\"\"]\n":                                      "line 3: lineup config migrate cannot move a multi-line string",
-		"poll_interval = '''10s'''\n":                                                                                "line 1: lineup config migrate cannot move a multi-line string",
-		"[repos.\"GClunies/*\"]\ntrackers = [\"local\", \"github\"]\n":                                               `repos."GClunies/*": trackers holds 2 Trackers, but a Repo takes Issues from one Tracker`,
-		"[repos.\"GClunies/hod\"]\ntrackers = []\n":                                                                  `repos."GClunies/hod": trackers holds 0 Trackers`,
-		"board.order = [\"ready\", \"done\"]\n":                                                                      `board.order: lineup config migrate finds the list outside the [board] header: write order = ["up_next", "done"] by hand`,
-		"board = { hidden = [\"queued\"] }\n":                                                                        `board.hidden: lineup config migrate finds the list outside the [board] header: write hidden = ["up_next"] by hand`,
+		"[[repos]]\nmatch = \"~/repos/gclunies/*\"\npoll_interval = \"2s\"\n":                                                              `the checkouts that the [[repos]] glob "~/repos/gclunies/*" matches have more than one owner (local, GClunies)`,
+		"[[repos]]\nmatch = \"~/repos/*/data\"\npoll_interval = \"2s\"\n":                                                                  `the [[repos]] glob "~/repos/*/data" is not <folder>/*`,
+		"[[repos]]\nmatch = \"~/nothing/*\"\npoll_interval = \"2s\"\n":                                                                     `the [[repos]] glob "~/nothing/*" matches no checkout`,
+		"[[repos]]\nmatch = \"~/repos/crexi\"\npoll_interval = \"2s\"\n":                                                                   `the [[repos]] match "~/repos/crexi" is not a main git checkout`,
+		"[[repos]]\nmatch = \"~/repos/crexi/data\"\npoll_interval = \"2s\"\n[[repos]]\nmatch = \"~/clone/data\"\npoll_interval = \"3s\"\n": `the [[repos]] matches "~/repos/crexi/data" and "~/clone/data" both become [repos."crexi/data"]`,
+		"[[repos]]\nmatch = \"~/repos/crexi/data.review-pr-1\"\npoll_interval = \"2s\"\n":                                                  `the [[repos]] match "~/repos/crexi/data.review-pr-1" is not a main git checkout`,
+		"[[repos]]\nmatch = \"~/deep/*/*/*\"\n":                                                                                            "which is more than two folders below the roots ~/deep",
+		"[[repos]]\nmatch = \"~/repos/crexi/data\"\nteams = [\"\"\"PD\"\"\"]\n":                                                            "line 3: lineup config migrate cannot move a multi-line string",
+		"poll_interval = '''10s'''\n":                                                                                                      "line 1: lineup config migrate cannot move a multi-line string",
+		"[repos.\"GClunies/*\"]\ntrackers = [\"local\", \"github\"]\n":                                                                     `repos."GClunies/*": trackers holds 2 Trackers, but a Repo takes Issues from one Tracker`,
+		"[repos.\"GClunies/hod\"]\ntrackers = []\n":                                                                                        `repos."GClunies/hod": trackers holds 0 Trackers`,
+		"board.order = [\"ready\", \"done\"]\n":                                                                                            `board.order: lineup config migrate finds the list outside the [board] header: write order = ["up_next", "done"] by hand`,
+		"board = { hidden = [\"queued\"] }\n":                                                                                              `board.hidden: lineup config migrate finds the list outside the [board] header: write hidden = ["up_next"] by hand`,
 	} {
 		path := write(t, filepath.Join(t.TempDir(), "config.toml"), text)
 		_, err := Migrate(path)
@@ -339,10 +352,10 @@ func TestMigrateRefusesWhatNoTableCanReplace(t *testing.T) {
 
 func TestMigratePutsTheOldFileBackWhenTheNewOneDoesNotLoad(t *testing.T) {
 	home := fixtureHome(t)
-	old := "[[repos]]\nmatch = \"~/repos/crexi/data\"\nwip_cap = 0\n"
+	old := "[[repos]]\nmatch = \"~/repos/crexi/data\"\npoll_interval = \"soon\"\n"
 	path := write(t, filepath.Join(home, ".config", "lineup", "config.toml"), old)
 	_, err := Migrate(path)
-	if err == nil || !strings.Contains(err.Error(), "put the old file back") || !strings.Contains(err.Error(), `repos."crexi/data": wip_cap must be at least 1`) {
+	if err == nil || !strings.Contains(err.Error(), "put the old file back") || !strings.Contains(err.Error(), `repos."crexi/data": poll_interval "soon" must be a positive duration`) {
 		t.Fatalf("err = %v, want the load error of the new file", err)
 	}
 	if got, _ := os.ReadFile(path); string(got) != old {
@@ -361,7 +374,7 @@ prefix = "hod"
 
 [repos."crexi/data"]
 teams = ["PD"]
-wip_cap = 2
+poll_interval = "2s"
 
 # the end
 `
@@ -381,7 +394,7 @@ prefix = "hod"
 [repos."crexi/data"]
 teams = ["PD"]
 tracker = "linear"
-wip_cap = 2
+poll_interval = "2s"
 
 # the end
 `
@@ -412,10 +425,10 @@ func TestMigrateLeavesTeamsWithAnOwnerTrackerAlone(t *testing.T) {
 }
 
 func TestMigrateChangesNothingInANewFile(t *testing.T) {
-	text := "roots = [\"~/repos\"]\n[defaults]\nwip_cap = 3\n[repos.\"o/r\"]\nwip_cap = 2\n[board]\norder = [\"done\", \"up_next\"]\n"
+	text := "roots = [\"~/repos\"]\n[defaults]\npoll_interval = \"3s\"\n[repos.\"o/r\"]\npoll_interval = \"2s\"\n[thresholds]\nbuild = 3\n[board]\norder = [\"done\", \"up_next\"]\n"
 	path := write(t, filepath.Join(t.TempDir(), "config.toml"), text)
 	msg, err := Migrate(path)
-	if err != nil || msg != path+" has no [[repos]] tables, no layer keys at the top level, no trackers lists, and no ready or queued in [board], so lineup changed nothing." {
+	if err != nil || msg != path+" has no [[repos]] tables, no layer keys at the top level, no trackers lists, no ready or queued in [board], and no wip_cap or slots, so lineup changed nothing." {
 		t.Fatalf("Migrate = %q %v", msg, err)
 	}
 	if _, err := os.Stat(path + ".bak"); err == nil {
@@ -511,5 +524,127 @@ func TestMigrateKeepsABackupThatExists(t *testing.T) {
 	}
 	if got, _ := os.ReadFile(path); string(got) != old {
 		t.Errorf("the file changed:\n%s", got)
+	}
+}
+
+// PROD-CONFIG-016: the old limits move to [thresholds], the limits of a Repo
+// and of a queue go, the output names each key, and every other line stays.
+func TestMigrateMovesTheOldLimitsToTheThresholds(t *testing.T) {
+	home := fixtureHome(t)
+	path := write(t, filepath.Join(home, ".config", "lineup", "config.toml"), `roots = ["~/repos"]
+start_skills = ["pstack:poteto-mode"]
+
+[defaults]
+wip_cap = 10
+poll_interval = "30s"
+
+[defaults.merged]
+close_tab = true
+
+[repos."crexi/data"]
+teams = ["PD"]
+tracker = "linear"
+wip_cap = 3
+[repos."crexi/data".qa]
+enabled = true
+
+# At most 5 queue reviews run at once. Queues fill in config order.
+[review]
+slots = 5
+
+[[review.queues]]
+name = "PD teammates"
+repo = ["crexi/data"]
+author = ["wsauret"]
+slots = 2 # two at once
+
+[[review.queues]]
+name = "crexi/data"
+repo = ["crexi/data"]
+
+[qa]
+slots = 1
+
+# The LINEUP pane takes 40 percent of the tab.
+[layout]
+agent_side = "left"
+agent_size = 40
+`)
+	msg, err := Migrate(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantMsg := "Rewrote " + path + ". The old file is " + path + ".bak. Run lineup restart to load the new file.\n" +
+		"Moved defaults.wip_cap = 10 to thresholds.build.\n" +
+		"Moved review.slots = 5 to thresholds.review.\n" +
+		"Moved qa.slots = 1 to thresholds.qa.\n" +
+		"Removed repos.\"crexi/data\".wip_cap = 3.\n" +
+		"Removed review.queues[0].slots = 2."
+	if msg != wantMsg {
+		t.Errorf("message\n%s\nwant\n%s", msg, wantMsg)
+	}
+	want := `roots = ["~/repos"]
+start_skills = ["pstack:poteto-mode"]
+
+[defaults]
+poll_interval = "30s"
+
+[defaults.merged]
+close_tab = true
+
+[repos."crexi/data"]
+teams = ["PD"]
+tracker = "linear"
+[repos."crexi/data".qa]
+enabled = true
+
+# At most 5 queue reviews run at once. Queues fill in config order.
+[review]
+
+[[review.queues]]
+name = "PD teammates"
+repo = ["crexi/data"]
+author = ["wsauret"]
+# two at once
+
+[[review.queues]]
+name = "crexi/data"
+repo = ["crexi/data"]
+
+[qa]
+
+# The LINEUP pane takes 40 percent of the tab.
+[layout]
+agent_side = "left"
+agent_size = 40
+
+[thresholds]
+build = 10
+review = 5
+qa = 1
+`
+	if got := readFile(t, path); got != want {
+		t.Errorf("migrated file:\n%s\nwant\n%s", got, want)
+	}
+	g, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := (lifecycle.Thresholds{lifecycle.ThresholdBuild: 10, lifecycle.ThresholdReview: 5, lifecycle.ThresholdQA: 1}); !reflect.DeepEqual(g.Thresholds(), want) {
+		t.Errorf("thresholds %v, want %v", g.Thresholds(), want)
+	}
+	if msg, err := Migrate(path); err != nil || !strings.Contains(msg, "changed nothing") {
+		t.Errorf("a second migration: %q %v", msg, err)
+	}
+}
+
+func TestMigrateKeepsAThresholdThatTheFileSets(t *testing.T) {
+	path := write(t, filepath.Join(t.TempDir(), "config.toml"), "[thresholds]\nbuild = 4\n\n[defaults]\nwip_cap = 10\n")
+	msg, err := Migrate(path)
+	if err != nil || !strings.HasSuffix(msg, "\nRemoved defaults.wip_cap = 10, as thresholds.build = 4 is set.") {
+		t.Fatalf("Migrate = %q %v", msg, err)
+	}
+	if got, want := readFile(t, path), "[thresholds]\nbuild = 4\n\n[defaults]\n"; got != want {
+		t.Errorf("migrated file %q, want %q", got, want)
 	}
 }

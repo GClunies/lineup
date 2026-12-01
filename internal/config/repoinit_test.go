@@ -14,7 +14,7 @@ const initBefore = `roots = ["~/repos"]
 
 # Every Repo starts here.
 [defaults]
-wip_cap = 5
+poll_interval = "30s"
 
 # crexi Repos take Linear Issues.
 [repos."crexi/*"]
@@ -39,7 +39,7 @@ const initAfter = `roots = ["~/repos"]
 
 # Every Repo starts here.
 [defaults]
-wip_cap = 5
+poll_interval = "30s"
 
 # crexi Repos take Linear Issues.
 [repos."crexi/*"]
@@ -130,7 +130,7 @@ func TestInitRepoAddsATableThatTheNextLoadReads(t *testing.T) {
 
 func TestAnEmptyTableSetsTheRepoUp(t *testing.T) {
 	home := fixtureHome(t)
-	before := "roots = [\"~/repos\"]\n\n[defaults]\nwip_cap = 5\n"
+	before := "roots = [\"~/repos\"]\n\n[defaults]\npoll_interval = \"30s\"\n"
 	path := write(t, filepath.Join(home, "config.toml"), before)
 	lineup := filepath.Join(home, "repos/gclunies/lineup")
 	if _, ok := loadPath(t, path).SetUp(lineup); ok {
@@ -181,7 +181,7 @@ func TestInitRepoRefusesABadTableAndKeepsTheFile(t *testing.T) {
 		{"crexi/web", []string{"prefix=c_w"}, `repos."crexi/web": prefix "C_W" must hold only letters, digits, and dashes`},
 		{"crexi/web", []string{"prefix=DAT"}, `repos."crexi/web": prefix "DAT" is also the prefix of repos."crexi/data"`},
 		{"crexi/web", []string{"prefix=pd"}, `repos."crexi/web": prefix "PD" equals a Linear team key`},
-		{"crexi/web", []string{"wip_cap=3"}, "tracker, teams, prefix, review_bot.name, review_bot.min_review_score, review_bot.max_review_cycles, landing_bar.checks, landing_bar.threads, landing_bar.approvals"},
+		{"crexi/web", []string{"poll_interval=3s"}, "tracker, teams, prefix, review_bot.name, review_bot.min_review_score, review_bot.max_review_cycles, landing_bar.checks, landing_bar.threads, landing_bar.approvals"},
 		{"crexi/data", nil, "crexi/data is already set up in "},
 		{"Crexi/Data", nil, "Crexi/Data is already set up in "},
 		{"crexi/*", nil, "owner/repo"},

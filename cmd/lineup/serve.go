@@ -18,7 +18,6 @@ import (
 
 	"github.com/gclunies/lineup/internal/config"
 	"github.com/gclunies/lineup/internal/github"
-	"github.com/gclunies/lineup/internal/lifecycle"
 	"github.com/gclunies/lineup/internal/linear"
 	"github.com/gclunies/lineup/internal/localissues"
 	"github.com/gclunies/lineup/internal/rex"
@@ -115,10 +114,9 @@ func serve() error {
 		Harness: harnessPort{cfg: cfg, tracker: tracker}, Tracker: tracker,
 		Config: configPort{cfg: cfg, choices: config.NewRepoChoices(choicesPath), linear: lin,
 			judge: claudeJudge{cfg: cfg, log: log}.pick},
-		LocalIssues: local,
-		Store:       st,
-		Thresholds: lifecycle.Thresholds{lifecycle.ThresholdBuild: defaults.WIPCap,
-			lifecycle.ThresholdReview: cfg.ReviewSlots(), lifecycle.ThresholdQA: cfg.QASlots()},
+		LocalIssues:  local,
+		Store:        st,
+		Thresholds:   cfg.Thresholds(),
 		PollInterval: defaults.PollInterval,
 		Queues:       reviewQueues(cfg),
 		StateHome:    xdgStateHome(),

@@ -15,9 +15,6 @@ func TestQALayersFromTheDefaultsToTheRepo(t *testing.T) {
 	g, home := loadFixture(t, `
 roots = ["~/repos"]
 
-[qa]
-slots = 2
-
 [defaults.qa]
 max_wait = "36h"
 
@@ -41,16 +38,13 @@ max_wait = "90m"
 			t.Errorf("%s: qa = %+v, want %+v", rel, r.QA, want)
 		}
 	}
-	if g.QASlots() != 2 {
-		t.Errorf("slots = %d, want 2", g.QASlots())
-	}
 	d := load(t, "")
 	r, err := d.Resolve(t.TempDir(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if r.QA != (QA{MaxWait: 48 * time.Hour}) || d.QASlots() != 0 {
-		t.Errorf("defaults: qa = %+v, slots %d, want off, 48h, and no cap", r.QA, d.QASlots())
+	if r.QA != (QA{MaxWait: 48 * time.Hour}) || d.Thresholds()[lifecycle.ThresholdQA] != 0 {
+		t.Errorf("defaults: qa = %+v, threshold %d, want off, 48h, and no qa threshold", r.QA, d.Thresholds()[lifecycle.ThresholdQA])
 	}
 }
 
@@ -60,9 +54,6 @@ func TestAQAKeyAtTheWrongLevelStopsTheLoad(t *testing.T) {
 	for text, want := range map[string]string{
 		"[qa]\nenabled = true\n":                  "qa.enabled belongs in the [qa] table of [defaults] or of a Repo",
 		"[qa]\nmax_wait = \"2h\"\n":               "qa.max_wait belongs in the [qa] table of [defaults] or of a Repo",
-		"[defaults.qa]\nslots = 2\n":              "defaults: qa.slots belongs in the top-level [qa] table",
-		"[repos.\"o/r\".qa]\nslots = 2\n":         `repos."o/r": qa.slots belongs in the top-level [qa] table`,
-		"[qa]\nslots = 0\n":                       "qa.slots: slots must be at least 1",
 		"[defaults.qa]\nmax_wait = \"0s\"\n":      `defaults: qa.max_wait "0s" must be a duration above 0, such as 48h`,
 		"[defaults.qa]\nmax_wait = \"-1h\"\n":     `qa.max_wait "-1h" must be a duration above 0`,
 		"[repos.\"o/r\".qa]\nmax_wait = \"2d\"\n": `repos."o/r": qa.max_wait "2d" must be a duration above 0`,

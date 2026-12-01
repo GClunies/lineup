@@ -20,7 +20,7 @@ func TestMain(m *testing.M) { testenv.Main(m) }
 const fixture = `roots = ["~/repos"]
 
 [defaults]
-wip_cap = 7
+poll_interval = "7s"
 [defaults.budgets]
 ci_debug = 1
 
@@ -30,7 +30,7 @@ tracker = "linear"
 
 # The bot gates only acme/api.
 [repos."acme/api"]
-wip_cap = 2
+poll_interval = "2s"
 [repos."acme/api".review_bot]
 name = "greptile"
 `
@@ -208,9 +208,8 @@ func TestTheGlobalTabShowsTheTopKeysAndTheDefaults(t *testing.T) {
 	}
 	for path, want := range map[string]string{
 		"roots":            "Roots ~/repos your file",
-		"wip_cap":          "Build Tasks at once 7 all Repos",
 		"budgets.ci_debug": "CI loop 1 all Repos",
-		"poll_interval":    "Poll interval 30s built-in",
+		"poll_interval":    "Poll interval 7s all Repos",
 	} {
 		if got := p.rowLine(t, path); got != want {
 			t.Errorf("row %q, want %q", got, want)
@@ -234,8 +233,7 @@ func TestTheRepoTabShowsTheLevelOfEachKey(t *testing.T) {
 		t.Fatalf("the Repo tab:\n%s", v)
 	}
 	for path, want := range map[string]string{
-		"wip_cap":            "Build Tasks at once 2 this Repo",
-		"poll_interval":      "Poll interval 20s all acme Repos",
+		"poll_interval":      "Poll interval 2s this Repo",
 		"budgets.ci_debug":   "CI loop 1 all Repos",
 		"budgets.responding": "Reply loop 3 built-in",
 		"tracker":            "Tracker linear all acme Repos",
@@ -248,7 +246,7 @@ func TestTheRepoTabShowsTheLevelOfEachKey(t *testing.T) {
 	if v := p.view(); !strings.Contains(v, "[ Repo: acme/web ▾ ]") || !strings.Contains(v, "acme/web is not set up") {
 		t.Fatalf("after the pick of acme/web:\n%s", v)
 	}
-	if got := p.rowLine(t, "wip_cap"); got != "Build Tasks at once 7 all Repos" {
+	if got := p.rowLine(t, "poll_interval"); got != "Poll interval 20s all acme Repos" {
 		t.Errorf("acme/web row %q", got)
 	}
 }
@@ -256,15 +254,15 @@ func TestTheRepoTabShowsTheLevelOfEachKey(t *testing.T) {
 func TestASaveWritesTheFileAndRunsTheRestartOnEnter(t *testing.T) {
 	p := newPanel(t, fixture)
 	p.press("tab")
-	p.to(t, "wip_cap")
-	p.press("enter", "backspace", "4", "enter")
-	if want := strings.Replace(fixture, "wip_cap = 2", "wip_cap = 4", 1); p.file(t) != want {
+	p.to(t, "poll_interval")
+	p.press("enter", "ctrl+u", "4s", "enter")
+	if want := strings.Replace(fixture, `poll_interval = "2s"`, `poll_interval = "4s"`, 1); p.file(t) != want {
 		t.Fatalf("the file is\n%s", p.file(t))
 	}
 	if v := p.view(); !strings.Contains(v, "Saved. Applies after: lineup restart scheduler.") || !strings.Contains(v, "enter runs it · esc skips") {
 		t.Fatalf("no restart offer:\n%s", v)
 	}
-	if got := p.rowLine(t, "wip_cap"); got != "Build Tasks at once 4 this Repo" {
+	if got := p.rowLine(t, "poll_interval"); got != "Poll interval 4s this Repo" {
 		t.Errorf("after the save, row %q", got)
 	}
 	p.press("enter")
@@ -294,12 +292,12 @@ func TestEscSkipsTheRestartAndTheChangeWaits(t *testing.T) {
 func TestABadValueShowsTheLoaderErrorAndKeepsTheFile(t *testing.T) {
 	p := newPanel(t, fixture)
 	p.press("tab")
-	p.to(t, "wip_cap")
-	p.press("enter", "backspace", "0", "enter")
+	p.to(t, "poll_interval")
+	p.press("enter", "ctrl+u", "0s", "enter")
 	if p.file(t) != fixture {
 		t.Fatalf("a refused edit wrote\n%s", p.file(t))
 	}
-	if v := p.view(); !strings.Contains(v, `repos."acme/api": wip_cap must be at least 1`) || strings.Contains(v, "Saved") {
+	if v := p.view(); !strings.Contains(v, `poll_interval "0s" must be a positive duration such as 30s`) || strings.Contains(v, "Saved") {
 		t.Fatalf("no loader error:\n%s", v)
 	}
 	p.press("esc", "q")
@@ -338,16 +336,16 @@ func TestPrefixOffersOnlyTheRepoTable(t *testing.T) {
 func TestXRemovesTheKeyFromALevelThatSetsIt(t *testing.T) {
 	p := newPanel(t, fixture)
 	p.press("tab")
-	p.to(t, "wip_cap")
+	p.to(t, "poll_interval")
 	p.press("x")
-	if got := p.levelChoices(t, "Remove Build Tasks at once from which level?"); !slices.Equal(got, []string{"all Repos", "this Repo"}) {
+	if got := p.levelChoices(t, "Remove Poll interval from which level?"); !slices.Equal(got, []string{"all Repos", "all acme Repos", "this Repo"}) {
 		t.Fatalf("the level list offers %q, want the levels that set it", got)
 	}
 	p.press("enter")
-	if want := strings.Replace(fixture, "wip_cap = 2\n", "", 1); p.file(t) != want {
+	if want := strings.Replace(fixture, "poll_interval = \"2s\"\n", "", 1); p.file(t) != want {
 		t.Fatalf("the file is\n%s", p.file(t))
 	}
-	if got := p.rowLine(t, "wip_cap"); got != "Build Tasks at once 7 all Repos" {
+	if got := p.rowLine(t, "poll_interval"); got != "Poll interval 20s all acme Repos" {
 		t.Errorf("row %q", got)
 	}
 	p.press("esc")
@@ -374,13 +372,13 @@ func TestAnEnumTakesAPickList(t *testing.T) {
 func TestASetOnARepoWithNoTableWritesItsTable(t *testing.T) {
 	p := newPanel(t, fixture)
 	p.press("tab", "r", "acme/web", "enter")
-	p.to(t, "wip_cap")
+	p.to(t, "poll_interval")
 	p.press("enter")
-	if v := p.view(); !strings.Contains(v, "Set Build Tasks at once in this Repo  not set up: the save writes its table") {
+	if v := p.view(); !strings.Contains(v, "Set Poll interval in this Repo  not set up: the save writes its table") {
 		t.Fatalf("no offer to write the table:\n%s", v)
 	}
-	p.press("ctrl+u", "3", "enter")
-	if !strings.Contains(p.file(t), "[repos.\"acme/web\"]\nwip_cap = 3\n") {
+	p.press("ctrl+u", "3s", "enter")
+	if !strings.Contains(p.file(t), "[repos.\"acme/web\"]\npoll_interval = \"3s\"\n") {
 		t.Fatalf("the file is\n%s", p.file(t))
 	}
 	if v := p.view(); strings.Contains(v, "acme/web is not set up") {
@@ -395,10 +393,10 @@ func TestAFileThatDoesNotLoadOpensReadOnly(t *testing.T) {
 	if !strings.Contains(v, "config: "+p.path+":") || !strings.Contains(v, "Read-only") {
 		t.Fatalf("no loader error:\n%s", v)
 	}
-	if got := p.rowLine(t, "wip_cap"); got != "Build Tasks at once 7 all Repos" {
+	if got := p.rowLine(t, "poll_interval"); got != "Poll interval 7s all Repos" {
 		t.Errorf("a file that does not load shows row %q", got)
 	}
-	p.to(t, "wip_cap")
+	p.to(t, "poll_interval")
 	p.press("enter", "3", "enter", "x", "l")
 	if p.file(t) != text {
 		t.Fatalf("the panel wrote a file that does not load:\n%s", p.file(t))
@@ -416,7 +414,7 @@ func TestTheFilterShowsTheMatchesWithTheirGroupsOpen(t *testing.T) {
 			t.Errorf("the filter does not show %q:\n%s", want, p.view())
 		}
 	}
-	if v := p.view(); strings.Contains(v, "Capacity") || strings.Contains(v, "Folders and skills") {
+	if v := p.view(); strings.Contains(v, "Polling") || strings.Contains(v, "Folders and skills") {
 		t.Errorf("the filter shows a group with no match:\n%s", v)
 	}
 	// The filter matches the labels and the groups too.
@@ -430,7 +428,7 @@ func TestTheFilterShowsTheMatchesWithTheirGroupsOpen(t *testing.T) {
 	}
 	// esc clears the filter and keeps the selected setting in sight.
 	p.press("esc")
-	if got := p.selLine(t); got != "Min pass score the bot's top score built-in" || !p.has("▸ Capacity 7 · 30s mixed") {
+	if got := p.selLine(t); got != "Min pass score the bot's top score built-in" || !p.has("▸ Polling 7s all Repos") {
 		t.Errorf("after esc, selected %q in\n%s", got, p.view())
 	}
 }
@@ -454,7 +452,8 @@ func TestGroupsStartClosedWithASummaryOfTheirSettings(t *testing.T) {
 		"▸ Local Tracker false · ~/.local/share/lineup/issues built-in",
 		"▸ GitHub labels 0 of 6 set built-in",
 		"▸ Board and Hub layout 0 of 5 set built-in",
-		"▸ Defaults for every Repo 2 of 38 set mixed",
+		"▸ Thresholds 0 of 4 set built-in",
+		"▸ Defaults for every Repo 2 of 37 set mixed",
 	} {
 		if !p.has(want) {
 			t.Errorf("the Global tab has no line %q:\n%s", want, p.view())
@@ -463,7 +462,7 @@ func TestGroupsStartClosedWithASummaryOfTheirSettings(t *testing.T) {
 	p.press("tab")
 	for _, want := range []string{
 		"▸ Repo linear · none · none mixed",
-		"▸ Capacity 2 · 20s mixed",
+		"▸ Polling 2s this Repo",
 		"▸ Loop budgets 1 · 3 mixed",
 		"▸ Review bot greptile · 5 · 3 mixed",
 		"▸ Merge requirements required · replied · required built-in",
@@ -483,29 +482,29 @@ func TestGroupsStartClosedWithASummaryOfTheirSettings(t *testing.T) {
 func TestArrowsAndEnterOpenAndCloseAGroup(t *testing.T) {
 	p := newPanel(t, fixture)
 	p.press("tab")
-	p.toGroup(t, "Capacity")
+	p.toGroup(t, "Polling")
 	p.press("right")
-	if !p.has("▾ Capacity") || !p.has("Build Tasks at once 2 this Repo") || !p.has("Poll interval 20s all acme Repos") {
-		t.Fatalf("→ does not open Capacity:\n%s", p.view())
+	if !p.has("▾ Polling") || !p.has("Poll interval 2s this Repo") {
+		t.Fatalf("→ does not open Polling:\n%s", p.view())
 	}
 	p.press("right")
-	if got := p.selLine(t); got != "Build Tasks at once 2 this Repo" {
+	if got := p.selLine(t); got != "Poll interval 2s this Repo" {
 		t.Errorf("→ on an open group selects %q, want its first setting", got)
 	}
 	p.press("left")
-	if got := p.selLine(t); got != "▾ Capacity" {
+	if got := p.selLine(t); got != "▾ Polling" {
 		t.Errorf("← on a setting selects %q, want its group", got)
 	}
 	p.press("left")
-	if !p.has("▸ Capacity 2 · 20s mixed") || p.has("Build Tasks at once 2 this Repo") {
-		t.Errorf("← does not close Capacity:\n%s", p.view())
+	if !p.has("▸ Polling 2s this Repo") || p.has("Poll interval 2s this Repo") {
+		t.Errorf("← does not close Polling:\n%s", p.view())
 	}
 	p.press("enter")
-	if !p.has("Build Tasks at once 2 this Repo") {
-		t.Errorf("enter does not open Capacity:\n%s", p.view())
+	if !p.has("Poll interval 2s this Repo") {
+		t.Errorf("enter does not open Polling:\n%s", p.view())
 	}
 	p.press("enter", "l", "x")
-	if p.has("Build Tasks at once 2 this Repo") || p.m.mode != modeList || p.file(t) != fixture {
+	if p.has("Poll interval 2s this Repo") || p.m.mode != modeList || p.file(t) != fixture {
 		t.Errorf("enter, l, and x on a group:\n%s", p.view())
 	}
 }
@@ -522,10 +521,9 @@ func TestTheDetailShowsTheValueAtEachLevel(t *testing.T) {
 	}{
 		{"budgets.responding", []string{"Loop budgets › Reply loop", "built-in 3 ◀ applies", "all Repos ·", "all acme Repos ·", "this Repo ·"}},
 		{"budgets.ci_debug", []string{"built-in 3", "all Repos 1 ◀ applies", "all acme Repos ·", "this Repo ·"}},
-		{"poll_interval", []string{"built-in 30s", "all Repos ·", "all acme Repos 20s ◀ applies", "this Repo ·"}},
-		{"wip_cap", []string{"Capacity › Build Tasks at once", "The WIP cap: how many build Tasks can be started at one time, from Working through Ready to land. The Board header shows it as WIP, as in WIP 3/5.",
-			"built-in 5", "all Repos 7", "all acme Repos ·", "this Repo 2 ◀ applies",
-			`File key: [repos."acme/api"] wip_cap · int`, "Applies after: lineup restart scheduler"}},
+		{"poll_interval", []string{"Polling › Poll interval", "How often the Scheduler polls, as a duration such as 30s.",
+			"built-in 30s", "all Repos 7s", "all acme Repos 20s", "this Repo 2s ◀ applies",
+			`File key: [repos."acme/api"] poll_interval · duration`, "Applies after: lineup restart scheduler"}},
 		{"stage.working.model", []string{"Workers › Stage Working › Model", "built-in claude-opus-5-5",
 			"all Repos, Every Stage m1 ◀ applies", "all Repos ·", "all acme Repos ·", "this Repo ·",
 			`File key: [repos."acme/api".stage.working] model · string`}},
@@ -553,7 +551,7 @@ func TestTheDetailShowsTheValueAtEachLevel(t *testing.T) {
 // each line fits the width, the view fills the height, and the selected row
 // and the footer stay in sight.
 func TestThePanelFitsTheTerminal(t *testing.T) {
-	text := fixture + "[defaults.stage.default]\nmodel = \"m1\"\n[repos.\"acme/a-very-long-repo-name\"]\nwip_cap = 3\n"
+	text := fixture + "[defaults.stage.default]\nmodel = \"m1\"\n[repos.\"acme/a-very-long-repo-name\"]\npoll_interval = \"3s\"\n"
 	for _, size := range [][2]int{{80, 24}, {120, 30}} {
 		p := newPanel(t, text)
 		next, _ := p.m.Update(tea.WindowSizeMsg{Width: size[0], Height: size[1]})
@@ -600,7 +598,7 @@ func TestAShortTerminalShowsEveryClosedGroup(t *testing.T) {
 	p.press("tab")
 	tree := strings.SplitN(p.view(), "SET IN", 2)[1]
 	tree = strings.SplitN(tree, "─", 2)[0]
-	for _, g := range []string{"Repo", "Capacity", "Loop budgets", "Review bot", "Merge requirements", "After a merge", "QA after a merge", "Workers"} {
+	for _, g := range []string{"Repo", "Polling", "Loop budgets", "Review bot", "Merge requirements", "After a merge", "QA after a merge", "Workers"} {
 		if !strings.Contains(tree, "▸ "+g) {
 			t.Errorf("80x24: the tree does not show the group %s:\n%s", g, p.view())
 		}
@@ -609,13 +607,13 @@ func TestAShortTerminalShowsEveryClosedGroup(t *testing.T) {
 
 func TestTabAndTheRepoPickerKeepTheSelectedKey(t *testing.T) {
 	p := newPanel(t, fixture)
-	p.to(t, "wip_cap")
+	p.to(t, "poll_interval")
 	p.press("tab")
-	if got := p.selLine(t); got != "Build Tasks at once 2 this Repo" {
-		t.Errorf("after tab, selected %q, want WIP cap of acme/api", got)
+	if got := p.selLine(t); got != "Poll interval 2s this Repo" {
+		t.Errorf("after tab, selected %q, want the poll interval of acme/api", got)
 	}
 	p.press("r", "web", "enter")
-	if got := p.selLine(t); got != "Build Tasks at once 7 all Repos" {
+	if got := p.selLine(t); got != "Poll interval 20s all acme Repos" {
 		t.Errorf("after the pick of acme/web, selected %q", got)
 	}
 	p.to(t, "tracker")
@@ -631,7 +629,7 @@ func TestTabAndTheRepoPickerKeepTheSelectedKey(t *testing.T) {
 func TestAGroupNamesThePlaceThatSetsAllOfItsSettings(t *testing.T) {
 	p := newPanel(t, fixture+"[repos.\"acme/*\".budgets]\nci_debug = 2\nresponding = 4\n[defaults.stage.default]\nmodel = \"m1\"\n")
 	p.press("tab")
-	for _, want := range []string{"▸ Loop budgets 2 · 4 all acme Repos", "▸ Capacity 2 · 20s mixed", "▸ Workers 5 of 24 set mixed"} {
+	for _, want := range []string{"▸ Loop budgets 2 · 4 all acme Repos", "▸ Polling 2s this Repo", "▸ Workers 5 of 24 set mixed"} {
 		if !p.has(want) {
 			t.Errorf("the Repo tab has no line %q:\n%s", want, p.view())
 		}
@@ -677,7 +675,7 @@ func TestASelectedGroupShowsItsDoc(t *testing.T) {
 // model and effort of a Stage that runs in the Worker of Working. Neither
 // row edits, and a group leaves them out of its sum.
 func TestARowThatDoesNotApplyShowsWhy(t *testing.T) {
-	text := strings.Replace(fixture, "wip_cap = 2\n", "wip_cap = 2\ntracker = \"github\"\n", 1)
+	text := strings.Replace(fixture, "poll_interval = \"2s\"\n", "poll_interval = \"2s\"\ntracker = \"github\"\n", 1)
 	p := newPanel(t, text)
 	p.press("tab")
 	if !p.has("▸ Repo github · none mixed") {
