@@ -1,0 +1,61 @@
+internal/config/catalog_test.go
+  s_5c1d1e11b113de::t_7544d38fc8686b 132,154,167
+cmd/lineup/main.go
+  s_5c1d1e11b113de::t_332538c1bcee71 39-40
+internal/config/qa_test.go
+  s_5c1d1e11b113de::t_e8f61008e45f55 46-47
+internal/config/migrate.go
+  s_5c1d1e11b113de::t_28c943aa20cae8 16,21-25,31,36,66-67,70-72,76,82,85,89-121,123,125-208,211-234
+  s_5c1d1e11b113de::t_83be034a3e2478 122,124
+internal/config/config_test.go
+  s_5c1d1e11b113de::t_59ce022f8deb60 311
+  s_5c1d1e11b113de::t_50108688b6e71d 93,162,167,195,203,211,232-233,235,252,260,273-276,279,286,288,291,298,303,308-310,434,442-443,456,715-716,740-745,747-750,752-758
+  s_5c1d1e11b113de::t_a175718d52bd30 326-347
+  s_5c1d1e11b113de::t_d3df613837e39d 312-317
+internal/config/migrate_test.go
+  s_5c1d1e11b113de::t_fc006bcc032612 122-124,129-131,198-199,202-204,209,225-227,240,257,325-337,355,358,377,397,428,431
+  s_5c1d1e11b113de::t_bab302c3e01d05 529-650
+  s_5c1d1e11b113de::t_e42d81d1de9388 13-14
+internal/config/testdata/edit/config.toml
+  s_5c1d1e11b113de::t_90a4fac0ea376b 51-56
+internal/configpanel/model_test.go
+  s_5c1d1e11b113de::t_b5c8c8360f20c3 23,33,212,236,249,257-259,265,295-296,300,339,341,345,348,375,377,380-381,396,399,417,431,455,465,485,487-488,491,495,499-500,503-504,507,524-526,554,601,610,612-613,616,678
+internal/config/config.go
+  s_5c1d1e11b113de::t_b61be6831afec4 123-124,137-165,197,256-258,354-355,412,416,421-428,430,521-524,564,704
+  s_5c1d1e11b113de::t_87d75d0a97ce46 540-541,562-563
+cmd/lineup/config_test.go
+  s_5c1d1e11b113de::t_d6b571865bf15e 116-117,122,129,140,159,161,171,173,176-177,189
+internal/config/repoinit_test.go
+  s_5c1d1e11b113de::t_471cacc84b702d 17,42,133,184
+internal/config/edit_test.go
+  s_5c1d1e11b113de::t_e0b0810a423abc 20,40,74-75,86-87,89-90,133,136-137,144,176,269,273,279-280,286-287,322,337-338,340,346,356,372-375,384-385
+internal/config/catalog.go
+  s_5c1d1e11b113de::t_6646073f406af8 103-104,108,162-173,202,255-260
+  s_5c1d1e11b113de::t_4fd798462a6086 261-262
+cmd/lineup/serve.go
+  s_133f8b23221ba1::t_d0d74f15e49875 117-119
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "570e6aba46ebe63530771b6acd638b273196d153",
+  "prompts": {},
+  "sessions": {
+    "s_133f8b23221ba1": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "agent-acd8bcb96837c1e9f",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    },
+    "s_5c1d1e11b113de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d51682cc-1750-4123-a75f-51a63ae30009",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
