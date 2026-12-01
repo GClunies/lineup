@@ -111,7 +111,7 @@ var Groups = []Group{
 	{"Merge requirements", "What a PR must meet before its Task is Ready to land (the Landing bar). The review bot's score is one more requirement."},
 	{"After a merge", "What lineup does with the tab and the worktree of a build Task after its PR merges."},
 	{"QA after a merge", "Whether each merge of a build Task adds a QA Task, whose own Worker checks the merged change, and how long it waits for a verdict."},
-	{"Workers", "The model, effort, and skill of the Worker in each Stage. Every Stage gives each value that a Stage does not set."},
+	{"Workers", "The model, effort, and skill of the Worker in each Stage. Every Stage gives each value that a Stage does not set. Only the skill of Shaping does not come from Every Stage: it is grilling unless Stage Shaping sets it."},
 }
 
 // GroupDoc is the doc of the top group with the title, or "".
