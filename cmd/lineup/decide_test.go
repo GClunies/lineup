@@ -51,6 +51,10 @@ func decideBoard() scheduler.BoardView {
 	lostQA.Kind, lostQA.Stage, lostQA.StageKey = lifecycle.KindQA, "Verifying", "verifying"
 	waitingQA := needing("QA-ENG-3", "")
 	waitingQA.Kind, waitingQA.Stage, waitingQA.StageKey, waitingQA.Group = lifecycle.KindQA, "QA waiting", "qa_waiting", "Waiting"
+	split := needing("LEAD-1", "")
+	split.Kind, split.Stage, split.StageKey, split.Note = lifecycle.KindLead, "Split ready", "split_ready", "split ready"
+	shaping := needing("LEAD-2", "")
+	shaping.Kind, shaping.Stage, shaping.StageKey, shaping.Group = lifecycle.KindLead, "Shaping", "shaping", "Working"
 	return scheduler.BoardView{Tasks: []scheduler.TaskView{
 		failed, lostQA, waitingQA,
 		landing,
@@ -64,6 +68,7 @@ func decideBoard() scheduler.BoardView {
 		needing("ENG-8", lifecycle.ReasonPermission),
 		needing("ENG-9", lifecycle.ReasonDrafts),
 		working, done, review, asked, lost, reviewing,
+		split, shaping,
 	}}
 }
 
@@ -113,6 +118,8 @@ func TestDecideListsTheTasksThatNeedYou(t *testing.T) {
 		// those of its reason (PROD-QA-010).
 		"QA-ENG-1": {"fix Start a fix Task", "accept Accept the result", "recheck Check again", "open Open the tab"},
 		"QA-ENG-2": {"open Restore the Worker", "close Close the Task"},
+		// The user approves a Lead's split in its tab (PROD-PROJ-006).
+		"LEAD-1": {"open Open the tab"},
 	}
 	got := listDecisions(t, decideBoard())
 	var ids []string
@@ -133,7 +140,7 @@ func TestDecideListsTheTasksThatNeedYou(t *testing.T) {
 			t.Errorf("%s: title %q, note %q", task.ID, task.Title, task.Note)
 		}
 	}
-	if wantIDs := []string{"ENG-1", "ENG-2", "ENG-3", "ENG-12", "ENG-4", "ENG-5", "ENG-6", "ENG-7", "ENG-8", "ENG-9", "R-1", "R-2", "R-3", "QA-ENG-1", "QA-ENG-2"}; !slices.Equal(ids, wantIDs) {
+	if wantIDs := []string{"ENG-1", "ENG-2", "ENG-3", "ENG-12", "ENG-4", "ENG-5", "ENG-6", "ENG-7", "ENG-8", "ENG-9", "R-1", "R-2", "R-3", "QA-ENG-1", "QA-ENG-2", "LEAD-1"}; !slices.Equal(ids, wantIDs) {
 		t.Fatalf("listed %q, want %q", ids, wantIDs)
 	}
 }
@@ -173,6 +180,7 @@ func TestEveryReasonHasAChoice(t *testing.T) {
 func TestEachKindHasOneStageInNeedsYouWithNoFlag(t *testing.T) {
 	for kind, want := range map[lifecycle.Kind]lifecycle.Stage{
 		lifecycle.KindBuild: lifecycle.ReadyToLand, lifecycle.KindReview: lifecycle.ReviewReady, lifecycle.KindQA: lifecycle.QAFailed,
+		lifecycle.KindLead: lifecycle.SplitReady,
 	} {
 		var got []lifecycle.Stage
 		for _, s := range lifecycle.Stages() {

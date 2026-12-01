@@ -1,8 +1,12 @@
 package main
 
 import (
+	"bytes"
 	"context"
+	"errors"
+	"io"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -89,5 +93,33 @@ func TestALeadGetsTheShapingSettingsAndItsRepos(t *testing.T) {
 	}
 	if !slices.Equal(dirs, []string{web}) {
 		t.Errorf("added dirs %q, want only %s", dirs, web)
+	}
+}
+
+func TestShapeTakesTheProjectAndTheRepoInAnyOrder(t *testing.T) {
+	want := scheduler.Request{Op: "shape", Text: "Billing", Repo: "web"}
+	for _, args := range [][]string{{"Billing", "--repo", "web"}, {"--repo", "web", "Billing"}} {
+		sched, got := fakeScheduler(t, map[string]scheduler.Response{
+			"shape": dataReply(t, scheduler.TaskView{ID: "LEAD-1", Repo: "web", Title: "Billing"}),
+		})
+		var out bytes.Buffer
+		if err := cmdShape(sched, args, &out); err != nil {
+			t.Fatalf("%q: %v", args, err)
+		}
+		if reqs := got(); len(reqs) != 1 || !reflect.DeepEqual(reqs[0], want) {
+			t.Errorf("%q: requests %+v, want %+v", args, reqs, want)
+		}
+		if want := "LEAD-1 started in web: Billing\n"; out.String() != want {
+			t.Errorf("%q: out %q, want %q", args, out.String(), want)
+		}
+	}
+	sched, got := fakeScheduler(t, nil)
+	for _, args := range [][]string{{}, {"Billing", "Payments"}, {"Billing", "--bogus"}} {
+		if err := cmdShape(sched, args, io.Discard); !errors.Is(err, errUsage) {
+			t.Errorf("lineup shape %q: %v, want the usage", args, err)
+		}
+	}
+	if n := len(got()); n != 0 {
+		t.Fatalf("a usage error sent %d requests", n)
 	}
 }

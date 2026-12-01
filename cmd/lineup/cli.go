@@ -22,6 +22,7 @@ import (
 // clientCommands are the commands that call the Scheduler. The Orchestrator uses them.
 var clientCommands = map[string]func(c scheduler.Client, args []string, out io.Writer) error{
 	"add":     cmdAdd,
+	"shape":   cmdShape,
 	"next-id": cmdNextID,
 	"review":  cmdReview,
 	"reviews": cmdReviews,
@@ -71,22 +72,50 @@ func cmdAdd(c scheduler.Client, args []string, out io.Writer) error {
 			return nil
 		})
 	})
+	pos, err := positional(fs, err)
+	if err != nil {
+		return err
+	}
+	if req.Repo != "" && !looksLikeIssue(pos, repoPrefixes()) {
+		req.Text = pos
+	} else {
+		req.Issue = pos
+	}
+	var v scheduler.TaskView
+	if err := c.Do(req, &v); err != nil {
+		return err
+	}
+	fmt.Fprintf(out, "%s started in %s: %s\n", v.ID, v.Repo, v.Title)
+	return nil
+}
+
+// positional parses the flags that come after the positional argument too,
+// and returns the one positional argument.
+func positional(fs *flag.FlagSet, err error) (string, error) {
 	var pos []string
 	for err == nil && fs.NArg() > 0 {
 		pos = append(pos, fs.Arg(0))
 		err = fs.Parse(fs.Args()[1:])
 	}
 	if err != nil {
-		return errUsage
+		return "", errUsage
 	}
 	if len(pos) != 1 {
 		fs.Usage()
-		return errUsage
+		return "", errUsage
 	}
-	if req.Repo != "" && !looksLikeIssue(pos[0], repoPrefixes()) {
-		req.Text = pos[0]
-	} else {
-		req.Issue = pos[0]
+	return pos[0], nil
+}
+
+// cmdShape adds the Lead of a Project and starts it in Shaping
+// (PROD-PROJ-002). The flag can come before or after the Project.
+func cmdShape(c scheduler.Client, args []string, out io.Writer) error {
+	req := scheduler.Request{Op: "shape"}
+	fs, err := parse("shape", "<project> [--repo <repo>]", args, func(fs *flag.FlagSet) {
+		fs.StringVar(&req.Repo, "repo", "", "one more Repo, where the Lead runs: a folder name such as data, an owner/repo key, or a path")
+	})
+	if req.Text, err = positional(fs, err); err != nil {
+		return err
 	}
 	var v scheduler.TaskView
 	if err := c.Do(req, &v); err != nil {
