@@ -22,7 +22,7 @@ var anySignal = rapid.OneOf(rapid.SampledFrom([]Signal{
 	WorkerExited{Code: 0}, WorkerExited{Code: 1}, SetupFailed{},
 	PROpen{}, Pushed{}, ReviewCommented{}, ReviewChangesRequested{}, ReviewAdditionalAuthors{}, PRMerged{},
 	PRReviewed{}, PRClosed{}, ReviewBotLate{}, TabClosed{}, TabClosed{Waits: true}, TabOpened{},
-	Rerun{Verifying}, QADue{}, QAExpired{}, QAWait{}, QAPass{}, QAFail{}, QAAccept{}, QARecheck{}, QAFixFiled{},
+	Rerun{Verifying}, Rerun{Shaping}, QADue{}, QAExpired{}, QAWait{}, QAPass{}, QAFail{}, QAAccept{}, QARecheck{}, QAFixFiled{},
 }), rapid.Map(anyFacts, seen))
 
 // spending are the facts of a PR whose first gap spends a Loop budget under
@@ -55,7 +55,7 @@ func failure(t *rapid.T, s Stage, pushes bool) Signal {
 // queues are the review queues of a random Board. "" is a review with no queue.
 var queues = []string{"", "q1", "q2"}
 
-// randomBoard mixes build Tasks with review Tasks and QA Tasks. q1 and q2 get
+// randomBoard mixes build Tasks with review, QA, and Lead Tasks. q1 and q2 get
 // 0 to 2 slots, so some review adds must fail, and a full cap refuses a build
 // add without the user's yes. ids are the Tasks that the Board took.
 func randomBoard(t *rapid.T) (*Board, []string) {
@@ -80,7 +80,9 @@ func randomBoard(t *rapid.T) (*Board, []string) {
 			p.Budgets.ReviewCycles = rapid.IntRange(0, 3).Draw(t, "cycles")
 		}
 		var err error
-		switch rapid.IntRange(0, 2).Draw(t, "kind") {
+		switch rapid.IntRange(0, 3).Draw(t, "kind") {
+		case 3:
+			b.AddLead(id)
 		case 0:
 			_, _, err = b.AddReview(id, rapid.SampledFrom(queues).Draw(t, "queue"), p)
 		case 1:
@@ -237,7 +239,7 @@ func TestReviewAddNeverPassesItsQueueSlots(t *testing.T) {
 	})
 }
 
-func TestReviewAndQATasksNeverChangeTheWIPCount(t *testing.T) {
+func TestReviewQAAndLeadTasksNeverChangeTheWIPCount(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
 		b, ids := randomBoard(t)
 		for range rapid.IntRange(0, 200).Draw(t, "steps") {
@@ -263,19 +265,21 @@ func TestEachKindStaysInItsOwnStages(t *testing.T) {
 	})
 }
 
-func TestReviewTasksGetNoEffectThatWritesOutside(t *testing.T) {
+// A Lead writes to its Tracker itself, so lineup writes nothing for it
+// (PROD-PROJ-013).
+func TestReviewAndLeadTasksGetNoEffectThatWritesOutside(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
 		b, ids := randomBoard(t)
 		for range rapid.IntRange(0, 200).Draw(t, "steps") {
 			task := anyTask(t, b, ids)
 			s, effects, _ := step(t, b, task)
-			if task.Kind != KindReview {
+			if task.Kind != KindReview && task.Kind != KindLead {
 				continue
 			}
 			for _, e := range effects {
 				switch e.(type) {
-				case Merge, TrackerStatus:
-					t.Fatalf("review Task %s got %#v from %s", task.ID, e, s.Name())
+				case Merge, TrackerStatus, StartQA:
+					t.Fatalf("%s Task %s got %#v from %s", task.Kind, task.ID, e, s.Name())
 				}
 			}
 		}

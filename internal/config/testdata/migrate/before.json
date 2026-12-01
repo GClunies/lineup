@@ -34,6 +34,12 @@
             "Skill": "pstack:poteto-mode",
             "Command": ""
           },
+          "shaping": {
+            "Model": "claude-opus-5-5",
+            "Effort": "high",
+            "Skill": "pstack:poteto-mode",
+            "Command": ""
+          },
           "verifying": {
             "Model": "claude-opus-5-5",
             "Effort": "high",
@@ -91,6 +97,12 @@
             "Command": ""
           },
           "reviewing": {
+            "Model": "claude-opus-5-5",
+            "Effort": "high",
+            "Skill": "pstack:poteto-mode",
+            "Command": ""
+          },
+          "shaping": {
             "Model": "claude-opus-5-5",
             "Effort": "high",
             "Skill": "pstack:poteto-mode",
@@ -158,6 +170,12 @@
             "Skill": "pstack:poteto-mode",
             "Command": ""
           },
+          "shaping": {
+            "Model": "claude-opus-5-5",
+            "Effort": "high",
+            "Skill": "pstack:poteto-mode",
+            "Command": ""
+          },
           "verifying": {
             "Model": "claude-opus-5-5",
             "Effort": "high",
@@ -220,6 +238,12 @@
             "Skill": "pstack:poteto-mode",
             "Command": ""
           },
+          "shaping": {
+            "Model": "claude-opus-5-5",
+            "Effort": "high",
+            "Skill": "pstack:poteto-mode",
+            "Command": ""
+          },
           "verifying": {
             "Model": "claude-opus-5-5",
             "Effort": "high",
@@ -271,6 +295,12 @@
             "Command": ""
           },
           "reviewing": {
+            "Model": "claude-opus-5-5",
+            "Effort": "high",
+            "Skill": "pstack:poteto-mode",
+            "Command": ""
+          },
+          "shaping": {
             "Model": "claude-opus-5-5",
             "Effort": "high",
             "Skill": "pstack:poteto-mode",
@@ -332,6 +362,12 @@
             "Skill": "pstack:poteto-mode",
             "Command": ""
           },
+          "shaping": {
+            "Model": "claude-opus-5-5",
+            "Effort": "high",
+            "Skill": "pstack:poteto-mode",
+            "Command": ""
+          },
           "verifying": {
             "Model": "claude-opus-5-5",
             "Effort": "high",
@@ -383,6 +419,12 @@
             "Command": ""
           },
           "reviewing": {
+            "Model": "claude-opus-5-5",
+            "Effort": "high",
+            "Skill": "pstack:poteto-mode",
+            "Command": ""
+          },
+          "shaping": {
             "Model": "claude-opus-5-5",
             "Effort": "high",
             "Skill": "pstack:poteto-mode",

@@ -190,6 +190,16 @@ func (b *Board) AddQA(id string, p Policy, now, deadline time.Time) *Task {
 	return t
 }
 
+// AddLead puts the Lead Task of a Project on the Board and starts it in
+// Shaping (PROD-PROJ-002). A Lead takes no WIP slot, so no cap refuses it, and
+// lineup writes no Tracker status for it. A Lead has no PR, so it has no
+// budget and no Landing bar.
+func (b *Board) AddLead(id string) (*Task, []Effect) {
+	t := newTask(id, KindLead, Policy{})
+	b.Tasks[id] = t
+	return t, []Effect{PromptWorker{Shaping}}
+}
+
 func newTask(id string, k Kind, p Policy) *Task {
 	return &Task{ID: id, Kind: k, Stage: k.FirstStage(), Policy: p, Left: p.Budgets, Taken: &time.Time{}}
 }
@@ -249,7 +259,7 @@ func (b *Board) Apply(id string, s Signal) ([]Effect, error) {
 		if t.Stage == Done {
 			return []Effect{Cleanup{}}, nil
 		}
-		if t.Kind == KindQA {
+		if t.Kind == KindQA || t.Kind == KindLead {
 			return t.finish(OutcomeClosed), nil
 		}
 		if t.Kind == KindReview {
@@ -283,7 +293,7 @@ func (b *Board) Apply(id string, s Signal) ([]Effect, error) {
 		return effects, nil
 
 	case PRMerged:
-		if t.Stage == Done || t.Kind == KindQA {
+		if t.Stage == Done || !endsAtMerge.has(t.Kind) {
 			return nil, nil
 		}
 		return t.finish(OutcomeMerged), nil
@@ -492,7 +502,12 @@ func (t *Task) lostTab(s TabClosed) {
 var afterContract = map[Stage]Stage{
 	Working:   CIRunning,
 	Reviewing: ReviewReady,
+	Shaping:   SplitReady,
 }
+
+// endsAtMerge are the Kinds whose Task a merge of its PR ends. A QA Task
+// starts at a merge, and a Lead has no PR.
+var endsAtMerge = build | review
 
 // settles reports whether the Standing decides the Task's Stage. It does in
 // the build Stages that wait on the PR, and in an agent Stage where the
@@ -638,15 +653,16 @@ func (t *Task) ready() []Effect {
 	return nil
 }
 
-// finish ends the Task. A review Task has no Tracker to tell. A QA Task
-// tells the Tracker only of a pass (PROD-QA-009, PROD-QA-010).
+// finish ends the Task. A review Task and a Lead have no Tracker status to
+// write. A QA Task tells the Tracker only of a pass (PROD-QA-009, PROD-QA-010).
 func (t *Task) finish(o Outcome) []Effect {
 	t.enter(Done)
 	t.Outcome = o
 	switch t.Kind {
-	case KindReview:
+	case KindReview, KindLead:
 		// A review ends in the user's review, or in a PR that nobody can
-		// review any more, so its tab has nothing left to show.
+		// review any more, so its tab has nothing left to show. A Lead ends
+		// only at the user's close.
 		return []Effect{Cleanup{}}
 	case KindQA:
 		switch o {

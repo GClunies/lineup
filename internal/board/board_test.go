@@ -70,6 +70,7 @@ var groupOf = map[lifecycle.Stage]string{
 	lifecycle.InReview: "Waiting", lifecycle.Responding: "Working", lifecycle.ReadyToLand: "Needs you",
 	lifecycle.Done: "Done", lifecycle.Reviewing: "Working", lifecycle.ReviewReady: "Needs you",
 	lifecycle.QAWaiting: "Waiting", lifecycle.Verifying: "Working", lifecycle.QAFailed: "Needs you",
+	lifecycle.Shaping: "Working", lifecycle.SplitReady: "Needs you",
 }
 
 func tv(id string, st lifecycle.Stage, repo, title, note string, age time.Duration) scheduler.TaskView {

@@ -71,6 +71,7 @@ func TestEveryStageAndFlagHasAStatusOfAtMostTwoWords(t *testing.T) {
 		lifecycle.InReview: "in review", lifecycle.Responding: "responding", lifecycle.ReadyToLand: "ready", lifecycle.Done: "done",
 		lifecycle.Reviewing: "reviewing", lifecycle.ReviewReady: "review ready",
 		lifecycle.QAWaiting: "QA waiting", lifecycle.Verifying: "verifying", lifecycle.QAFailed: "QA failed",
+		lifecycle.Shaping: "shaping", lifecycle.SplitReady: "split ready",
 	}
 	flags := map[lifecycle.Reason]string{
 		lifecycle.ReasonQuestion: "question", lifecycle.ReasonPermission: "permission", lifecycle.ReasonAuth: "auth",

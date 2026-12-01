@@ -97,12 +97,12 @@ func TestMissingFileMeansDefaults(t *testing.T) {
 		t.Errorf("budgets = %+v", r.Budgets)
 	}
 	want := StageConfig{Model: "claude-opus-5-5", Effort: "high"}
-	for _, st := range []lifecycle.Stage{lifecycle.Working, lifecycle.CIDebug, lifecycle.Responding, lifecycle.Reviewing, lifecycle.Verifying} {
+	for _, st := range []lifecycle.Stage{lifecycle.Working, lifecycle.CIDebug, lifecycle.Responding, lifecycle.Reviewing, lifecycle.Verifying, lifecycle.Shaping} {
 		if r.Stages[st] != want {
 			t.Errorf("%s = %+v", st, r.Stages[st])
 		}
 	}
-	if len(r.Stages) != 5 || r.Claude != bin {
+	if len(r.Stages) != 6 || r.Claude != bin {
 		t.Errorf("stages %d claude %v", len(r.Stages), r.Claude)
 	}
 }
