@@ -1,0 +1,24 @@
+internal/harness/claude/lead.go
+  s_0d5c10a7c33e55::t_cb54e541c20356 25
+  s_0d5c10a7c33e55::t_4d979677a9d0e8 22
+internal/harness/claude/lead.md
+  s_0d5c10a7c33e55::t_d8b03ce3690b1a 71
+internal/harness/claude/lead_test.go
+  s_0d5c10a7c33e55::t_37a48ed37a1104 37
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "d07a4d2e64488f3d1d6c894eeb33b883fefbbc58",
+  "prompts": {},
+  "sessions": {
+    "s_0d5c10a7c33e55": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9459a918-1e99-43ad-b7ec-18115fcf223d",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
