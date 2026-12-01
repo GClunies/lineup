@@ -113,8 +113,9 @@ func positional(fs *flag.FlagSet, err error) (string, error) {
 // (PROD-PROJ-002). The flag can come before or after the Project.
 func cmdShape(c scheduler.Client, args []string, out io.Writer) error {
 	req := scheduler.Request{Op: "shape"}
-	fs, err := parse("shape", "<project> [--repo <repo>]", args, func(fs *flag.FlagSet) {
+	fs, err := parse("shape", "[--over-threshold] <project> [--repo <repo>]", args, func(fs *flag.FlagSet) {
 		fs.StringVar(&req.Repo, "repo", "", "one more Repo, where the Lead runs: a folder name such as data, an owner/repo key, or a path")
+		fs.BoolVar(&req.OverThreshold, "over-threshold", false, "start past the projects threshold; only with the user's yes")
 	})
 	if req.Text, err = positional(fs, err); err != nil {
 		return err

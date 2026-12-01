@@ -64,13 +64,14 @@ func randomBoard(t *rapid.T) (*Board, []string) {
 	return b, ids
 }
 
-// randomBoardWithYeses is randomBoard, and yeses holds each build Task that
-// started past the build threshold with the user's yes.
+// randomBoardWithYeses is randomBoard, and yeses holds each build Task and
+// each Lead that started past its threshold with the user's yes.
 func randomBoardWithYeses(t *rapid.T) (*Board, []string, map[string]bool) {
 	b := NewBoard(Thresholds{
-		ThresholdBuild:  rapid.IntRange(1, 4).Draw(t, "build"),
-		ThresholdReview: rapid.IntRange(0, 2).Draw(t, "review"),
-		ThresholdQA:     rapid.IntRange(0, 2).Draw(t, "qa"),
+		ThresholdProjects: rapid.IntRange(0, 2).Draw(t, "projects"),
+		ThresholdBuild:    rapid.IntRange(1, 4).Draw(t, "build"),
+		ThresholdReview:   rapid.IntRange(0, 2).Draw(t, "review"),
+		ThresholdQA:       rapid.IntRange(0, 2).Draw(t, "qa"),
 	})
 	yeses := map[string]bool{}
 	var ids []string
@@ -90,13 +91,15 @@ func randomBoardWithYeses(t *rapid.T) (*Board, []string, map[string]bool) {
 		var err error
 		switch rapid.IntRange(0, 3).Draw(t, "kind") {
 		case 3:
-			b.AddLead(id)
+			past, yes := atThreshold(b, ThresholdProjects), rapid.Bool().Draw(t, "yes")
+			_, _, err = b.AddLead(id, yes)
+			yeses[id] = past && yes
 		case 0:
 			_, _, err = b.AddReview(id, rapid.SampledFrom(queues).Draw(t, "queue"), p)
 		case 1:
 			b.AddQA(id, p, time.Time{}, time.Time{})
 		default:
-			past, yes := b.Count(ThresholdBuild) >= b.Thresholds[ThresholdBuild], rapid.Bool().Draw(t, "yes")
+			past, yes := atThreshold(b, ThresholdBuild), rapid.Bool().Draw(t, "yes")
 			_, _, err = b.Add(id, p, yes)
 			yeses[id] = past && yes
 		}
@@ -109,6 +112,12 @@ func randomBoardWithYeses(t *rapid.T) (*Board, []string, map[string]bool) {
 		}
 	}
 	return b, ids, yeses
+}
+
+// atThreshold reports whether the Board holds the threshold of k or more.
+func atThreshold(b *Board, k ThresholdKind) bool {
+	max := b.Thresholds[k]
+	return max > 0 && b.Count(k) >= max
 }
 
 // overThreshold reports whether err refuses a start past the threshold of k.
@@ -178,36 +187,51 @@ func anyTask(t *rapid.T, b *Board, ids []string) *Task {
 	return b.Tasks[rapid.SampledFrom(ids).Draw(t, "task")]
 }
 
+// userStarts are the adds that the user asks for, by the kind that counts
+// them and the Kind of their Task.
+var userStarts = []struct {
+	k    ThresholdKind
+	kind Kind
+	add  func(b *Board, id string, yes bool) error
+}{
+	{ThresholdBuild, KindBuild, func(b *Board, id string, yes bool) error { _, _, err := b.Add(id, policy, yes); return err }},
+	{ThresholdProjects, KindLead, func(b *Board, id string, yes bool) error { _, _, err := b.AddLead(id, yes); return err }},
+}
+
 // ARCH-LIFE-009: the started build Tasks never pass the build threshold
-// without the user's yes. The test keeps the yeses itself. Adds come between
-// the Signals, so an add can meet a threshold that a Task's end freed.
-func TestTheBuildThresholdNeverPassesWithoutAYes(t *testing.T) {
+// without the user's yes, and the started Leads never pass the projects
+// threshold without it (PROD-LIFE-003). The test keeps the yeses itself. Adds
+// come between the Signals, so an add can meet a threshold that a Task's end
+// freed.
+func TestAThresholdNeverPassesWithoutAYes(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
 		b, ids, yeses := randomBoardWithYeses(t)
-		max := b.Thresholds[ThresholdBuild]
 		for i := range rapid.IntRange(0, 200).Draw(t, "steps") {
 			if rapid.Bool().Draw(t, "add") {
-				id, before, held := fmt.Sprintf("N%d", i), b.Count(ThresholdBuild), len(b.Tasks)
+				s := rapid.SampledFrom(userStarts).Draw(t, "start")
+				id, before, past, held := fmt.Sprintf("N%d", i), b.Count(s.k), atThreshold(b, s.k), len(b.Tasks)
 				yes := rapid.Bool().Draw(t, "yes")
-				_, _, err := b.Add(id, policy, yes)
-				if refused := before >= max && !yes; refused != (err != nil) {
-					t.Fatalf("an add with build %d, threshold %d, yes %v: err %v", before, max, yes, err)
+				err := s.add(b, id, yes)
+				if refused := past && !yes; refused != (err != nil) {
+					t.Fatalf("an add with %s %d, threshold %d, yes %v: err %v", s.k, before, b.Thresholds[s.k], yes, err)
 				}
-				if err != nil && (!overThreshold(err, ThresholdBuild) || len(b.Tasks) != held) {
+				if err != nil && (!overThreshold(err, s.k) || len(b.Tasks) != held) {
 					t.Fatalf("a refused add: err %v, %d Tasks, want over threshold and %d Tasks", err, len(b.Tasks), held)
 				}
-				yeses[id] = err == nil && before >= max
+				yeses[id] = err == nil && past
 			} else {
 				b.Apply(rapid.SampledFrom(ids).Draw(t, "task"), anySignal.Draw(t, "signal"))
 			}
-			without := 0
-			for id, task := range b.Tasks {
-				if task.Kind == KindBuild && task.Stage.Started() && !yeses[id] {
-					without++
+			for _, s := range userStarts {
+				without := 0
+				for id, task := range b.Tasks {
+					if task.Kind == s.kind && task.Stage.Started() && !yeses[id] {
+						without++
+					}
 				}
-			}
-			if without > max {
-				t.Fatalf("%d started build Tasks without a yes, threshold %d", without, max)
+				if max := b.Thresholds[s.k]; max > 0 && without > max {
+					t.Fatalf("%d started %s Tasks without a yes, %s threshold %d", without, s.kind, s.k, max)
+				}
 			}
 		}
 	})

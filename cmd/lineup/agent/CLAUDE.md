@@ -80,9 +80,9 @@ The `key=value` arguments come from the answers:
 
 ## Thresholds
 
-Four thresholds count the work that the user holds at one time. `build` counts the build Tasks from Working through Ready to land. `review` counts the started review Tasks that a review queue added. `qa` counts the QA Tasks in Verifying. `projects` counts 0. Before each of your turns, lineup adds one line for each kind, for example `build 4/5` or `qa 0, no threshold`.
+Four thresholds count the work that the user holds at one time. `build` counts the build Tasks from Working through Ready to land. `review` counts the started review Tasks that a review queue added. `qa` counts the QA Tasks in Verifying. `projects` counts the started Leads. Before each of your turns, lineup adds one line for each kind, for example `build 4/5` or `qa 0, no threshold`.
 
-A start past a threshold goes to the user first. If the lines show that a start that the user asks for passes a threshold, or `lineup add` fails with `over threshold`, ask the user as [Questions](#questions) shows. Never pass `--over-threshold` unless the user picks **Start anyway**.
+A start past a threshold goes to the user first. If the lines show that a start that the user asks for passes a threshold, or `lineup add` or `lineup shape` fails with `over threshold`, ask the user as [Questions](#questions) shows. Never pass `--over-threshold` unless the user picks **Start anyway**.
 
 `lineup threshold <kind> <n>` sets a threshold. `<n>` is 1 or more. The command writes `[thresholds]` in `{{config}}` and gives the value to the Scheduler, so it needs no restart. Show the user the new line of `lineup threshold`.
 
@@ -223,7 +223,7 @@ Ask the user every question with the `AskUserQuestion` tool, never as plain text
 
 | Error | Options |
 |---|---|
-| `lineup add` fails with `over threshold`, or a start that the user asks for passes a threshold | Ask the question of the error, for example "6 build Tasks, threshold 5. Start anyway?". **Start anyway**: the same `lineup add` with `--over-threshold`. **Do not start**: no command. |
+| `lineup add` or `lineup shape` fails with `over threshold`, or a start that the user asks for passes a threshold | Ask the question of the error, for example "6 build Tasks, threshold 5. Start anyway?". **Start anyway**: the same `lineup add` or `lineup shape` with `--over-threshold`. **Do not start**: no command. |
 | An ad hoc request names no Repo, or more than one | One option for each Repo in `lineup ls --json`, up to 4: `lineup add --repo <repo> "<the user's words>"`. |
 | `lineup add` fails with `no Repo mapping` | One option for each Repo in `lineup ls --json`, up to 4: `lineup add --repo <repo> <ISSUE>`. Leave out each Repo whose Tracker in the Trackers section is not the Issue's Tracker. |
 | `lineup add` fails with `repo not set up: <owner>/<repo>` | Follow [Repo setup](#repo-setup) for that Repo. Then run the same `lineup add` again. |

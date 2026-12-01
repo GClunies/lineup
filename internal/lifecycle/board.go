@@ -173,13 +173,17 @@ func (b *Board) AddQA(id string, p Policy, now, deadline time.Time) *Task {
 }
 
 // AddLead puts the Lead Task of a Project on the Board and starts it in
-// Shaping (PROD-PROJ-002). The build threshold does not count a Lead, and
-// lineup writes no Tracker status for it. A Lead has no PR, so it has no
-// budget and no Landing bar.
-func (b *Board) AddLead(id string) (*Task, []Effect) {
+// Shaping (PROD-PROJ-002). At the projects threshold, it refuses the Lead
+// unless yes is the user's yes, and the Board then holds nothing new
+// (PROD-LIFE-003). lineup writes no Tracker status for a Lead. A Lead has no
+// PR, so it has no budget and no Landing bar.
+func (b *Board) AddLead(id string, yes bool) (*Task, []Effect, error) {
+	if err := b.check(ThresholdProjects); err != nil && !yes {
+		return nil, nil, err
+	}
 	t := newTask(id, KindLead, Policy{})
 	b.Tasks[id] = t
-	return t, []Effect{PromptWorker{Shaping}}
+	return t, []Effect{PromptWorker{Shaping}}, nil
 }
 
 func newTask(id string, k Kind, p Policy) *Task {

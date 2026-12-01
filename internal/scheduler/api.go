@@ -32,8 +32,8 @@ type Request struct {
 	Key   string `json:"key,omitempty"`
 	Value string `json:"value,omitempty"`
 	N     int    `json:"n,omitempty"`
-	// OverThreshold is the user's yes to an add past the build threshold
-	// (PROD-LIFE-003).
+	// OverThreshold is the user's yes to an add past the build threshold, or
+	// to a shape past the projects threshold (PROD-LIFE-003).
 	OverThreshold bool `json:"over_threshold,omitempty"`
 	// Set is the configuration that an add overrides for its Task, as lineup
 	// set does, for example skill=pr-explain.

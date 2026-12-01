@@ -1,13 +1,14 @@
 package lifecycle
 
 import (
+	"errors"
 	"reflect"
 	"testing"
 )
 
 func leadIn(stage Stage) (*Board, *Task) {
 	b := NewBoard(nil)
-	t, _ := b.AddLead("LEAD-1")
+	t, _, _ := b.AddLead("LEAD-1", false)
 	t.Stage = stage
 	return b, t
 }
@@ -17,7 +18,10 @@ func leadIn(stage Stage) (*Board, *Task) {
 func TestALeadStartsInShapingOutsideTheBuildCount(t *testing.T) {
 	b := NewBoard(Thresholds{ThresholdBuild: 1})
 	b.Add("T", policy, false)
-	task, effects := b.AddLead("LEAD-1")
+	task, effects, err := b.AddLead("LEAD-1", false)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if task.Kind != KindLead || task.Stage != Shaping || task.Group() != GroupWorking {
 		t.Fatalf("task %+v in group %s, want a lead in Shaping in Working", task, task.Group())
 	}
@@ -29,6 +33,38 @@ func TestALeadStartsInShapingOutsideTheBuildCount(t *testing.T) {
 	}
 	if _, _, err := b.Add("T2", policy, false); !overThreshold(err, ThresholdBuild) {
 		t.Fatalf("add past the build threshold = %v, want over threshold", err)
+	}
+}
+
+// PROD-LIFE-003: projects counts the started Leads. A Lead at the threshold
+// asks first, and the ask leaves the Board as it was. The yes starts it, and
+// a Lead's close frees its count.
+func TestTheProjectsThresholdCountsTheStartedLeads(t *testing.T) {
+	b := NewBoard(Thresholds{ThresholdProjects: 1})
+	b.Add("T", policy, false)
+	if _, _, err := b.AddLead("LEAD-1", false); err != nil {
+		t.Fatal(err)
+	}
+	if n := b.Count(ThresholdProjects); n != 1 {
+		t.Fatalf("projects %d, want only the Lead", n)
+	}
+	_, _, err := b.AddLead("LEAD-2", false)
+	var over *OverThresholdError
+	if !errors.As(err, &over) || err.Error() != "over threshold: projects 1/1" || over.Question() != "2 Projects, threshold 1. Start anyway?" {
+		t.Fatalf("a Lead at the threshold: err = %v, want over threshold: projects 1/1", err)
+	}
+	if _, ok := b.Tasks["LEAD-2"]; ok || len(b.Tasks) != 2 {
+		t.Fatalf("the refused Lead left %d Tasks", len(b.Tasks))
+	}
+	if _, _, err := b.AddLead("LEAD-2", true); err != nil {
+		t.Fatalf("a Lead with the yes: %v", err)
+	}
+	if n := b.Count(ThresholdProjects); n != 2 {
+		t.Fatalf("projects %d after the yes, want 2", n)
+	}
+	b.Apply("LEAD-1", TaskClosed{})
+	if n := b.Count(ThresholdProjects); n != 1 {
+		t.Fatalf("projects %d after a close, want 1", n)
 	}
 }
 

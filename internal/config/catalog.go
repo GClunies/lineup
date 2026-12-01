@@ -161,7 +161,7 @@ var Catalog = []Key{
 		Doc: "The label that puts a GitHub Issue in Backlog on the Board. An empty label puts each GitHub Issue in Up next."},
 	{Path: "thresholds.projects", Group: []string{"Thresholds"}, Label: "Projects",
 		Levels: top, Type: TypeInt, Default: thresholdText(lifecycle.ThresholdProjects), Restart: RestartScheduler,
-		Doc: "How many Projects run at one time: their started Leads. A run past it asks once."},
+		Doc: "How many Projects run at one time: their started Leads. A lineup shape past it asks once."},
 	{Path: "thresholds.build", Group: []string{"Thresholds"}, Label: "Build Tasks",
 		Levels: top, Type: TypeInt, Default: thresholdText(lifecycle.ThresholdBuild), Restart: RestartScheduler,
 		Doc: "How many build Tasks you hold at one time, from Working through Ready to land. A start past it asks once, and a yes starts the Task. The Board header shows it, as in build 4/5."},

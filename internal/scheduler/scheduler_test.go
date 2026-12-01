@@ -790,7 +790,8 @@ func (t *fakeTracker) CreateFix(_ context.Context, build *Issue, repo, title, ab
 	return Issue{Kind: build.Tracker(), Identifier: "ENG-99", Title: title}, nil
 }
 
-// Project gives the Linear Project Billing for any ref.
+// Project gives the Linear Project Payments for its name or its ID, and
+// Billing for any other ref.
 func (t *fakeTracker) Project(_ context.Context, _, ref string) (Project, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -802,8 +803,13 @@ func (t *fakeTracker) Project(_ context.Context, _, ref string) (Project, error)
 	if teams == nil {
 		teams = []string{"ENG", "WEB"}
 	}
-	return Project{Kind: KindLinear, Workspace: "acme", ID: "p-billing", Name: "Billing",
-		URL: "https://linear.app/acme/project/billing-3f2a1b9c8d7e", TeamKeys: slices.Clone(teams),
+	name := "Billing"
+	if ref == "Payments" || ref == "p-payments" {
+		name = "Payments"
+	}
+	slug := strings.ToLower(name)
+	return Project{Kind: KindLinear, Workspace: "acme", ID: "p-" + slug, Name: name,
+		URL: "https://linear.app/acme/project/" + slug + "-3f2a1b9c8d7e", TeamKeys: slices.Clone(teams),
 		Brief: t.brief, Issues: slices.Clone(t.issues)}, nil
 }
 

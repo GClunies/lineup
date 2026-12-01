@@ -36,10 +36,11 @@ func ParseThresholdKind(s string) (ThresholdKind, error) {
 // or 0, has no threshold.
 type Thresholds map[ThresholdKind]int
 
-// Counts reports whether the kind counts the Task (ARCH-LIFE-005). projects
-// counts the started Leads, and the Board holds no Lead yet.
+// Counts reports whether the kind counts the Task (ARCH-LIFE-005).
 func (k ThresholdKind) Counts(t *Task) bool {
 	switch k {
+	case ThresholdProjects:
+		return t.Kind == KindLead && t.Stage.Started()
 	case ThresholdBuild:
 		return t.Kind == KindBuild && t.Stage.Started()
 	case ThresholdReview:
