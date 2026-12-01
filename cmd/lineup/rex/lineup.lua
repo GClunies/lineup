@@ -91,10 +91,14 @@ local function notDone(t)
   return t.stage_key ~= "done"
 end
 
--- add runs lineup add with args, and the add starts the Task. If the WIP cap
--- is full, it asks to start the Task once over the cap. name names the Task in
--- the choices, and leave is the choice that starts nothing.
-local function add(args, name, leave)
+-- NOUNS name the work of each threshold kind, many of it.
+local NOUNS = { projects = "Projects", build = "build Tasks", review = "review Tasks", qa = "QA Tasks" }
+
+-- add runs lineup add with args, and the add starts the Task. Past a
+-- threshold, the add fails with "over threshold: build 5/5", and add asks once
+-- whether to start the Task anyway (PROD-PALETTE-005). leave is the choice
+-- that starts nothing.
+local function add(args, leave)
   local cmd = { "add" }
   for _, a in ipairs(args) do
     cmd[#cmd + 1] = a
@@ -103,20 +107,21 @@ local function add(args, name, leave)
   if ok then
     return out
   end
-  if not tostring(out):find("wip cap full", 1, true) then
+  local kind, count, threshold = tostring(out):match("over threshold: (%a+) (%d+)/(%d+)")
+  if kind == nil then
     error(out, 0)
   end
   local yes, reason = rex.ui.pick{
-    title = "The WIP cap is full",
+    title = (tonumber(count) + 1) .. " " .. (NOUNS[kind] or kind) .. ", threshold " .. threshold .. ". Start anyway?",
     items = {
-      { id = "over", title = "Start " .. name .. " over the cap" },
+      { id = "yes", title = "Start anyway" },
       { id = "leave", title = leave },
     },
   }
-  if yes ~= "over" then
+  if yes ~= "yes" then
     return nil, reason or "not started"
   end
-  table.insert(cmd, 2, "--over-cap")
+  table.insert(cmd, 2, "--over-threshold")
   return lineup(cmd)
 end
 
@@ -232,7 +237,7 @@ rex.action{
     end
     issue = issue:match("^%s*(.-)%s*$")
     local out
-    out, reason = add({ issue }, issue, "Do not start " .. issue)
+    out, reason = add({ issue }, "Do not start " .. issue)
     return { task = issue, started = out ~= nil, out = out, reason = reason }
   end,
 }
@@ -269,7 +274,7 @@ rex.action{
       return { repo = repo, answered = false, reason = reason }
     end
     local out
-    out, reason = add({ "--repo", repo, text }, "the Task", "Do not start it")
+    out, reason = add({ "--repo", repo, text }, "Do not start it")
     return { task = out and out:match("^(%S+)"), started = out ~= nil, out = out, reason = reason }
   end,
 }
@@ -371,28 +376,52 @@ rex.action{
   end,
 }
 
+-- countText is a threshold count as lineup threshold prints it, for example
+-- build 4/5, or qa 0, no threshold.
+local function countText(t)
+  if t.threshold == 0 then
+    return t.kind .. " " .. t.count .. ", no threshold"
+  end
+  return t.kind .. " " .. t.count .. "/" .. t.threshold
+end
+
 rex.action{
-  name = "lineup_cap",
-  title = "Set the WIP Cap…",
-  description = "Set how many lineup build Tasks can run at once.",
+  name = "lineup_threshold",
+  title = "Set a Threshold…",
+  description = "Set how much lineup work of one kind you hold at once.",
   category = "Lineup",
-  keywords = "lineup wip cap limit concurrency",
+  keywords = "lineup threshold limit concurrency build review qa projects",
   run = function(ctx, args)
     local v = board()
-    local text, reason = rex.ui.input{
-      title = "WIP cap: " .. v.started .. " Tasks started",
+    local items = {}
+    for _, t in ipairs(v.thresholds or {}) do
+      items[#items + 1] = { id = t.kind, title = countText(t) }
+    end
+    local kind, reason = rex.ui.pick{ title = "Set which threshold?", items = items }
+    if kind == nil then
+      return { answered = false, reason = reason }
+    end
+    local current = {}
+    for _, t in ipairs(v.thresholds) do
+      if t.kind == kind then
+        current = t
+      end
+    end
+    local text
+    text, reason = rex.ui.input{
+      title = "The " .. kind .. " threshold: " .. countText(current),
       placeholder = "A number of 1 or more",
-      value = tostring(v.cap),
-      confirm = "Set the cap",
+      value = (current.threshold or 0) > 0 and tostring(current.threshold) or "",
+      confirm = "Set the threshold",
     }
     if text == nil then
-      return { answered = false, reason = reason }
+      return { kind = kind, answered = false, reason = reason }
     end
     local n = tonumber(text)
     if n == nil or n < 1 or n ~= math.floor(n) then
-      error("the cap must be a whole number of 1 or more, not " .. text, 0)
+      error("the threshold must be a whole number of 1 or more, not " .. text, 0)
     end
-    return { cap = n, out = lineup({ "cap", tostring(n) }) }
+    return { kind = kind, threshold = n, out = lineup({ "threshold", kind, tostring(n) }) }
   end,
 }
 
