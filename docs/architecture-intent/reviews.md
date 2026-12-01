@@ -4,17 +4,17 @@ This file states how review queues and review Tasks are built.
 
 ## ARCH-REVIEW-001: A review is a Task Kind
 
-A review of another person's PR is a Task of Kind `review` inside the Scheduler. It has its own Stages, Reviewing and Review ready, its own queue slots, and its own poll by PR number. It uses the tab, the Worker, the recovery, and the Needs you group of every Task. Its Stages carry none of the GitHub effects of a build Task, and lineup makes no GitHub write for it.
+A review of another person's PR is a Task of Kind `review` inside the Scheduler. It has its own Stages, Reviewing and Review ready, its own `review` threshold, and its own poll by PR number. It uses the tab, the Worker, the recovery, and the Needs you group of every Task. Its Stages carry none of the GitHub effects of a build Task, and lineup makes no GitHub write for it.
 
 Because: a review needs what a Task already has, and the Kind keeps the build effects, which come from Stages, away from it.
 Not: a review queue outside the Scheduler, which builds tabs, Workers, recovery, and alerts a second time.
 
 ## ARCH-REVIEW-002: One shared count caps the started reviews
 
-`review.slots` caps the started review Tasks that the queues added, across all queues. Each queue's own `slots` caps its own started reviews. Its default is `review.slots`, else 3. Without `review.slots`, only the cap of each queue applies. The fill plan and the reducer both check the two counts, so no add can pass them. A review that the user starts with `lineup review` has no queue and never counts.
+The `review` threshold caps the started review Tasks that the queues added, across all queues. A queue has no count of its own. The fill plan and the reducer both check the count, so no fill can pass it. A review that the user starts with `lineup review` has no queue and never counts.
 
-Because: the user reviews a limited number of PRs at once, and with a cap for each queue only, the user must add up the caps.
-Not: a cap for each queue only; a start of a teammate's PR past the shared count.
+Because: the user reviews a limited number of PRs at once, and with a count for each queue, the user must add up the counts.
+Not: a count for each queue; a start of a teammate's PR past the shared count.
 
 ## ARCH-REVIEW-003: A fill ranks, adds, and starts in one loop call
 

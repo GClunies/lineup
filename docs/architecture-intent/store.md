@@ -11,7 +11,7 @@ Not: The Tracker as the database, as in lerp, where a Linear status is the queue
 
 ## ARCH-STATE-002: One table holds the Tasks, and an append-only table holds their events
 
-The store is one SQLite database in the state directory. One table holds the Record of each Task by its ID. An append-only table holds the events of each Task: the Signal, the Stage before and after, the time, and a detail. The Scheduler saves a Record and its new events in one transaction. A settings table holds the Scheduler state that belongs to no Task, for example the WIP cap that the user set. An archived Task keeps its Record and its events.
+The store is one SQLite database in the state directory. One table holds the Record of each Task by its ID. An append-only table holds the events of each Task: the Signal, the Stage before and after, the time, and a detail. The Scheduler saves a Record and its new events in one transaction. A settings table holds the Scheduler state that belongs to no Task, for example the pause of the review queues. An archived Task keeps its Record and its events.
 
 ## ARCH-STATE-003: The store saves Stages by key and converts removed Stages at load
 

@@ -4,10 +4,10 @@ This file states how QA Tasks are built.
 
 ## ARCH-QA-001: A QA check is a Task Kind
 
-A check of a merged change is a Task of Kind `qa` inside the Scheduler. It has its own Stages, QA waiting, Verifying, and QA failed, and its own slots. It uses the tab, the Worker, the recovery, and the Needs you group of every Task. Its only writes outside lineup are the Tracker event `qa_passed` and the fix Issue.
+A check of a merged change is a Task of Kind `qa` inside the Scheduler. It has its own Stages, QA waiting, Verifying, and QA failed, and its own `qa` threshold. It uses the tab, the Worker, the recovery, and the Needs you group of every Task. Its only writes outside lineup are the Tracker event `qa_passed` and the fix Issue.
 
-Because: a check needs what a Task already has, and a Kind of its own keeps the build effects and the WIP cap away from it.
-Not: a Stage of the build Task after the merge, which keeps the build Task from Done, holds a WIP slot, and reuses the build Worker.
+Because: a check needs what a Task already has, and a Kind of its own keeps the build effects and the `build` threshold away from it.
+Not: a Stage of the build Task after the merge, which keeps the build Task from Done, counts toward the `build` threshold, and reuses the build Worker.
 
 ## ARCH-QA-002: A merge adds the QA Task through an Effect
 
@@ -17,7 +17,7 @@ Because: the Task's Policy is fixed at its start, and a QA setting must apply to
 
 ## ARCH-QA-003: The Scheduler's clock starts each due check
 
-At each poll, the Scheduler sends `qa-expired` to each QA Task in QA waiting that had a check and whose deadline has passed. Then it sends `qa-due` to each one whose next check has come, the earliest due first, while the QA Tasks in Verifying are fewer than `slots`. The reducer refuses `qa-due` when the slots are full. The next check and the deadline live in the Task, so a restart keeps them.
+At each poll, the Scheduler sends `qa-expired` to each QA Task in QA waiting that had a check and whose deadline has passed. Then it sends `qa-due` to each one whose next check has come, the earliest due first, while the QA Tasks in Verifying are fewer than the `qa` threshold. The reducer refuses `qa-due` at the threshold. The next check and the deadline live in the Task, so a restart keeps them.
 
 Because: a wait of hours outlives a Scheduler restart, and a level check at each poll loses no due check.
 
