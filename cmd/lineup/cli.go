@@ -9,36 +9,39 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"text/tabwriter"
 	"time"
 
 	"github.com/gclunies/lineup/internal/config"
 	"github.com/gclunies/lineup/internal/github"
+	"github.com/gclunies/lineup/internal/lifecycle"
 	"github.com/gclunies/lineup/internal/localissues"
 	"github.com/gclunies/lineup/internal/scheduler"
 )
 
 // clientCommands are the commands that call the Scheduler. The Orchestrator uses them.
 var clientCommands = map[string]func(c scheduler.Client, args []string, out io.Writer) error{
-	"add":     cmdAdd,
-	"shape":   cmdShape,
-	"next-id": cmdNextID,
-	"review":  cmdReview,
-	"reviews": cmdReviews,
-	"ls":      cmdLs,
-	"ready":   cmdReady,
-	"show":    cmdShow,
-	"decide":  cmdDecide,
-	"steer":   cmdSteer,
-	"ask":     cmdAsk,
-	"qa":      cmdQA,
-	"set":     cmdSet,
-	"rerun":   cmdRerun,
-	"open":    cmdOpen,
-	"merge":   simple("merge"),
-	"close":   cmdClose,
-	"archive": simple("archive"),
+	"add":       cmdAdd,
+	"shape":     cmdShape,
+	"next-id":   cmdNextID,
+	"review":    cmdReview,
+	"reviews":   cmdReviews,
+	"ls":        cmdLs,
+	"ready":     cmdReady,
+	"show":      cmdShow,
+	"decide":    cmdDecide,
+	"steer":     cmdSteer,
+	"ask":       cmdAsk,
+	"qa":        cmdQA,
+	"set":       cmdSet,
+	"threshold": cmdThreshold,
+	"rerun":     cmdRerun,
+	"open":      cmdOpen,
+	"merge":     simple("merge"),
+	"close":     cmdClose,
+	"archive":   simple("archive"),
 }
 
 var errUsage = errors.New("usage")
@@ -462,6 +465,49 @@ func thresholdCounts(v scheduler.BoardView) string {
 		}
 	}
 	return strings.Join(counts, " · ")
+}
+
+// cmdThreshold prints the count and the threshold of each kind of work, one
+// line each. With a kind and n, it writes the threshold to [thresholds] in
+// the config file, then gives it to the running Scheduler.
+func cmdThreshold(c scheduler.Client, args []string, out io.Writer) error {
+	const use = "lineup threshold [<kind> <n>], where kind is projects, build, review, or qa, and n is at least 1"
+	switch len(args) {
+	case 0:
+		var v scheduler.BoardView
+		if err := c.Do(scheduler.Request{Op: "ls"}, &v); err != nil {
+			return err
+		}
+		for _, k := range lifecycle.ThresholdKinds {
+			fmt.Fprintln(out, v.Threshold(k))
+		}
+		return nil
+	case 2:
+	default:
+		return fmt.Errorf("%w: %s", errUsage, use)
+	}
+	k, kerr := lifecycle.ParseThresholdKind(args[0])
+	n, nerr := strconv.Atoi(args[1])
+	if kerr != nil || nerr != nil || n < 1 {
+		return fmt.Errorf("%w: %s", errUsage, use)
+	}
+	f, err := config.ReadFile(configPath())
+	if err != nil {
+		return err
+	}
+	value := strconv.Itoa(n)
+	if err := f.Apply(config.Edit{Level: config.LevelTop, Path: "thresholds." + string(k), Value: &value}); err != nil {
+		return err
+	}
+	switch err := c.Do(scheduler.Request{Op: "threshold", Key: string(k), N: n}, nil); {
+	case errors.Is(err, scheduler.ErrNotRunning):
+		fmt.Fprintf(out, "Set the %s threshold to %d in %s. The Scheduler is not running, so it takes the value at its next start.\n", k, n, f.Path)
+	case err != nil:
+		return err
+	default:
+		fmt.Fprintf(out, "Set the %s threshold to %d.\n", k, n)
+	}
+	return nil
 }
 
 func cmdRerun(c scheduler.Client, args []string, out io.Writer) error {

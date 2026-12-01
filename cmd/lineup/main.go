@@ -77,6 +77,9 @@ const usage = `usage: lineup [command]
   lineup qa <task> pass "<summary>" | fail "<findings>"
                                a QA Worker's verdict on the merged change
   lineup set <task> key=value  override configuration, for example model=claude-opus-5-5
+  lineup threshold [<kind> <n>]
+                               print the count and the threshold of each kind of work, or
+                               set the threshold of projects, build, review, or qa
   lineup rerun <task> <stage>  type the Stage's prompt into the Worker again, for example for ci_debug
   lineup open <task>           focus the Task's tab, or restore its closed Worker
   lineup merge <task>
