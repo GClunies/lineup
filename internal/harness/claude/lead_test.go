@@ -34,7 +34,7 @@ func TestALeadWritesOnlyToLinear(t *testing.T) {
 		}
 		denied := strings.Split(strings.TrimPrefix(argv[i], "--disallowedTools="), ",")
 		for _, tool := range []string{"Edit", "Write", "NotebookEdit", "EnterWorktree", "Agent", "Task", "Bash(lineup add:*)",
-			"Bash(lineup shape:*)", "Bash(lineup review:*)", "Bash(linear issue start:*)", "Bash(linear issue pull-request:*)"} {
+			"Bash(lineup shape:*)", "Bash(lineup review:*)", "Bash(linear issue start:*)", "Bash(linear issue pull-request:*)", "Bash(linear issue delete:*)", "Bash(linear project delete:*)"} {
 			if !slices.Contains(denied, tool) {
 				t.Errorf("%s is not denied: %q", tool, denied)
 			}

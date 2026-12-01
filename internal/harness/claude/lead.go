@@ -19,10 +19,10 @@ var leadRules string
 const leadAllowed = "--allowedTools=Bash(lineup ask:*),Bash(linear:*)"
 
 // leadDenied keeps a Lead from editing a file, starting a Task or an agent,
-// and starting an Issue's work (PROD-PROJ-013).
+// starting an Issue's work, and deleting an Issue or a Project (PROD-PROJ-013).
 const leadDenied = "--disallowedTools=Edit,Write,NotebookEdit,EnterWorktree,Agent,Task," +
 	"Bash(lineup add:*),Bash(lineup shape:*),Bash(lineup review:*)," +
-	"Bash(linear issue start:*),Bash(linear issue pull-request:*)"
+	"Bash(linear issue start:*),Bash(linear issue pull-request:*),Bash(linear issue delete:*),Bash(linear project delete:*)"
 
 // ProjectInfo is the Project that a Lead shapes. Workspace is the URL key
 // that the linear CLI takes as --workspace, and SlugID the end of the URL,

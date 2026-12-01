@@ -68,4 +68,4 @@ linear issue relation add <issue> related <other issue> --workspace <workspace>
 - Write only to Linear: the Brief, the Issues, and their links.
 - Do not edit a file. Do not write code. Do not write to a pull request.
 - Do not start a Task or an agent. Do not run `lineup add`, `lineup shape`, or `lineup review`.
-- Do not run `linear issue start` or `linear issue pull-request`.
+- Do not run `linear issue start`, `linear issue pull-request`, `linear issue delete`, or `linear project delete`.
