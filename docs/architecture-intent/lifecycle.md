@@ -17,9 +17,9 @@ Not: The edge Signals `ci-passed`, `ci-failed`, `review-approved`, and `pr-confl
 
 One table in the lifecycle reducer lists the gaps of the Landing bar in order, each with its text: conflict, failed check, pending check, draft, score due, low score, open thread, new Feedback, and approval. The first gap of the Standing decides, through one route for each gap, the Stage of a Task in CI running, In review, or Ready to land. It also settles an agent Stage whose budget the Standing spent, so that flag clears at the first poll after the gap closes. A Task already in that Stage stays there. A failed optional check is no gap.
 
-## ARCH-LIFE-004: The Kind keeps the Stages of build, review, and QA apart
+## ARCH-LIFE-004: The Kind keeps the Stages of build, review, QA, and Lead Tasks apart
 
-Each Task has a Kind, `build`, `review`, or `qa`, and each Stage names the Kinds that can enter it. A build Task moves through Working, CI running, CI debug, In review, Responding, and Ready to land. A review Task moves through Reviewing and Review ready. A QA Task moves through QA waiting, Verifying, and QA failed. Done belongs to each Kind. Review ready and QA failed are user Stages, so recovery never flags them. A rerun takes only a Stage of the Kind of the Task. Review and QA Tasks get no Effect that writes to GitHub.
+Each Stage names the Kinds of Task that can enter it. A `build` Task moves through Working, CI running, CI debug, In review, Responding, and Ready to land. A `review` Task moves through Reviewing and Review ready. A `qa` Task moves through QA waiting, Verifying, and QA failed. A `lead` Task moves through Shaping and Split ready. Done belongs to each Kind. Review ready, QA failed, and Split ready are user Stages, which recovery never flags. A rerun takes only a Stage of the Task's Kind. Only a build Task gets an Effect that writes to GitHub.
 
 Because: A review needs the tab, Worker, recovery, and Needs you group of a Task, and it must never get the GitHub effects of a build Task.
 Not: An ad hoc Task with `skill=pr-review`, which never learns the PR that it reviews; a build Task on the head branch of the PR, which the branch poll treats as the user's own PR.
@@ -46,7 +46,7 @@ Because: `pr-review` posts the review in a late step, and a Done in between clos
 
 ## ARCH-LIFE-009: The reducer holds its invariants under random Signals
 
-These invariants hold for every sequence of Signals. The started build Tasks never pass the WIP cap without a recorded yes. Each started Task ends in Done or in Needs you. No Task is in Ready to land while its Standing has a gap. An optional check never starts CI debug. A second `pr-seen` with the same facts changes nothing. Review cycles never pass their budget. Each Kind stays in its own Stages. Review Tasks and QA Tasks never change the WIP count and never pass their slots. Review Tasks get no Effect that writes outside lineup.
+These invariants hold for every sequence of Signals. The started build Tasks never pass the WIP cap without a recorded yes. Each started Task ends in Done or in Needs you. No Task is in Ready to land while its Standing has a gap. An optional check never starts CI debug. A second `pr-seen` with the same facts changes nothing. Review cycles never pass their budget. Each Kind stays in its own Stages. Review, QA, and Lead Tasks never change the WIP count. Review and QA Tasks never pass their slots. Review Tasks get no Effect that writes outside lineup.
 
 ## ARCH-LIFE-010: Review cycles and Responding rounds are separate budgets
 
