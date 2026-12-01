@@ -36,8 +36,8 @@ const usage = `usage: lineup [command]
                                the Repo and the level that sets it
   lineup config migrate        rewrite the config file from [[repos]] tables to roots
                                and [repos."owner/repo"] tables, from trackers lists
-                               to tracker keys, and from ready and queued in [board]
-                               to up_next
+                               to tracker keys, from ready and queued in [board]
+                               to up_next, and from wip_cap and slots to [thresholds]
   lineup repo detect <owner>/<repo> --json
                                print the detected setup of a Repo: its Tracker, review
                                bot, Landing bar, prefix, Linear teams, and worktree hooks
@@ -46,13 +46,17 @@ const usage = `usage: lineup [command]
                                needs for a build Task, then restart the Scheduler.
                                --defaults writes what repo detect lists in init
 
-  lineup add [--over-cap] [--set key=value]... <ISSUE> | --repo <repo> "<text>"
+  lineup add [--over-threshold] [--set key=value]... <ISSUE> | --repo <repo> "<text>"
                                start a Task for an Issue (ENG-614, owner/repo#12, LOCAL-7,
-                               or HOD-3), or for the text in the Repo
-  lineup shape <project> [--repo <repo>]
+                               or HOD-3), or for the text in the Repo. Past the build
+                               threshold it fails with over threshold, and
+                               --over-threshold starts it anyway
+  lineup shape [--over-threshold] <project> [--repo <repo>]
                                start the Lead of a Linear Project, by its name, ID, or URL.
                                The Lead grills you, then writes the Brief and the Issues.
-                               --repo adds a Repo to those of the Project's teams
+                               --repo adds a Repo to those of the Project's teams. Past the
+                               projects threshold it fails with over threshold, and
+                               --over-threshold starts it anyway
   lineup next-id [<repo>]      print the ID of the Repo's next Local Issue, for example HOD-4
   lineup review <PR URL>       review someone else's PR; it posts only what you decide
   lineup reviews [--json]      list each review queue: its started reviews and the PRs that wait
@@ -75,7 +79,9 @@ const usage = `usage: lineup [command]
   lineup qa <task> pass "<summary>" | fail "<findings>"
                                a QA Worker's verdict on the merged change
   lineup set <task> key=value  override configuration, for example model=claude-opus-5-5
-  lineup cap <n>               set the WIP cap
+  lineup threshold [<kind> <n>]
+                               print the count and the threshold of each kind of work, or
+                               set the threshold of projects, build, review, or qa
   lineup rerun <task> <stage>  type the Stage's prompt into the Worker again, for example for ci_debug
   lineup open <task>           focus the Task's tab, or restore its closed Worker
   lineup merge <task>

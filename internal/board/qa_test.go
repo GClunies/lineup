@@ -33,7 +33,7 @@ func TestTheBoardListsAQATaskInTheGroupOfItsStage(t *testing.T) {
 		{lifecycle.Done, "Done", "done", "every property has one row"},
 	} {
 		task := qtv(c.st, c.note)
-		m := openAll(newModel(&fakeClient{}, scheduler.BoardView{Cap: 5, Tasks: []scheduler.TaskView{task}}))
+		m := openAll(newModel(&fakeClient{}, scheduler.BoardView{Thresholds: builds(0, 5), Tasks: []scheduler.TaskView{task}}))
 		m.sel = task.ID
 		if out := screen(m); headingCount(out, c.group) != 1 {
 			t.Errorf("%s: want QA-ENG-12 in %s:\n%s", c.st, c.group, out)
@@ -51,7 +51,7 @@ func TestTheBoardListsAQATaskInTheGroupOfItsStage(t *testing.T) {
 // that Issue open, only the build Task waits in Follow-up (PROD-BOARD-002).
 func TestAQATaskNeverGoesToFollowUp(t *testing.T) {
 	for _, st := range []lifecycle.Stage{lifecycle.QAWaiting, lifecycle.Done} {
-		v := scheduler.BoardView{Cap: 5, Tasks: []scheduler.TaskView{shipped("ENG-12"), qtv(st, "")}}
+		v := scheduler.BoardView{Thresholds: builds(0, 5), Tasks: []scheduler.TaskView{shipped("ENG-12"), qtv(st, "")}}
 		m := feed(newModel(&fakeClient{}, v), mineIssuesMsg{ws: acme, issues: []linear.Issue{waitingForQA("ENG-12")}, live: true})
 		out := screen(openAll(m))
 		if headingCount(out, "Follow-up") != 1 {
@@ -85,13 +85,13 @@ func TestTheNeedsYouMarkCountsQATasks(t *testing.T) {
 func TestAQATaskNeverToasts(t *testing.T) {
 	var toasts []string
 	before := fixture()
-	before.Started = 3
+	before.Thresholds = builds(3, 5)
 	before.Tasks = append(before.Tasks, qtv(lifecycle.Verifying, ""))
 	m := New(before, Options{Client: &fakeClient{}, Notify: func(s string) { toasts = append(toasts, s) }})
 	m = feed(m, mineIssuesMsg{ws: acme, live: true, issues: []linear.Issue{mineIssue("ENG-611", "unstarted", 2)}})
 	for _, st := range []lifecycle.Stage{lifecycle.QAFailed, lifecycle.Done} {
 		v := fixture()
-		v.Started = 3
+		v.Thresholds = builds(3, 5)
 		qa := qtv(st, "")
 		qa.Outcome = map[lifecycle.Stage]string{lifecycle.Done: "passed"}[st]
 		v.Tasks = append(v.Tasks, qa)
@@ -116,7 +116,7 @@ func TestTheKeysOnAQARow(t *testing.T) {
 		{[]string{"x", "y"}, "close"},
 	} {
 		f := &fakeClient{}
-		m := newModel(f, scheduler.BoardView{Cap: 5, Tasks: []scheduler.TaskView{qtv(lifecycle.QAFailed, "12 properties have two rows")}})
+		m := newModel(f, scheduler.BoardView{Thresholds: builds(0, 5), Tasks: []scheduler.TaskView{qtv(lifecycle.QAFailed, "12 properties have two rows")}})
 		m.sel = "QA-ENG-12"
 		_, cmd := press(m, c.keys...)
 		if cmd != nil {
@@ -127,7 +127,7 @@ func TestTheKeysOnAQARow(t *testing.T) {
 		}
 	}
 	var opened []string
-	m := New(scheduler.BoardView{Cap: 5, Tasks: []scheduler.TaskView{qtv(lifecycle.QAFailed, "")}},
+	m := New(scheduler.BoardView{Thresholds: builds(0, 5), Tasks: []scheduler.TaskView{qtv(lifecycle.QAFailed, "")}},
 		Options{Client: &fakeClient{}, Open: func(u string) error { opened = append(opened, u); return nil }})
 	m.sel = "QA-ENG-12"
 	if _, cmd := press(m, "o"); cmd != nil {

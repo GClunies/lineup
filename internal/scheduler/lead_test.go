@@ -183,16 +183,50 @@ func TestALeadsQuestionWaitsForTheUser(t *testing.T) {
 	}
 }
 
-// A Lead takes no WIP slot (PROD-PROJ-006).
-func TestALeadNeverCountsTowardTheCap(t *testing.T) {
+// The build threshold does not count a Lead (PROD-LIFE-003).
+func TestALeadNeverCountsTowardTheBuildThreshold(t *testing.T) {
 	h := newHarness(t, filepath.Join(t.TempDir(), "state.db"), nil)
-	h.do(Request{Op: "cap", N: 1})
+	h.do(Request{Op: "threshold", Key: "build", N: 1})
 	h.shape("Billing", "")
-	if v := h.do(Request{Op: "add", Issue: "ENG-1"}).(TaskView); v.Stage != "Working" || v.OverCap {
+	if v := h.do(Request{Op: "add", Issue: "ENG-1"}).(TaskView); v.Stage != "Working" {
 		t.Fatalf("a build Task beside a Lead = %+v", v)
 	}
-	if b := h.do(Request{Op: "ls"}).(BoardView); b.Started != 1 {
-		t.Fatalf("started = %d, want only the build Task", b.Started)
+	if b := h.do(Request{Op: "ls"}).(BoardView); b.Threshold(lifecycle.ThresholdBuild).Count != 1 {
+		t.Fatalf("build = %+v, want only the build Task", b.Threshold(lifecycle.ThresholdBuild))
+	}
+}
+
+// A shape at the projects threshold asks first and leaves nothing: no Task
+// and no event. The shape with the yes starts the Lead, and lineup threshold
+// shows the count. A second shape of a Project with a Lead names its Lead,
+// whatever the threshold (PROD-LIFE-003, PROD-PROJ-002).
+func TestAShapeAtTheProjectsThresholdAsksAndLeavesNothing(t *testing.T) {
+	h := newHarness(t, filepath.Join(t.TempDir(), "state.db"), nil)
+	h.do(Request{Op: "threshold", Key: "projects", N: 1})
+	h.shape("Billing", "")
+	_, err := h.s.Handle(context.Background(), Request{Op: "shape", Text: "Payments"})
+	var over *lifecycle.OverThresholdError
+	if !errors.As(err, &over) || err.Error() != "over threshold: projects 1/1" {
+		t.Fatalf("shape at the threshold: err = %v, want over threshold: projects 1/1", err)
+	}
+	if ids := boardIDs(h.do(Request{Op: "ls"}).(BoardView)); !slices.Equal(ids, []string{"LEAD-1"}) {
+		t.Fatalf("board = %v, want only LEAD-1", ids)
+	}
+	if events, err := h.st.Events("LEAD-2"); err != nil || len(events) != 0 {
+		t.Fatalf("events of the refused shape = %v, %v, want none", events, err)
+	}
+	for _, yes := range []bool{false, true} {
+		_, err := h.s.Handle(context.Background(), Request{Op: "shape", Text: "Billing", OverThreshold: yes})
+		if err == nil || err.Error() != "Billing already has its Lead LEAD-1: lineup open LEAD-1" {
+			t.Fatalf("a second shape of Billing, yes %v: err = %v, want its Lead", yes, err)
+		}
+	}
+	v := h.do(Request{Op: "shape", Text: "Payments", OverThreshold: true}).(TaskView)
+	if v.ID != "LEAD-2" || v.Stage != "Shaping" {
+		t.Fatalf("shape with the yes = %+v, want LEAD-2 in Shaping", v)
+	}
+	if p := h.do(Request{Op: "ls"}).(BoardView).Threshold(lifecycle.ThresholdProjects); p.String() != "projects 2/1" || !p.Over() {
+		t.Fatalf("projects = %+v, want 2/1 and over", p)
 	}
 }
 

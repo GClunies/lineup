@@ -77,7 +77,8 @@ func (s *Scheduler) addQA(build Record, qa QA) {
 // clockQA is the QA clock (ARCH-QA-003). It sends qa-expired to each QA Task
 // in QA waiting that had a check and whose deadline has come. A merge older
 // than max_wait still gets its first check (PROD-QA-008). Then it sends qa-due to each one
-// whose next check has come, the earliest first, until the QA slots are full.
+// whose next check has come, the earliest first, until the qa count reaches
+// its threshold (PROD-QA-007).
 // Only the loop calls it.
 func (s *Scheduler) clockQA() {
 	now := s.now()
@@ -93,7 +94,8 @@ func (s *Scheduler) clockQA() {
 	}
 	slices.SortStableFunc(due, func(a, b *Record) int { return a.NextCheck.Compare(b.NextCheck) })
 	for _, r := range due {
-		if err := s.apply(r, lifecycle.QADue{}, ""); errors.Is(err, lifecycle.ErrQASlotsFull) {
+		var over *lifecycle.OverThresholdError
+		if err := s.apply(r, lifecycle.QADue{}, ""); errors.As(err, &over) {
 			return
 		}
 	}

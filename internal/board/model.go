@@ -4,6 +4,7 @@ package board
 
 import (
 	"cmp"
+	"errors"
 	"fmt"
 	"maps"
 	"os/exec"
@@ -83,7 +84,7 @@ type mode int
 const (
 	modeNormal mode = iota
 	modeConfirm
-	modeCap
+	modeThreshold // the start anyway question of an add past a threshold
 	modeHelp
 	modeBox     // the capture box
 	modeDests   // the capture box's Destination list
@@ -94,10 +95,7 @@ const (
 	modeFilter  // typing the work view's filter
 )
 
-const (
-	previewEvery = 500 * time.Millisecond
-	capFull      = "wip cap full"
-)
+const previewEvery = 500 * time.Millisecond
 
 type (
 	boardMsg  scheduler.BoardView
@@ -106,7 +104,7 @@ type (
 		label, task string
 		note        string // follows "ok" in the status line
 		err         error
-		// add is the add of a start, which the cap prompt sends again.
+		// add is the add of a start, which the threshold question sends again.
 		add scheduler.Request
 	}
 	captureMsg struct {
@@ -137,8 +135,9 @@ type Model struct {
 
 	mode          mode
 	pendingTask   string            // Task the current prompt is about
-	pendingAdd    scheduler.Request // the add of the start that the cap prompt is about
-	pendingOp     string            // close or archive, for the y/n prompt
+	pendingAdd    scheduler.Request // the add of the start that the threshold question is about
+	pendingOver   *lifecycle.OverThresholdError
+	pendingOp     string // close or archive, for the y/n prompt
 	pendingAsk    string
 	width, height int
 
@@ -455,8 +454,8 @@ func (m Model) key(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		}
 		m.setStatus(m.pendingOp+" cancelled", false)
 		return m, nil
-	case modeCap:
-		return m.capKey(k)
+	case modeThreshold:
+		return m.thresholdKey(k)
 	case modeBox:
 		return m.boxKey(msg)
 	case modeDests, modePromote:
@@ -603,23 +602,15 @@ func (m Model) issueKey(r issueRow, k string) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-// capKey answers the cap prompt. o sends the start's add again over the cap,
-// and c raises the cap by one, then sends the add again.
-func (m Model) capKey(k string) (tea.Model, tea.Cmd) {
+// thresholdKey answers the question of a start past a threshold. y sends the
+// start's add again with the yes, and any other key starts nothing
+// (PROD-LIFE-003).
+func (m Model) thresholdKey(k string) (tea.Model, tea.Cmd) {
 	add := m.pendingAdd
 	m.mode = modeNormal
-	switch k {
-	case "o":
-		add.OverCap = true
+	if k == "y" {
+		add.OverThreshold = true
 		return m, m.add(add)
-	case "c":
-		n, c, start := m.board.Cap+1, m.client, m.add(add)
-		return m, func() tea.Msg {
-			if err := c.Do(scheduler.Request{Op: "cap", N: n}, nil); err != nil {
-				return opMsg{label: "cap", task: add.Issue, err: err}
-			}
-			return start()
-		}
 	}
 	m.setStatus("start cancelled", false)
 	return m, nil
@@ -640,8 +631,8 @@ func (m Model) afterOp(msg opMsg) (tea.Model, tea.Cmd) {
 		if msg.label == "start" || msg.label == "edit" || msg.label == "status" {
 			return m, m.loadMine()
 		}
-	case msg.label == "start" && msg.err.Error() == capFull:
-		m.mode, m.pendingAdd = modeCap, msg.add
+	case msg.label == "start" && errors.As(msg.err, &m.pendingOver):
+		m.mode, m.pendingAdd = modeThreshold, msg.add
 		return m.withPromptMenu(), nil
 	default:
 		m.setStatus(what+": "+msg.err.Error(), true)
@@ -756,10 +747,12 @@ func (m Model) sendStatus() {
 }
 
 // slotHint names the first Up next row when a build Task in alerts reached Done
-// and v has a free WIP slot. It never starts the Issue. The rows come from
+// and the build count of v is below its threshold (PROD-BOARD-020). It never
+// starts the Issue. The rows come from
 // issueRows, not m.issues, so the filter never hides the hint.
 func (m Model) slotHint(v scheduler.BoardView, alerts []scheduler.TaskView) string {
-	free := v.Cap - v.Started
+	build := v.Threshold(lifecycle.ThresholdBuild)
+	free := build.Threshold - build.Count
 	if free <= 0 || !slices.ContainsFunc(alerts, func(t scheduler.TaskView) bool {
 		return t.Kind == lifecycle.KindBuild && t.StageKey == lifecycle.Done.Key()
 	}) {

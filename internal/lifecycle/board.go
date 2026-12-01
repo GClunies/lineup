@@ -7,12 +7,7 @@ import (
 	"time"
 )
 
-var (
-	ErrWIPCapFull  = errors.New("wip cap full")
-	ErrSlotsFull   = errors.New("review slots full")
-	ErrQASlotsFull = errors.New("qa slots full")
-	ErrUnknownTask = errors.New("unknown task")
-)
+var ErrUnknownTask = errors.New("unknown task")
 
 // NotAllowedError is a user signal that does not fit the Task's Stage.
 type NotAllowedError struct {
@@ -85,7 +80,6 @@ type Task struct {
 	Flag       Reason  `json:"flag,omitempty"`
 	FlagDetail string  `json:"flag_detail,omitempty"`
 	Outcome    Outcome `json:"outcome,omitempty"`
-	OverCap    bool    `json:"over_cap,omitempty"`
 	Policy     Policy  `json:"policy"`
 	// Left is what remains of each Loop budget.
 	Left Budgets `json:"left"`
@@ -136,44 +130,32 @@ func (t *Task) Group() Group {
 }
 
 type Board struct {
-	Cap int
-	// Slots is how many review Tasks of each queue can be started at one
-	// time. A queue that is missing has no slot.
-	Slots map[string]int
-	// SharedSlots is how many review Tasks of all queues together can be
-	// started at one time. 0 sets no shared cap.
-	SharedSlots int
-	// QASlots is how many QA Tasks can be in Verifying at one time. 0 sets
-	// no cap (PROD-QA-007).
-	QASlots int
-	Tasks   map[string]*Task
+	Thresholds Thresholds
+	Tasks      map[string]*Task
 }
 
-func NewBoard(cap int) *Board {
-	return &Board{Cap: cap, Slots: map[string]int{}, Tasks: map[string]*Task{}}
-}
-
-// Add puts a build Task on the Board and starts it in Working. A full WIP cap
-// refuses the Task unless overCap is the user's yes, and the Board then holds
-// nothing new. The Task's PR has no Feedback yet, so each comment counts as new.
-func (b *Board) Add(id string, p Policy, overCap bool) (*Task, []Effect, error) {
-	full := b.Started() >= b.Cap
-	if full && !overCap {
-		return nil, nil, ErrWIPCapFull
+// Add puts a build Task on the Board and starts it in Working. At the build
+// threshold, it refuses the Task unless yes is the user's yes, and the Board
+// then holds nothing new (ARCH-LIFE-005). The Task's PR has no Feedback yet,
+// so each comment counts as new.
+func (b *Board) Add(id string, p Policy, yes bool) (*Task, []Effect, error) {
+	if err := b.check(ThresholdBuild); err != nil && !yes {
+		return nil, nil, err
 	}
 	t := newTask(id, KindBuild, p)
-	t.OverCap = full
 	b.Tasks[id] = t
 	return t, []Effect{TrackerStatus{"started"}, PromptWorker{Working}}, nil
 }
 
 // AddReview puts a review Task on the Board and starts it in Reviewing. queue
-// is "" for a review that the user asked for. A queue whose slots are full, or
-// full shared slots, refuse the Task, and the Board then holds nothing new.
+// is "" for a review that the user asked for, which never counts. The review
+// threshold refuses a queue's Task, and the Board then holds nothing new
+// (ARCH-REVIEW-002).
 func (b *Board) AddReview(id, queue string, p Policy) (*Task, []Effect, error) {
-	if queue != "" && (b.QueueStarted(queue) >= b.Slots[queue] ||
-		b.SharedSlots > 0 && b.QueuesStarted() >= b.SharedSlots) {
-		return nil, nil, ErrSlotsFull
+	if queue != "" {
+		if err := b.check(ThresholdReview); err != nil {
+			return nil, nil, err
+		}
 	}
 	t := newTask(id, KindReview, p)
 	t.Queue = queue
@@ -182,7 +164,7 @@ func (b *Board) AddReview(id, queue string, p Policy) (*Task, []Effect, error) {
 }
 
 // AddQA puts a QA Task on the Board in QA waiting, due now. deadline ends
-// its wait for a verdict. A QA Task takes no WIP slot, so no cap refuses it.
+// its wait for a verdict. QA waiting does not count, so no threshold refuses it.
 func (b *Board) AddQA(id string, p Policy, now, deadline time.Time) *Task {
 	t := newTask(id, KindQA, p)
 	t.Stage, t.NextCheck, t.Deadline = QAWaiting, now, deadline
@@ -191,52 +173,21 @@ func (b *Board) AddQA(id string, p Policy, now, deadline time.Time) *Task {
 }
 
 // AddLead puts the Lead Task of a Project on the Board and starts it in
-// Shaping (PROD-PROJ-002). A Lead takes no WIP slot, so no cap refuses it, and
-// lineup writes no Tracker status for it. A Lead has no PR, so it has no
-// budget and no Landing bar.
-func (b *Board) AddLead(id string) (*Task, []Effect) {
+// Shaping (PROD-PROJ-002). At the projects threshold, it refuses the Lead
+// unless yes is the user's yes, and the Board then holds nothing new
+// (PROD-LIFE-003). lineup writes no Tracker status for a Lead. A Lead has no
+// PR, so it has no budget and no Landing bar.
+func (b *Board) AddLead(id string, yes bool) (*Task, []Effect, error) {
+	if err := b.check(ThresholdProjects); err != nil && !yes {
+		return nil, nil, err
+	}
 	t := newTask(id, KindLead, Policy{})
 	b.Tasks[id] = t
-	return t, []Effect{PromptWorker{Shaping}}
+	return t, []Effect{PromptWorker{Shaping}}, nil
 }
 
 func newTask(id string, k Kind, p Policy) *Task {
 	return &Task{ID: id, Kind: k, Stage: k.FirstStage(), Policy: p, Left: p.Budgets, Taken: &time.Time{}}
-}
-
-// Started counts the started build Tasks. Review Tasks never count toward the WIP cap.
-func (b *Board) Started() int {
-	return b.count(func(t *Task) bool { return t.Kind == KindBuild })
-}
-
-// OverCap is how many started build Tasks went over the cap with the user's yes.
-func (b *Board) OverCap() int {
-	return b.count(func(t *Task) bool { return t.Kind == KindBuild && t.OverCap })
-}
-
-// QueueStarted counts the started review Tasks of the queue.
-func (b *Board) QueueStarted(queue string) int {
-	return b.count(func(t *Task) bool { return t.Kind == KindReview && t.Queue == queue })
-}
-
-// QueuesStarted counts the started review Tasks that any queue added.
-func (b *Board) QueuesStarted() int {
-	return b.count(func(t *Task) bool { return t.Kind == KindReview && t.Queue != "" })
-}
-
-// QAChecking counts the QA Tasks in Verifying, which hold the QA slots.
-func (b *Board) QAChecking() int {
-	return b.count(func(t *Task) bool { return t.Kind == KindQA && t.Stage == Verifying })
-}
-
-func (b *Board) count(match func(*Task) bool) int {
-	n := 0
-	for _, t := range b.Tasks {
-		if t.Stage.Started() && match(t) {
-			n++
-		}
-	}
-	return n
 }
 
 // Apply moves the Task by one Signal and returns the Effects to execute. A
@@ -302,8 +253,8 @@ func (b *Board) Apply(id string, s Signal) ([]Effect, error) {
 		if t.Stage != QAWaiting || t.Flag != "" {
 			return nil, nil
 		}
-		if b.QASlots > 0 && b.QAChecking() >= b.QASlots {
-			return nil, ErrQASlotsFull
+		if err := b.check(ThresholdQA); err != nil {
+			return nil, err
 		}
 		return t.startAgent(Verifying), nil
 

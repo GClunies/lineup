@@ -8,8 +8,7 @@ import (
 )
 
 func reviewIn(stage Stage, queue string) (*Board, *Task) {
-	b := NewBoard(1)
-	b.Slots[queue] = 1
+	b := NewBoard(Thresholds{ThresholdReview: 1})
 	t, _, _ := b.AddReview("R", queue, policy)
 	t.Stage = stage
 	return b, t
@@ -63,42 +62,39 @@ func TestReviewTransitions(t *testing.T) {
 }
 
 // refusesReview reports whether the Board refuses a review Task of the queue
-// with ErrSlotsFull and holds nothing new.
+// at the review threshold and holds nothing new.
 func refusesReview(b *Board, id, queue string) bool {
 	task, effects, err := b.AddReview(id, queue, policy)
 	_, held := b.Tasks[id]
-	return errors.Is(err, ErrSlotsFull) && task == nil && effects == nil && !held
+	var over *OverThresholdError
+	return errors.As(err, &over) && over.Kind == ThresholdReview && task == nil && effects == nil && !held
 }
 
-func TestAReviewStartsOnlyWithAFreeSlot(t *testing.T) {
-	b := NewBoard(5)
-	b.Slots["platform"] = 1
+func TestAQueueReviewStartsOnlyUnderTheReviewThreshold(t *testing.T) {
+	b := NewBoard(Thresholds{ThresholdReview: 1})
 	first, effects, err := b.AddReview("R-1", "platform", policy)
 	if err != nil || first.Stage != Reviewing || first.Kind != KindReview || !reflect.DeepEqual(effects, []Effect{PromptWorker{Reviewing}}) {
 		t.Fatalf("first add: task %+v, effects %#v, err %v", first, effects, err)
 	}
 	if !refusesReview(b, "R-2", "platform") {
-		t.Fatal("a second review of a full queue started")
-	}
-	if !refusesReview(b, "R-4", "a queue that left the config") {
-		t.Fatal("a review of a queue with no slots started")
+		t.Fatal("a second queue review past the threshold started")
 	}
 	if asked, _, err := b.AddReview("R-3", "", policy); err != nil || asked.Stage != Reviewing {
 		t.Fatalf("a review with no queue: %+v err %v", asked, err)
 	}
 	b.Apply("R-1", PRReviewed{})
 	if second, _, err := b.AddReview("R-2", "platform", policy); err != nil || second.Stage != Reviewing {
-		t.Fatalf("add after a slot freed: %+v err %v", second, err)
+		t.Fatalf("add after the count dropped: %+v err %v", second, err)
 	}
 }
 
-func TestAReviewStartsOnlyWithAFreeSharedSlot(t *testing.T) {
-	b := NewBoard(5)
-	b.Slots["first"], b.Slots["second"], b.SharedSlots = 3, 3, 2
+// ARCH-REVIEW-002: one count holds the queue reviews of every queue.
+func TestTheReviewThresholdCountsEveryQueue(t *testing.T) {
+	b := NewBoard(Thresholds{ThresholdReview: 2})
 	a, _, _ := b.AddReview("R-1", "first", policy)
 	c, _, _ := b.AddReview("R-2", "second", policy)
 	if !refusesReview(b, "R-3", "first") {
-		t.Fatal("a review past the shared slots started")
+		t.Fatal("a review past the threshold started")
 	}
 	if asked, _, err := b.AddReview("R-4", "", policy); err != nil || asked.Stage != Reviewing {
 		t.Fatalf("a review with no queue: %+v err %v", asked, err)
@@ -108,39 +104,40 @@ func TestAReviewStartsOnlyWithAFreeSharedSlot(t *testing.T) {
 		t.Fatalf("R-1 stage %s, want Done", a.Stage)
 	}
 	if full, _, err := b.AddReview("R-3", "first", policy); err != nil || full.Stage != Reviewing || c.Stage != Reviewing {
-		t.Fatalf("add after a shared slot freed: %+v err %v", full, err)
+		t.Fatalf("add after the count dropped: %+v err %v", full, err)
 	}
 }
 
-// The user can reopen a closed Review ready Worker, so the Task keeps its
-// slot while it has no Worker.
-func TestAReviewReadyTaskKeepsItsSlotWithoutItsWorker(t *testing.T) {
-	b := NewBoard(5)
-	b.Slots["platform"] = 1
+// The user can reopen a closed Review ready Worker, so the Task still counts
+// while it has no Worker.
+func TestAReviewReadyTaskCountsWithoutItsWorker(t *testing.T) {
+	b := NewBoard(Thresholds{ThresholdReview: 1})
 	ready, _, _ := b.AddReview("R-1", "platform", policy)
 	b.Apply("R-1", WorkerDone{ContractMet: true})
 	for _, s := range []Signal{TabClosed{}, WorkerExited{Code: 0}, WorkerExited{Code: 130}} {
 		if effects, err := b.Apply("R-1", s); err != nil || effects != nil {
 			t.Fatalf("%s: effects %v err %v", s.Name(), effects, err)
 		}
-		if ready.Stage != ReviewReady || ready.Group() != GroupNeedsYou || b.QueueStarted("platform") != 1 {
-			t.Fatalf("%s: stage %s group %s, %d started", s.Name(), ready.Stage, ready.Group(), b.QueueStarted("platform"))
+		if ready.Stage != ReviewReady || ready.Group() != GroupNeedsYou || b.Count(ThresholdReview) != 1 {
+			t.Fatalf("%s: stage %s group %s, review %d", s.Name(), ready.Stage, ready.Group(), b.Count(ThresholdReview))
 		}
 	}
 	if !refusesReview(b, "R-2", "platform") {
-		t.Fatal("a review started with the slot held")
+		t.Fatal("a review started at the threshold")
 	}
 }
 
-func TestReviewsStayOutsideTheWIPCap(t *testing.T) {
-	b := NewBoard(1)
+func TestReviewsNeverCountTowardBuild(t *testing.T) {
+	b := NewBoard(Thresholds{ThresholdBuild: 1})
 	b.Add("B-1", policy, false)
-	review, _, err := b.AddReview("R-1", "", policy)
-	if err != nil || review.Stage != Reviewing {
-		t.Fatalf("review add with the cap full: %+v err %v", review, err)
+	for _, queue := range []string{"", "platform"} {
+		review, _, err := b.AddReview("R-"+queue, queue, policy)
+		if err != nil || review.Stage != Reviewing {
+			t.Fatalf("review add at the build threshold: %+v err %v", review, err)
+		}
 	}
-	if b.Started() != 1 || b.OverCap() != 0 || review.OverCap {
-		t.Fatalf("started %d over cap %d, want only the build Task counted", b.Started(), b.OverCap())
+	if b.Count(ThresholdBuild) != 1 || b.Count(ThresholdReview) != 1 {
+		t.Fatalf("build %d review %d, want the build Task and the queue review", b.Count(ThresholdBuild), b.Count(ThresholdReview))
 	}
 }
 
@@ -157,7 +154,7 @@ func TestEachKindRerunsOnlyItsOwnStages(t *testing.T) {
 		{"build into Reviewing", KindBuild, CIRunning, Reviewing},
 	}
 	for _, c := range cases {
-		b := NewBoard(5)
+		b := NewBoard(nil)
 		task, _, _ := b.Add("T", policy, false)
 		task.Kind, task.Stage = c.kind, c.stage
 		_, err := b.Apply("T", Rerun{c.rerun})

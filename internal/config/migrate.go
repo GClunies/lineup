@@ -13,25 +13,27 @@ import (
 	"strings"
 
 	"github.com/BurntSushi/toml"
+	"github.com/gclunies/lineup/internal/lifecycle"
 )
 
 // Migrate rewrites the config file at path from [[repos]] tables and layer
 // keys at the top level to roots, [defaults], and [repos."<key>"] tables,
-// from trackers lists to tracker keys, and from the moved sections in the
-// [board] lists to their keys now. It writes the old file to
-// <path>.bak first, and puts the old file back when the new one does not
-// load. It returns a line for the user.
+// from trackers lists to tracker keys, from the moved sections in the
+// [board] lists to their keys now, and from the old limits to [thresholds]
+// (PROD-CONFIG-016). It writes the old file to <path>.bak first, and puts
+// the old file back when the new one does not load. It returns the lines for
+// the user: what it did, then each limit key that it moved or removed.
 func Migrate(path string) (string, error) {
 	old, err := os.ReadFile(path)
 	if err != nil {
 		return "", err
 	}
-	text, err := migrateFile(string(old))
+	text, notes, err := migrateFile(string(old))
 	if err != nil {
 		return "", fmt.Errorf("%s: %w", path, err)
 	}
 	if text == string(old) {
-		return fmt.Sprintf("%s has no [[repos]] tables, no layer keys at the top level, no trackers lists, and no ready or queued in [board], so lineup changed nothing.", path), nil
+		return fmt.Sprintf("%s has no [[repos]] tables, no layer keys at the top level, no trackers lists, no ready or queued in [board], and no wip_cap or slots, so lineup changed nothing.", path), nil
 	}
 	info, err := os.Stat(path)
 	if err != nil {
@@ -61,30 +63,175 @@ func Migrate(path string) (string, error) {
 		}
 		return "", fmt.Errorf("the migrated file did not load, so lineup put the old file back: %w", err)
 	}
-	return fmt.Sprintf("Rewrote %s. The old file is %s.bak. Run lineup restart to load the new file.", path, path), nil
+	done := fmt.Sprintf("Rewrote %s. The old file is %s.bak. Run lineup restart to load the new file.", path, path)
+	return strings.Join(append([]string{done}, notes...), "\n"), nil
 }
 
-// migrateFile is the text of the config file after the migration.
-func migrateFile(text string) (string, error) {
+// migrateFile is the text of the config file after the migration, and a
+// note on each limit key that it moved or removed.
+func migrateFile(text string) (string, []string, error) {
 	var raw map[string]any
 	md, err := toml.Decode(text, &raw)
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
 	_, oldRepos := raw["repos"].([]map[string]any)
 	if oldRepos || slices.ContainsFunc(md.Keys(), func(k toml.Key) bool { return slices.Contains(layerKeys, k[0]) }) {
 		home, err := os.UserHomeDir()
 		if err != nil {
-			return "", err
+			return "", nil, err
 		}
 		if text, err = migrateText(text, home); err != nil {
-			return "", err
+			return "", nil, err
 		}
 	}
 	if text, err = migrateTrackers(text); err != nil {
+		return "", nil, err
+	}
+	if text, err = migrateBoard(text); err != nil {
+		return "", nil, err
+	}
+	return migrateThresholds(text)
+}
+
+// oldLimit is a key of a limit that [thresholds] replaced (PROD-CONFIG-016).
+type oldLimit struct {
+	// table is the table that holds the key, as the file names it, and
+	// queue is the [[review.queues]] entry that holds it, or -1.
+	table []string
+	queue int
+	key   string
+	value any
+	// kind is the threshold that replaced the key. move is true when the
+	// key's value moves to it, and false when the key only goes away.
+	kind lifecycle.ThresholdKind
+	move bool
+}
+
+// name is the key as an error names it, for example repos."acme/api".wip_cap.
+func (l oldLimit) name() string {
+	if l.queue >= 0 {
+		return fmt.Sprintf("review.queues[%d].%s", l.queue, l.key)
+	}
+	return joinKey(append(slices.Clone(l.table), l.key))
+}
+
+// why is the load error of the key.
+func (l oldLimit) why() string {
+	if l.move {
+		return fmt.Sprintf("%s is gone: the %s threshold in [thresholds] replaces it. Run lineup config migrate to move it", l.name(), l.kind)
+	}
+	return fmt.Sprintf("%s is gone: the %s threshold in [thresholds] has one count for every Repo and queue. Run lineup config migrate to remove it", l.name(), l.kind)
+}
+
+// oldLimits lists each old limit key of the decoded file: the ones that
+// move first, the top-level wip_cap of the old form before the one of
+// [defaults], then the ones that go away.
+func oldLimits(raw map[string]any) []oldLimit {
+	var out []oldLimit
+	add := func(table []string, key string, kind lifecycle.ThresholdKind, move bool) {
+		var v any = raw
+		for _, part := range table {
+			m, _ := v.(map[string]any)
+			v = m[part]
+		}
+		if m, ok := v.(map[string]any); ok {
+			if value, ok := m[key]; ok {
+				out = append(out, oldLimit{table: table, queue: -1, key: key, value: value, kind: kind, move: move})
+			}
+		}
+	}
+	add(nil, "wip_cap", lifecycle.ThresholdBuild, true)
+	add([]string{"defaults"}, "wip_cap", lifecycle.ThresholdBuild, true)
+	add([]string{"review"}, "slots", lifecycle.ThresholdReview, true)
+	add([]string{"qa"}, "slots", lifecycle.ThresholdQA, true)
+	add([]string{"defaults", "qa"}, "slots", lifecycle.ThresholdQA, false)
+	repos, _ := raw["repos"].(map[string]any)
+	for _, key := range slices.Sorted(maps.Keys(repos)) {
+		add([]string{"repos", key}, "wip_cap", lifecycle.ThresholdBuild, false)
+		add([]string{"repos", key, "qa"}, "slots", lifecycle.ThresholdQA, false)
+	}
+	review, _ := raw["review"].(map[string]any)
+	queues, _ := review["queues"].([]map[string]any)
+	for i, q := range queues {
+		if value, ok := q["slots"]; ok {
+			out = append(out, oldLimit{queue: i, key: "slots", value: value, kind: lifecycle.ThresholdReview})
+		}
+	}
+	return out
+}
+
+// migrateThresholds moves each old limit key that has a threshold to
+// [thresholds], unless [thresholds] sets that threshold already, and
+// removes every old limit key. A comment of a key stays where it was.
+func migrateThresholds(text string) (string, []string, error) {
+	var raw map[string]any
+	if _, err := toml.Decode(text, &raw); err != nil {
+		return "", nil, err
+	}
+	set, _ := raw["thresholds"].(map[string]any)
+	set = maps.Clone(set)
+	if set == nil {
+		set = map[string]any{}
+	}
+	var notes []string
+	for _, l := range oldLimits(raw) {
+		value := tomlText(l.value)
+		note := fmt.Sprintf("Removed %s = %s.", l.name(), value)
+		var err error
+		if had, ok := set[string(l.kind)]; l.move && ok {
+			note = fmt.Sprintf("Removed %s = %s, as thresholds.%s = %s is set.", l.name(), value, l.kind, tomlText(had))
+		} else if l.move {
+			if text, err = editText(text, []string{"thresholds"}, string(l.kind), &value, false); err != nil {
+				return "", nil, fmt.Errorf("thresholds.%s: %w", l.kind, err)
+			}
+			set[string(l.kind)] = l.value
+			note = fmt.Sprintf("Moved %s = %s to thresholds.%s.", l.name(), value, l.kind)
+		}
+		if l.queue >= 0 {
+			text, err = dropQueueKey(text, l.queue, l.key)
+		} else {
+			text, err = editText(text, l.table, l.key, nil, false)
+		}
+		if err != nil {
+			return "", nil, fmt.Errorf("%s: %w", l.name(), err)
+		}
+		notes = append(notes, note)
+	}
+	return text, notes, nil
+}
+
+// dropQueueKey removes the key of the [[review.queues]] entry at index, as
+// editText removes a key: its comments stay.
+func dropQueueKey(text string, index int, key string) (string, error) {
+	items, err := parseItems(text)
+	if err != nil {
 		return "", err
 	}
-	return migrateBoard(text)
+	entry, in := -1, false
+	for i, it := range items {
+		switch it.kind {
+		case '[':
+			name, _, array, _ := splitHeader(it.lines[it.above])
+			if in = array && slices.Equal(keyParts(name), []string{"review", "queues"}); in {
+				entry++
+			}
+		case '=':
+			line := it.lines[it.above]
+			if !in || entry != index || it.multi || !slices.Equal(keyParts(line[:valueStart(line)-1]), []string{key}) {
+				continue
+			}
+			lines := slices.Clone(it.lines[:it.above])
+			if c := trailingComment(it.lines[len(it.lines)-1]); c != "" {
+				lines = append(lines, indentOf(line)+c)
+			}
+			if items[i].lines = lines; len(lines) == 0 {
+				items = slices.Delete(items, i, i+1)
+			}
+			return keepLayout(items, text), nil
+		}
+	}
+	return "", errors.New("lineup config migrate finds the key outside its [[review.queues]] header: remove it by hand")
 }
 
 // migrateBoard rewrites each [board] list that names a moved section. The

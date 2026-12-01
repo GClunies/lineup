@@ -90,7 +90,7 @@ func TestMissingFileMeansDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if r.WIPCap != 5 || r.PollInterval != 30*time.Second {
+	if r.PollInterval != 30*time.Second {
 		t.Errorf("defaults wrong: %+v", r)
 	}
 	if r.Budgets != (lifecycle.Budgets{CIDebug: 3, Responding: 3}) {
@@ -159,12 +159,12 @@ func TestLinearClientID(t *testing.T) {
 
 func TestInvalidValuesFailAtLoad(t *testing.T) {
 	for name, text := range map[string]string{
-		"cap":        "[defaults]\nwip_cap = 0\n",
+		"threshold":  "[thresholds]\nbuild = 0\n",
 		"interval":   "[defaults]\npoll_interval = \"soon\"\n",
 		"budget":     "[defaults.budgets]\nci_debug = -1\n",
 		"stage":      "[defaults.stage.done]\nmodel = \"x\"\n",
 		"user stage": "[defaults.stage.review_ready]\nmodel = \"x\"\n",
-		"repo cap":   "[repos.\"o/r\"]\nwip_cap = 0\n",
+		"repo":       "[repos.\"o/r\"]\nbudgets.ci_debug = -1\n",
 		"event":      "[linear.w.status.ENG]\nbogus = \"x\"\n",
 	} {
 		if err := loadErr(t, text); err == nil {
@@ -189,10 +189,10 @@ const precedenceConfig = `
 roots = ["~/repos"]
 
 [defaults]
-wip_cap = 7
 poll_interval = "10s"
 [defaults.budgets]
 ci_debug = 1
+responding = 7
 [defaults.stage.default]
 model = "global-model"
 effort = "low"
@@ -200,7 +200,7 @@ effort = "low"
 model = "working-model"
 
 [repos."crexi/*"]
-wip_cap = 3
+budgets.responding = 3
 poll_interval = "20s"
 [repos."crexi/*".stage.default]
 effort = "max"
@@ -208,7 +208,7 @@ effort = "max"
 name = "greptile"
 
 [repos."crexi/data"]
-wip_cap = 2
+budgets.responding = 2
 teams = ["APP"]
 tracker = "linear"
 [repos."crexi/data".stage.ci_debug]
@@ -229,10 +229,10 @@ func TestPrecedence(t *testing.T) {
 	}
 
 	r := resolve("repos/crexi/data", nil)
-	if r.WIPCap != 2 {
-		t.Errorf("the owner/repo table must beat the owner/* table: cap %d", r.WIPCap)
+	if r.Budgets.Responding != 2 {
+		t.Errorf("the owner/repo table must beat the owner/* table: responding %d", r.Budgets.Responding)
 	}
-	if r.PollInterval != 20*time.Second || r.Budgets.CIDebug != 1 || r.Budgets.Responding != 3 {
+	if r.PollInterval != 20*time.Second || r.Budgets.CIDebug != 1 {
 		t.Errorf("each key must layer on its own: %+v", r)
 	}
 	if got := r.Stages[lifecycle.Working]; got.Model != "working-model" || got.Effort != "max" {
@@ -249,7 +249,7 @@ func TestPrecedence(t *testing.T) {
 	}
 
 	r = resolve("repos/crexi/web", nil)
-	if r.WIPCap != 3 || r.PollInterval != 20*time.Second || r.Stages[lifecycle.CIDebug].Skill != "" {
+	if r.Budgets.Responding != 3 || r.PollInterval != 20*time.Second || r.Stages[lifecycle.CIDebug].Skill != "" {
 		t.Errorf("crexi/web takes the owner/* table only: %+v", r)
 	}
 	if b := r.Bar.Bot; b == nil || b.MinScore != 5 {
@@ -257,7 +257,7 @@ func TestPrecedence(t *testing.T) {
 	}
 
 	r = resolve("repos/gclunies/lineup", nil)
-	if r.WIPCap != 7 || r.PollInterval != 10*time.Second || r.Stages[lifecycle.Responding].Effort != "low" || r.Bar.Bot != nil {
+	if r.Budgets.Responding != 7 || r.PollInterval != 10*time.Second || r.Stages[lifecycle.Responding].Effort != "low" || r.Bar.Bot != nil {
 		t.Errorf("GClunies/lineup takes [defaults] only: %+v", r)
 	}
 
@@ -270,54 +270,76 @@ func TestPrecedence(t *testing.T) {
 }
 
 func TestARepoKeyIgnoresCase(t *testing.T) {
-	g, home := loadFixture(t, "roots = [\"~/repos\"]\n[repos.\"gclunies/HOD\"]\nwip_cap = 2\n[repos.\"CREXI/*\"]\nwip_cap = 3\n")
-	for rel, want := range map[string]int{"repos/gclunies/hod": 2, "repos/crexi/web": 3, "repos/gclunies/lineup": 5} {
-		if r, err := g.Resolve(filepath.Join(home, rel), nil); err != nil || r.WIPCap != want {
-			t.Errorf("%s: cap %d %v, want %d", rel, r.WIPCap, err, want)
+	g, home := loadFixture(t, "roots = [\"~/repos\"]\n[repos.\"gclunies/HOD\"]\nbudgets.responding = 2\n[repos.\"CREXI/*\"]\nbudgets.responding = 4\n")
+	for rel, want := range map[string]int{"repos/gclunies/hod": 2, "repos/crexi/web": 4, "repos/gclunies/lineup": 3} {
+		if r, err := g.Resolve(filepath.Join(home, rel), nil); err != nil || r.Budgets.Responding != want {
+			t.Errorf("%s: responding %d %v, want %d", rel, r.Budgets.Responding, err, want)
 		}
 	}
-	err := loadErr(t, "[repos.\"crexi/data\"]\nwip_cap = 2\n[repos.\"Crexi/Data\"]\nwip_cap = 3\n")
+	err := loadErr(t, "[repos.\"crexi/data\"]\nbudgets.responding = 2\n[repos.\"Crexi/Data\"]\nbudgets.responding = 3\n")
 	if want := `repos."crexi/data": repos."Crexi/Data" names the same Repo`; err == nil || !strings.Contains(err.Error(), want) {
 		t.Errorf("two keys that differ in case: err = %v, want %q", err, want)
 	}
 }
 
 func TestACheckoutWithNoGitHubOriginIsLocal(t *testing.T) {
-	g, home := loadFixture(t, "roots = [\"~/repos\"]\n[repos.\"local/brain\"]\nwip_cap = 9\n[repos.\"local/*\"]\npoll_interval = \"5s\"\n")
+	g, home := loadFixture(t, "roots = [\"~/repos\"]\n[repos.\"local/brain\"]\nbudgets.responding = 9\n[repos.\"local/*\"]\npoll_interval = \"5s\"\n")
 	r, err := g.Resolve(filepath.Join(home, "repos/gclunies/brain"), nil)
-	if err != nil || r.WIPCap != 9 || r.PollInterval != 5*time.Second {
+	if err != nil || r.Budgets.Responding != 9 || r.PollInterval != 5*time.Second {
 		t.Fatalf("brain: %+v %v, want its local/brain and local/* tables", r, err)
 	}
-	if r, _ := g.Resolve(filepath.Join(home, "repos/gclunies/hod"), nil); r.WIPCap != 5 || r.PollInterval != 30*time.Second {
+	if r, _ := g.Resolve(filepath.Join(home, "repos/gclunies/hod"), nil); r.Budgets.Responding != 3 || r.PollInterval != 30*time.Second {
 		t.Errorf("hod has a GitHub origin, so no local table applies: %+v", r)
 	}
 }
 
 func TestARepoKeyIsOwnerRepoOrOwnerStar(t *testing.T) {
 	for _, key := range []string{"crexi", "*/data", "*/*", "crexi/da ta", "crexi/d*", "crexi/data/x", "/data", "crexi/", "cr?xi/data", "crexi/**"} {
-		err := loadErr(t, "[repos."+strconv.Quote(key)+"]\nwip_cap = 2\n")
+		err := loadErr(t, "[repos."+strconv.Quote(key)+"]\nbudgets.responding = 2\n")
 		if want := "repos." + strconv.Quote(key) + ": a Repo key is owner/repo or owner/*"; err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%q: err = %v, want %q", key, err, want)
 		}
 	}
-	load(t, "[repos.\"crexi/*\"]\nwip_cap = 2\n[repos.\"crexi/data.review\"]\nwip_cap = 3\n")
+	load(t, "[repos.\"crexi/*\"]\nbudgets.responding = 2\n[repos.\"crexi/data.review\"]\nbudgets.responding = 3\n")
 }
 
 func TestTheOldFormFailsAtLoadAndNamesTheMigration(t *testing.T) {
 	for text, want := range map[string]string{
-		"[[repos]]\nmatch = \"~/repos/*/*\"\n":              `[[repos]] tables are gone. Run lineup config migrate to rewrite the file with roots and [repos."owner/repo"] tables`,
-		"wip_cap = 3\n[[repos]]\nmatch = \"~/r/*\"\n":       "[[repos]] tables are gone. Run lineup config migrate",
-		"start_skills = [\"x\"]\nwip_cap = 3\n":             "wip_cap belongs in [defaults]. Run lineup config migrate to move it",
-		"poll_interval = \"10s\"\nwip_cap = 3\n":            "poll_interval belongs in [defaults]. Run lineup config migrate to move it",
-		"[budgets]\nci_debug = 1\n":                         "budgets belongs in [defaults]",
-		"[stage.default]\nmodel = \"m\"\n":                  "stage belongs in [defaults]",
-		"stage.default = { model = \"m\" }\n":               "stage belongs in [defaults]",
-		"[review_bot]\nname = \"greptile\"\n":               "review_bot belongs in [defaults]",
-		"[github.labels]\nstarted = \"x\"\n[landing_bar]\n": "landing_bar belongs in [defaults]",
-		"[merged]\nclose_tab = true\n":                      "merged belongs in [defaults]. Run lineup config migrate to move it",
+		"[[repos]]\nmatch = \"~/repos/*/*\"\n":                   `[[repos]] tables are gone. Run lineup config migrate to rewrite the file with roots and [repos."owner/repo"] tables`,
+		"poll_interval = \"1s\"\n[[repos]]\nmatch = \"~/r/*\"\n": "[[repos]] tables are gone. Run lineup config migrate",
+		"start_skills = [\"x\"]\npoll_interval = \"1s\"\n":       "poll_interval belongs in [defaults]. Run lineup config migrate to move it",
+		"poll_interval = \"10s\"\nbudgets.ci_debug = 3\n":        "poll_interval belongs in [defaults]. Run lineup config migrate to move it",
+		"[budgets]\nci_debug = 1\n":                              "budgets belongs in [defaults]",
+		"[stage.default]\nmodel = \"m\"\n":                       "stage belongs in [defaults]",
+		"stage.default = { model = \"m\" }\n":                    "stage belongs in [defaults]",
+		"[review_bot]\nname = \"greptile\"\n":                    "review_bot belongs in [defaults]",
+		"[github.labels]\nstarted = \"x\"\n[landing_bar]\n":      "landing_bar belongs in [defaults]",
+		"[merged]\nclose_tab = true\n":                           "merged belongs in [defaults]. Run lineup config migrate to move it",
 	} {
 		path := write(t, filepath.Join(t.TempDir(), "config.toml"), text)
 		if _, err := Load(path); err == nil || !strings.HasPrefix(err.Error(), path+": "+want) {
+			t.Errorf("%q: err = %v, want %q", text, err, want)
+		}
+	}
+}
+
+// PROD-CONFIG-016: an old limit stops the load, and the error names the
+// command that moves or removes it.
+func TestAnOldLimitStopsTheLoadAndNamesTheMigration(t *testing.T) {
+	const moves = " threshold in [thresholds] replaces it. Run lineup config migrate to move it"
+	const goes = " threshold in [thresholds] has one count for every Repo and queue. Run lineup config migrate to remove it"
+	for text, want := range map[string]string{
+		"wip_cap = 3\n":                                "wip_cap is gone: the build" + moves,
+		"[defaults]\nwip_cap = 3\n":                    "defaults.wip_cap is gone: the build" + moves,
+		"[review]\nslots = 2\n":                        "review.slots is gone: the review" + moves,
+		"[qa]\nslots = 2\n":                            "qa.slots is gone: the qa" + moves,
+		"[repos.\"o/r\"]\nwip_cap = 2\n":               `repos."o/r".wip_cap is gone: the build` + goes,
+		"[defaults.qa]\nslots = 2\n":                   "defaults.qa.slots is gone: the qa" + goes,
+		"[repos.\"o/r\".qa]\nslots = 2\n":              `repos."o/r".qa.slots is gone: the qa` + goes,
+		"[[review.queues]]\nname = \"q\"\nslots = 2\n": "review.queues[0].slots is gone: the review" + goes,
+	} {
+		path := write(t, filepath.Join(t.TempDir(), "config.toml"), text)
+		if _, err := Load(path); err == nil || err.Error() != path+": "+want {
 			t.Errorf("%q: err = %v, want %q", text, err, want)
 		}
 	}
@@ -409,7 +431,7 @@ func TestATeamCanBeOnMoreThanOneRepo(t *testing.T) {
 }
 
 func TestTildeExpansion(t *testing.T) {
-	g, home := loadFixture(t, "roots = [\"~/repos\"]\n[repos.\"crexi/data\"]\nteams = [\"APP\", \"ENG\"]\ntracker = \"linear\"\nwip_cap = 4\n")
+	g, home := loadFixture(t, "roots = [\"~/repos\"]\n[repos.\"crexi/data\"]\nteams = [\"APP\", \"ENG\"]\ntracker = \"linear\"\nbudgets.responding = 4\n")
 	if repo, ok := g.CheckoutFor("crexi/data"); !ok || repo != filepath.Join(home, "repos/crexi/data") {
 		t.Errorf("CheckoutFor = %q %v", repo, ok)
 	}
@@ -417,8 +439,8 @@ func TestTildeExpansion(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if r.WIPCap != 4 {
-		t.Errorf("a ~ path must name its checkout: cap %d", r.WIPCap)
+	if r.Budgets.Responding != 4 {
+		t.Errorf("a ~ path must name its checkout: responding %d", r.Budgets.Responding)
 	}
 }
 
@@ -431,7 +453,7 @@ teams = ["PD", "WEB"]
 tracker = "linear"
 teams = ["PD", "DE"]
 [repos."acme/api"]
-wip_cap = 2
+budgets.responding = 2
 `)
 	if got, want := g.TeamKeys(), []string{"DE", "PD", "WEB"}; !slices.Equal(got, want) {
 		t.Errorf("TeamKeys = %q, want %q", got, want)
@@ -686,13 +708,12 @@ exclude_regex = 'HLESS-|\[skip review\]'
 [[review.queues]]
 name = "one at a time"
 author = ["octo"]
-slots = 1
 `)
 	no := false
 	wantQueues := []ReviewQueue{
 		{Name: "platform", PRFilter: PRFilter{State: "open", Draft: &no, Repo: []string{"umbrella/data"}, Author: []string{"hopper", "noether"},
-			ExcludeRegex: `HLESS-|\[skip review\]`}, Slots: 3},
-		{Name: "one at a time", PRFilter: PRFilter{Author: []string{"octo"}}, Slots: 1},
+			ExcludeRegex: `HLESS-|\[skip review\]`}},
+		{Name: "one at a time", PRFilter: PRFilter{Author: []string{"octo"}}},
 	}
 	if got := g.ReviewQueues(); !reflect.DeepEqual(got, wantQueues) {
 		t.Errorf("ReviewQueues = %+v\nwant %+v", got, wantQueues)
@@ -716,36 +737,25 @@ func TestAViewsTableUnderReviewFailsAtLoad(t *testing.T) {
 	}
 }
 
-func TestReviewSlotsAreTheDefaultOfEveryQueue(t *testing.T) {
-	g := load(t, `
-[review]
-slots = 5
-
-[[review.queues]]
-name = "first"
-author = ["a"]
-
-[[review.queues]]
-name = "second"
-repo = ["o/r"]
-
-[[review.queues]]
-name = "own"
-repo = ["o/s"]
-slots = 2
-`)
-	if g.ReviewSlots() != 5 {
-		t.Errorf("ReviewSlots = %d, want 5", g.ReviewSlots())
+// PROD-LIFE-003: build is 5 and review is 3 by default, and projects and qa
+// have no threshold.
+func TestEachThresholdTakesItsKeyElseItsDefault(t *testing.T) {
+	want := lifecycle.Thresholds{lifecycle.ThresholdBuild: 5, lifecycle.ThresholdReview: 3}
+	if got := load(t, "").Thresholds(); !reflect.DeepEqual(got, want) {
+		t.Errorf("defaults = %v, want %v", got, want)
 	}
-	var got []int
-	for _, q := range g.ReviewQueues() {
-		got = append(got, q.Slots)
+	g := load(t, "[thresholds]\nprojects = 2\nbuild = 10\nqa = 1\n")
+	want = lifecycle.Thresholds{lifecycle.ThresholdProjects: 2, lifecycle.ThresholdBuild: 10, lifecycle.ThresholdReview: 3, lifecycle.ThresholdQA: 1}
+	if got := g.Thresholds(); !reflect.DeepEqual(got, want) {
+		t.Errorf("thresholds = %v, want %v", got, want)
 	}
-	if !slices.Equal(got, []int{5, 5, 2}) {
-		t.Errorf("queue slots = %v, want [5 5 2]", got)
-	}
-	if got := load(t, ""); got.ReviewSlots() != 0 {
-		t.Errorf("unset review.slots = %d, want 0", got.ReviewSlots())
+	for text, msg := range map[string]string{
+		"[thresholds]\nreview = 0\n": "thresholds.review must be at least 1",
+		"[thresholds]\nlead = 2\n":   "unknown keys: thresholds.lead",
+	} {
+		if err := loadErr(t, text); err == nil || !strings.HasSuffix(err.Error(), msg) {
+			t.Errorf("%q: err = %v, want %q", text, err, msg)
+		}
 	}
 }
 
@@ -772,9 +782,6 @@ func TestBadReviewConfigFailsAtLoad(t *testing.T) {
 		"queue all":         {queue + "repo = [\"o/r\"]\nstate = \"all\"\n", "review.queues[0]: a queue reviews open PRs"},
 		"queue drafts":      {queue + "repo = [\"o/r\"]\ndraft = true\n", "review.queues[0]: a queue never reviews drafts"},
 		"duplicate queue":   {queue + "repo = [\"o/r\"]\n" + queue + "repo = [\"o/s\"]\n", `review.queues[1]: name "q" is used twice`},
-		"slots zero":        {queue + "repo = [\"o/r\"]\nslots = 0\n", "review.queues[0]: slots must be at least 1"},
-		"shared slots zero": {"[review]\nslots = 0\n", "review.slots: slots must be at least 1"},
-		"queue no filter":   {queue + "slots = 2\n", "review.queues[0]: needs at least one"},
 		"queue unknown key": {queue + "repo = [\"o/r\"]\nslot = 2\n", "unknown keys"},
 		"old repos":         {queue + "repos = [\"o/r\"]\n", "Rename repos to repo"},
 		"old authors":       {queue + "authors = [\"x\"]\n", "Rename authors to author"},

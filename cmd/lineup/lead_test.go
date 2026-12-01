@@ -96,6 +96,23 @@ func TestALeadGetsTheShapingSettingsAndItsRepos(t *testing.T) {
 	}
 }
 
+// --over-threshold is the user's yes to a shape past the projects threshold,
+// before or after the Project (PROD-LIFE-003).
+func TestShapeOverThresholdSendsTheYes(t *testing.T) {
+	want := scheduler.Request{Op: "shape", Text: "Payments", OverThreshold: true}
+	for _, args := range [][]string{{"--over-threshold", "Payments"}, {"Payments", "--over-threshold"}} {
+		sched, got := fakeScheduler(t, map[string]scheduler.Response{
+			"shape": dataReply(t, scheduler.TaskView{ID: "LEAD-2", Repo: "web", Title: "Payments"}),
+		})
+		if err := cmdShape(sched, args, io.Discard); err != nil {
+			t.Fatalf("%q: %v", args, err)
+		}
+		if reqs := got(); len(reqs) != 1 || !reflect.DeepEqual(reqs[0], want) {
+			t.Errorf("%q: requests %+v, want %+v", args, reqs, want)
+		}
+	}
+}
+
 func TestShapeTakesTheProjectAndTheRepoInAnyOrder(t *testing.T) {
 	want := scheduler.Request{Op: "shape", Text: "Billing", Repo: "web"}
 	for _, args := range [][]string{{"Billing", "--repo", "web"}, {"--repo", "web", "Billing"}} {
@@ -114,7 +131,7 @@ func TestShapeTakesTheProjectAndTheRepoInAnyOrder(t *testing.T) {
 		}
 	}
 	sched, got := fakeScheduler(t, nil)
-	for _, args := range [][]string{{}, {"Billing", "Payments"}, {"Billing", "--bogus"}} {
+	for _, args := range [][]string{{}, {"Billing", "Payments"}, {"Billing", "--bogus"}, {"--over-threshold"}} {
 		if err := cmdShape(sched, args, io.Discard); !errors.Is(err, errUsage) {
 			t.Errorf("lineup shape %q: %v, want the usage", args, err)
 		}

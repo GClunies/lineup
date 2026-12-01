@@ -130,7 +130,7 @@ func (s *Scheduler) teamMembers(ctx context.Context) (map[string][]string, error
 // fillInput is the state that planFill reads. A pause that lands while a
 // fill searches holds that fill too. Only the loop calls it.
 func (s *Scheduler) fillInput(rows queueRows) fillInput {
-	return fillInput{Paused: s.paused, Slots: s.d.Slots, Queues: s.d.Queues, Records: s.list(), Skips: s.skips, Found: rows.Found, Repos: rows.Repos}
+	return fillInput{Paused: s.paused, Threshold: s.board.Thresholds[lifecycle.ThresholdReview], Queues: s.d.Queues, Records: s.list(), Skips: s.skips, Found: rows.Found, Repos: rows.Repos}
 }
 
 // pauseReviews stops or restarts every queue fill. A pause stops no review
@@ -238,25 +238,24 @@ func (s *Scheduler) unskip(url string) (SkipResult, error) {
 	return res, err
 }
 
-// ReviewsView is the review queues as `lineup reviews` shows them. Slots is
-// review.slots, or 0 when it is not set. Started counts the started review
-// Tasks of all queues. Skips are the PRs that the user holds out of every
+// ReviewsView is the review queues as `lineup reviews` shows them. Threshold
+// is the review threshold, or 0 for none. Started counts the started review
+// Tasks that the queues added (ARCH-REVIEW-002). Skips are the PRs that the user holds out of every
 // queue, oldest first. Unmapped says why the PRs of some repositories never
 // start.
 type ReviewsView struct {
-	Paused   bool          `json:"paused"`
-	Slots    int           `json:"slots,omitempty"`
-	Started  int           `json:"started"`
-	Queues   []QueueView   `json:"queues"`
-	Skips    []github.Skip `json:"skips"`
-	Unmapped []string      `json:"unmapped,omitempty"`
+	Paused    bool          `json:"paused"`
+	Threshold int           `json:"threshold,omitempty"`
+	Started   int           `json:"started"`
+	Queues    []QueueView   `json:"queues"`
+	Skips     []github.Skip `json:"skips"`
+	Unmapped  []string      `json:"unmapped,omitempty"`
 }
 
 // QueueView is one queue: its started review Tasks, and the PRs that wait,
 // in the order that fills start them.
 type QueueView struct {
 	Name    string             `json:"name"`
-	Slots   int                `json:"slots"`
 	Started []TaskView         `json:"started"`
 	Ranked  []github.Candidate `json:"ranked"`
 }
@@ -274,9 +273,9 @@ func (s *Scheduler) reviews(ctx context.Context) (ReviewsView, error) {
 		v.Skips = append(v.Skips, in.Skips...)
 		ranked := planFill(in).Ranked
 		v.Paused = in.Paused
-		v.Slots, v.Started = in.Slots, queueStarted(in.Records)
+		v.Threshold, v.Started = in.Threshold, queueStarted(in.Records)
 		for _, q := range s.d.Queues {
-			qv := QueueView{Name: q.Name, Slots: q.Slots, Started: []TaskView{}, Ranked: []github.Candidate{}}
+			qv := QueueView{Name: q.Name, Started: []TaskView{}, Ranked: []github.Candidate{}}
 			qv.Ranked = append(qv.Ranked, ranked[q.Name]...)
 			for _, r := range in.Records {
 				if r.Review != nil && r.Queue == q.Name && r.Stage.Started() {
@@ -289,12 +288,12 @@ func (s *Scheduler) reviews(ctx context.Context) (ReviewsView, error) {
 	return v, nil
 }
 
-// queueStarted counts the started review Tasks that a queue added, which is
-// what review.slots caps. A review that the user asked for has no queue.
+// queueStarted is the review count: the started review Tasks that a queue
+// added. A review that the user asked for has no queue.
 func queueStarted(records []*Record) int {
 	n := 0
 	for _, r := range records {
-		if r.Review != nil && r.Queue != "" && r.Stage.Started() {
+		if lifecycle.ThresholdReview.Counts(&r.Task) {
 			n++
 		}
 	}
@@ -316,13 +315,11 @@ func (s *Scheduler) applyFill(p fillPlan) {
 	}
 }
 
-// Queue is a [[review.queues]] entry: the filter of its search, and how many
-// of its review Tasks can be started at one time. The queues of one Scheduler
-// share Deps.Slots on top of that.
+// Queue is a [[review.queues]] entry and the filter of its search. The review
+// threshold paces all queues together (ARCH-REVIEW-002).
 type Queue struct {
 	Name   string
 	Filter github.Filter
-	Slots  int
 }
 
 // queueRepo is the Repo whose main checkout reviews a GitHub repository's
@@ -335,9 +332,9 @@ type queueRepo struct {
 // fillInput is everything that one fill decides from.
 type fillInput struct {
 	Paused bool
-	// Slots is how many review Tasks of all queues together can be started at
-	// one time, or 0 for no shared cap.
-	Slots int
+	// Threshold is the review threshold: how many review Tasks that the
+	// queues added can be started at one time, or 0 for none.
+	Threshold int
 	// Queues are the configured queues, in config order.
 	Queues []Queue
 	// Records is every Task, oldest first.
@@ -367,10 +364,10 @@ type fillAdd struct {
 
 // planFill decides what one fill starts. The first queue in config order
 // owns a PR that several queues find, so a later queue never ranks it. Each
-// queue starts its top-ranked candidates, until its started count reaches
-// its slots or the started count of all queues reaches the shared slots. A queue that is full leaves
-// its PRs waiting, and the next fill gives them the first free slot before a
-// later queue's PRs. A fill starts at most one review in each Repo, because
+// queue starts its top-ranked candidates, until the review count reaches the
+// threshold (ARCH-REVIEW-002). Past it the PRs wait, and the next fill gives
+// the first free start to the first queue that has a candidate
+// (PROD-REVIEW-007). A fill starts at most one review in each Repo, because
 // each start fetches into the Repo's main checkout.
 func planFill(in fillInput) fillPlan {
 	holds := github.Holds{Skips: in.Skips}
@@ -400,20 +397,14 @@ func planFill(in fillInput) fillPlan {
 	if in.Paused {
 		return p
 	}
-	shared := math.MaxInt
-	if in.Slots > 0 {
-		shared = in.Slots - queueStarted(in.Records)
+	free := math.MaxInt
+	if in.Threshold > 0 {
+		free = in.Threshold - queueStarted(in.Records)
 	}
 	busy := map[string]bool{}
 	for _, q := range in.Queues {
-		free := q.Slots
-		for _, r := range in.Records {
-			if r.Review != nil && r.Queue == q.Name && r.Stage.Started() {
-				free--
-			}
-		}
 		for _, c := range p.Ranked[q.Name] {
-			if free <= 0 || shared <= 0 {
+			if free <= 0 {
 				break
 			}
 			repo := in.Repos[strings.ToLower(c.PR.Repo)]
@@ -423,7 +414,6 @@ func planFill(in fillInput) fillPlan {
 			p.Add = append(p.Add, fillAdd{Queue: q.Name, PR: c.PR, Repo: repo})
 			busy[repo.Repo] = true
 			free--
-			shared--
 		}
 	}
 	return p

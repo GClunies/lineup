@@ -28,7 +28,7 @@ func TestAnAddStartsTheTask(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			h := newHarness(t, filepath.Join(t.TempDir(), "state.db"), nil)
-			if v := h.do(c.req).(TaskView); v.ID != c.id || v.Stage != "Working" || v.OverCap {
+			if v := h.do(c.req).(TaskView); v.ID != c.id || v.Stage != "Working" {
 				t.Fatalf("add = %+v, want %s in Working", v, c.id)
 			}
 			setup := h.waitTab(c.setup)
@@ -139,7 +139,7 @@ func TestAStoredQueuedTaskLoadsAsARemovedTask(t *testing.T) {
 		t.Fatalf("remove events = %+v, want one from Queued to Done, never started", got)
 	}
 	// The store holds the migrated Task, so a second load records nothing more.
-	if _, err := New(Deps{Store: h.st, DefaultCap: 5}); err != nil {
+	if _, err := New(Deps{Store: h.st}); err != nil {
 		t.Fatal(err)
 	}
 	if got := removes(); len(got) != 1 {
@@ -158,7 +158,7 @@ func TestAStoredWorkerStageOfQueuedLoadsAsNoWorker(t *testing.T) {
 		}
 		t.Cleanup(func() { st.Close() })
 		st.Save("ENG-7", legacy(t, storedTask("ENG-7", lifecycle.Working), map[string]string{"worker_stage": c.stored}), nil)
-		s, err := New(Deps{Store: st, DefaultCap: 5})
+		s, err := New(Deps{Store: st})
 		if err != nil {
 			t.Fatal(err)
 		}

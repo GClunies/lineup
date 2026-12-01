@@ -244,6 +244,64 @@ func TestAnAddThatMustAskSendsTheReposOverTheSocket(t *testing.T) {
 	}
 }
 
+// The CLI and the Board get the count and the threshold to ask with through
+// the socket (PROD-LIFE-003).
+func TestAnAddAtTheThresholdSendsTheCountOverTheSocket(t *testing.T) {
+	h := newHarness(t, filepath.Join(t.TempDir(), "state.db"), nil, func(d *Deps) { d.Thresholds[lifecycle.ThresholdBuild] = 1 })
+	h.do(Request{Op: "add", Issue: "ENG-1"})
+	dir, err := os.MkdirTemp("", "lineup")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.RemoveAll(dir) })
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	path := filepath.Join(dir, "s.sock")
+	go h.s.Serve(ctx, path)
+	c := Client{Path: path}
+	for range 200 {
+		if err = c.Do(Request{Op: "add", Repo: "web", Text: "Fix map tooltip"}, nil); !errors.Is(err, ErrNotRunning) {
+			break
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	var over *lifecycle.OverThresholdError
+	if !errors.As(err, &over) || *over != (lifecycle.OverThresholdError{Kind: lifecycle.ThresholdBuild, Count: 1, Threshold: 1}) {
+		t.Fatalf("add: err %#v, want build 1/1 over the threshold", err)
+	}
+	if q := over.Question(); q != "2 build Tasks, threshold 1. Start anyway?" {
+		t.Fatalf("question %q", q)
+	}
+	var v TaskView
+	if err := c.Do(Request{Op: "add", Repo: "web", Text: "Fix map tooltip", OverThreshold: true}, &v); err != nil || v.ID != "AH-1" {
+		t.Fatalf("add with the yes: %+v %v", v, err)
+	}
+}
+
+// The threshold op sets the threshold that the next add checks, and the
+// Board view holds every kind in order, also a kind with no threshold.
+func TestTheThresholdOpSetsWhatTheNextAddChecks(t *testing.T) {
+	h := newHarness(t, filepath.Join(t.TempDir(), "state.db"), nil)
+	ctx := context.Background()
+	for _, req := range []Request{{Op: "threshold", Key: "wip", N: 2}, {Op: "threshold", Key: "build", N: 0}} {
+		if _, err := h.s.Handle(ctx, req); err == nil {
+			t.Errorf("threshold %s %d: no error", req.Key, req.N)
+		}
+	}
+	h.do(Request{Op: "add", Issue: "ENG-1"})
+	h.do(Request{Op: "threshold", Key: "build", N: 1})
+	if _, err := h.s.Handle(ctx, Request{Op: "add", Issue: "ENG-2"}); err == nil || err.Error() != "over threshold: build 1/1" {
+		t.Fatalf("add after the threshold op: %v, want over threshold: build 1/1", err)
+	}
+	h.do(Request{Op: "threshold", Key: "build", N: 2})
+	h.do(Request{Op: "add", Issue: "ENG-2"})
+	want := []ThresholdView{{Kind: lifecycle.ThresholdProjects}, {Kind: lifecycle.ThresholdBuild, Count: 2, Threshold: 2},
+		{Kind: lifecycle.ThresholdReview}, {Kind: lifecycle.ThresholdQA}}
+	if got := h.do(Request{Op: "ls"}).(BoardView).Thresholds; !slices.Equal(got, want) {
+		t.Fatalf("thresholds %+v, want %+v", got, want)
+	}
+}
+
 // noCheckoutConfig has no checkout, so it maps no Issue to a Repo.
 type noCheckoutConfig struct{ fakeConfig }
 

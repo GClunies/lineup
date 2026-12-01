@@ -4,9 +4,9 @@ This file states how lineup divides its processes and who owns each decision.
 
 ## ARCH-CORE-001: Deterministic code owns each scheduling decision
 
-The Scheduler is deterministic code. It owns the WIP cap, the review queue fills, Worker startup, and every Task transition, and it never judges the work. The Orchestrator is the agent that plans and triages. It changes Tasks only through the `lineup` CLI, which calls the Scheduler.
+The Scheduler is deterministic code. It owns the thresholds, the review queue fills, Worker startup, and every Task transition, and it never judges the work. The Orchestrator is the agent that plans and triages. It changes Tasks only through the `lineup` CLI, which calls the Scheduler.
 
-Because: Scheduling must be fast and predictable, and an agent on each transition costs time and tokens and turns the WIP cap into a preference.
+Because: Scheduling must be fast and predictable, and an agent on each transition costs time and tokens and turns each threshold into a preference.
 Not: An LLM coordinator that makes each scheduling decision, as in Cursor Projects, Claude Projects, and herdr-projects.
 
 ## ARCH-CORE-002: One Scheduler owns the store, and clients use its socket

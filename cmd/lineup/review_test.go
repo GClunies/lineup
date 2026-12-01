@@ -368,9 +368,9 @@ func reviewsReply(t *testing.T, v scheduler.ReviewsView) scheduler.Response {
 
 func TestLineupReviewsListsEachQueue(t *testing.T) {
 	view := scheduler.ReviewsView{
-		Paused: true, Slots: 5, Started: 1,
+		Paused: true, Threshold: 5, Started: 1,
 		Queues: []scheduler.QueueView{{
-			Name: "platform", Slots: 3,
+			Name:    "platform",
 			Started: []scheduler.TaskView{{ID: "R-12", Stage: "Review ready", Title: "data#4955 Pull the base images"}},
 			Ranked: []github.Candidate{
 				{PR: github.PullRequest{Repo: "umbrella/data", Number: 4960, Title: "Write the usage logs", Author: "hopper"}, Rereview: true},
@@ -392,7 +392,7 @@ func TestLineupReviewsListsEachQueue(t *testing.T) {
 	want := [][]string{
 		{"Reviews paused"},
 		{"Reviews: 1/5 started"},
-		{"Q: platform", "1/3 started"},
+		{"Q: platform", "1 started"},
 		{"R-12", "Review ready", "data#4955 Pull the base images"},
 		{"1", "re-review", "data#4960 Write the usage logs", "hopper"},
 		{"2", "data#4919 Move the CSV readers", "noether"},

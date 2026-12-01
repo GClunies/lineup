@@ -39,7 +39,7 @@ Not: a global `[review_bot]` table as the documented form.
 
 ## ARCH-CONFIG-007: The config order of the queues states their priority
 
-The order of the `[[review.queues]]` entries is their priority. Each fill and `lineup reviews` take the queues in that order. The first queue that matches a PR owns it, so no later queue lists, ranks, or starts it. A later queue with a `slots` lower than `review.slots` keeps slots free for the queues before it. The Scheduler reads the queues at its start.
+The order of the `[[review.queues]]` entries is their priority. Each fill and `lineup reviews` take the queues in that order. The first queue that matches a PR owns it, so no later queue lists, ranks, or starts it. The Scheduler reads the queues at its start.
 
 Because: the user can read the priority of the queues directly from the file.
 Not: nested queue sources, as one queue with ordered sources.

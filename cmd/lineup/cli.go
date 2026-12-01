@@ -9,37 +9,39 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"text/tabwriter"
 	"time"
 
 	"github.com/gclunies/lineup/internal/config"
 	"github.com/gclunies/lineup/internal/github"
+	"github.com/gclunies/lineup/internal/lifecycle"
 	"github.com/gclunies/lineup/internal/localissues"
 	"github.com/gclunies/lineup/internal/scheduler"
 )
 
 // clientCommands are the commands that call the Scheduler. The Orchestrator uses them.
 var clientCommands = map[string]func(c scheduler.Client, args []string, out io.Writer) error{
-	"add":     cmdAdd,
-	"shape":   cmdShape,
-	"next-id": cmdNextID,
-	"review":  cmdReview,
-	"reviews": cmdReviews,
-	"ls":      cmdLs,
-	"ready":   cmdReady,
-	"show":    cmdShow,
-	"decide":  cmdDecide,
-	"steer":   cmdSteer,
-	"ask":     cmdAsk,
-	"qa":      cmdQA,
-	"set":     cmdSet,
-	"cap":     cmdCap,
-	"rerun":   cmdRerun,
-	"open":    cmdOpen,
-	"merge":   simple("merge"),
-	"close":   cmdClose,
-	"archive": simple("archive"),
+	"add":       cmdAdd,
+	"shape":     cmdShape,
+	"next-id":   cmdNextID,
+	"review":    cmdReview,
+	"reviews":   cmdReviews,
+	"ls":        cmdLs,
+	"ready":     cmdReady,
+	"show":      cmdShow,
+	"decide":    cmdDecide,
+	"steer":     cmdSteer,
+	"ask":       cmdAsk,
+	"qa":        cmdQA,
+	"set":       cmdSet,
+	"threshold": cmdThreshold,
+	"rerun":     cmdRerun,
+	"open":      cmdOpen,
+	"merge":     simple("merge"),
+	"close":     cmdClose,
+	"archive":   simple("archive"),
 }
 
 var errUsage = errors.New("usage")
@@ -57,9 +59,9 @@ func parse(name, usage string, args []string, setup func(*flag.FlagSet)) (*flag.
 // starts it. Its flags can come before or after the Issue or the text.
 func cmdAdd(c scheduler.Client, args []string, out io.Writer) error {
 	req := scheduler.Request{Op: "add"}
-	fs, err := parse("add", "[--over-cap] [--set key=value]... <ISSUE> | --repo <repo> \"<text>\"", args, func(fs *flag.FlagSet) {
+	fs, err := parse("add", "[--over-threshold] [--set key=value]... <ISSUE> | --repo <repo> \"<text>\"", args, func(fs *flag.FlagSet) {
 		fs.StringVar(&req.Repo, "repo", "", "the Repo: a folder name such as data, an owner/repo key, or a path")
-		fs.BoolVar(&req.OverCap, "over-cap", false, "start once over the WIP cap; only with the user's yes")
+		fs.BoolVar(&req.OverThreshold, "over-threshold", false, "start past the build threshold; only with the user's yes")
 		fs.Func("set", "override configuration for the Task, for example skill=pr-explain; repeat it for each key", func(s string) error {
 			k, v, ok := strings.Cut(s, "=")
 			if !ok || k == "" {
@@ -111,8 +113,9 @@ func positional(fs *flag.FlagSet, err error) (string, error) {
 // (PROD-PROJ-002). The flag can come before or after the Project.
 func cmdShape(c scheduler.Client, args []string, out io.Writer) error {
 	req := scheduler.Request{Op: "shape"}
-	fs, err := parse("shape", "<project> [--repo <repo>]", args, func(fs *flag.FlagSet) {
+	fs, err := parse("shape", "[--over-threshold] <project> [--repo <repo>]", args, func(fs *flag.FlagSet) {
 		fs.StringVar(&req.Repo, "repo", "", "one more Repo, where the Lead runs: a folder name such as data, an owner/repo key, or a path")
+		fs.BoolVar(&req.OverThreshold, "over-threshold", false, "start past the projects threshold; only with the user's yes")
 	})
 	if req.Text, err = positional(fs, err); err != nil {
 		return err
@@ -240,11 +243,13 @@ func cmdReviews(c scheduler.Client, args []string, out io.Writer) error {
 	if v.Paused {
 		fmt.Fprintln(out, "Reviews paused: no fill starts a review until lineup reviews resume.")
 	}
-	if v.Slots > 0 {
-		fmt.Fprintf(out, "Reviews: %d/%d started\n", v.Started, v.Slots)
+	if v.Threshold > 0 {
+		fmt.Fprintf(out, "Reviews: %d/%d started\n", v.Started, v.Threshold)
+	} else {
+		fmt.Fprintf(out, "Reviews: %d started\n", v.Started)
 	}
 	for _, q := range v.Queues {
-		fmt.Fprintf(out, "Q: %s  %d/%d started\n", q.Name, len(q.Started), q.Slots)
+		fmt.Fprintf(out, "Q: %s  %d started\n", q.Name, len(q.Started))
 		tw := tabwriter.NewWriter(out, 0, 2, 2, ' ', 0)
 		for _, t := range q.Started {
 			fmt.Fprintf(tw, "  %s\t%s\t%s\n", t.ID, t.Stage, t.Title)
@@ -317,11 +322,9 @@ func cmdLs(c scheduler.Client, args []string, out io.Writer) error {
 	if asJSON {
 		return json.NewEncoder(out).Encode(v)
 	}
-	fmt.Fprintf(out, "WIP %d/%d", v.Started, v.Cap)
-	if v.OverCap > 0 {
-		fmt.Fprintf(out, " +%d over", v.OverCap)
+	if counts := thresholdCounts(v); counts != "" {
+		fmt.Fprintln(out, counts)
 	}
-	fmt.Fprintln(out)
 	tw := tabwriter.NewWriter(out, 0, 2, 2, ' ', 0)
 	for _, t := range v.Tasks {
 		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\n", t.ID, t.Group, t.Stage, t.Repo, t.Title, t.Note)
@@ -453,15 +456,59 @@ func cmdSet(c scheduler.Client, args []string, out io.Writer) error {
 	return c.Do(scheduler.Request{Op: "set", Task: args[0], Key: k, Value: v}, nil)
 }
 
-func cmdCap(c scheduler.Client, args []string, out io.Writer) error {
-	var n int
-	if len(args) != 1 {
-		return fmt.Errorf("%w: lineup cap <n>", errUsage)
+// thresholdCounts joins the count of each kind that has a threshold, for
+// example build 4/5 · review 1/3.
+func thresholdCounts(v scheduler.BoardView) string {
+	var counts []string
+	for _, t := range v.Thresholds {
+		if t.Threshold > 0 {
+			counts = append(counts, t.String())
+		}
 	}
-	if _, err := fmt.Sscan(args[0], &n); err != nil {
-		return fmt.Errorf("%w: lineup cap <n>", errUsage)
+	return strings.Join(counts, " · ")
+}
+
+// cmdThreshold prints the count and the threshold of each kind of work, one
+// line each. With a kind and n, it writes the threshold to [thresholds] in
+// the config file, then gives it to the running Scheduler.
+func cmdThreshold(c scheduler.Client, args []string, out io.Writer) error {
+	const use = "lineup threshold [<kind> <n>], where kind is projects, build, review, or qa, and n is at least 1"
+	switch len(args) {
+	case 0:
+		var v scheduler.BoardView
+		if err := c.Do(scheduler.Request{Op: "ls"}, &v); err != nil {
+			return err
+		}
+		for _, k := range lifecycle.ThresholdKinds {
+			fmt.Fprintln(out, v.Threshold(k))
+		}
+		return nil
+	case 2:
+	default:
+		return fmt.Errorf("%w: %s", errUsage, use)
 	}
-	return c.Do(scheduler.Request{Op: "cap", N: n}, nil)
+	k, kerr := lifecycle.ParseThresholdKind(args[0])
+	n, nerr := strconv.Atoi(args[1])
+	if kerr != nil || nerr != nil || n < 1 {
+		return fmt.Errorf("%w: %s", errUsage, use)
+	}
+	f, err := config.ReadFile(configPath())
+	if err != nil {
+		return err
+	}
+	value := strconv.Itoa(n)
+	if err := f.Apply(config.Edit{Level: config.LevelTop, Path: "thresholds." + string(k), Value: &value}); err != nil {
+		return err
+	}
+	switch err := c.Do(scheduler.Request{Op: "threshold", Key: string(k), N: n}, nil); {
+	case errors.Is(err, scheduler.ErrNotRunning):
+		fmt.Fprintf(out, "Set the %s threshold to %d in %s. The Scheduler is not running, so it takes the value at its next start.\n", k, n, f.Path)
+	case err != nil:
+		return err
+	default:
+		fmt.Fprintf(out, "Set the %s threshold to %d.\n", k, n)
+	}
+	return nil
 }
 
 func cmdRerun(c scheduler.Client, args []string, out io.Writer) error {

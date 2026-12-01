@@ -91,7 +91,7 @@ func TestATaskThatHoldsATeamIssueLeavesNoTeamRow(t *testing.T) {
 	if out := screen(openAll(e.m)); !strings.Contains(out, "Team 1") {
 		t.Fatalf("no Team row before the Task:\n%s", out)
 	}
-	v := scheduler.BoardView{Cap: 5, Tasks: []scheduler.TaskView{tv("PD-1", lifecycle.Working, "data", "The Task", "", time.Minute)}}
+	v := scheduler.BoardView{Thresholds: builds(0, 5), Tasks: []scheduler.TaskView{tv("PD-1", lifecycle.Working, "data", "The Task", "", time.Minute)}}
 	e.m = openAll(feed(e.m, boardMsg(v)))
 	out := screen(e.m)
 	if strings.Contains(out, "Team 1") || rowCount(out, "PD-1") != 1 {

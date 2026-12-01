@@ -33,34 +33,34 @@ func TestPlanFillSkips(t *testing.T) {
 	}
 	pushed := a1
 	pushed.Head = "h1-pushed"
-	one := []Queue{{Name: "q", Slots: 1}}
+	one := []Queue{{Name: "q"}}
 	cases := []struct {
 		name string
 		in   fillInput
 		want []string
 	}{
-		{"a skipped PR is not added, and the next PR takes its slot",
-			fillInput{Queues: one, Skips: skip(a1), Found: map[string][]github.PullRequest{"q": {a1, b3}}},
+		{"a skipped PR is not added, and the next PR starts in its place",
+			fillInput{Queues: one, Threshold: 1, Skips: skip(a1), Found: map[string][]github.PullRequest{"q": {a1, b3}}},
 			[]string{"q acme/b#3 in /repos/b"}},
 		{"a skip holds at a new head",
-			fillInput{Queues: one, Skips: skip(a1), Found: map[string][]github.PullRequest{"q": {pushed}}}, nil},
+			fillInput{Queues: one, Threshold: 1, Skips: skip(a1), Found: map[string][]github.PullRequest{"q": {pushed}}}, nil},
 		{"a skip holds in every queue",
-			fillInput{Queues: []Queue{{Name: "q1", Slots: 1}, {Name: "q2", Slots: 1}}, Skips: skip(a1),
+			fillInput{Queues: []Queue{{Name: "q1"}, {Name: "q2"}}, Threshold: 2, Skips: skip(a1),
 				Found: map[string][]github.PullRequest{"q1": {a1}, "q2": {a1}}}, nil},
-		{"a skip holds while the queues have free slots and no other PR",
-			fillInput{Queues: []Queue{{Name: "q", Slots: 5}}, Skips: skip(a1, a2), Found: map[string][]github.PullRequest{"q": {a1, a2}}}, nil},
+		{"a skip holds while the threshold has room and no other PR waits",
+			fillInput{Queues: one, Threshold: 5, Skips: skip(a1, a2), Found: map[string][]github.PullRequest{"q": {a1, a2}}}, nil},
 		{"a skip of one PR leaves the others",
-			fillInput{Queues: []Queue{{Name: "q", Slots: 2}}, Skips: skip(a2), Found: map[string][]github.PullRequest{"q": {a1, a2, b3}}},
+			fillInput{Queues: one, Threshold: 2, Skips: skip(a2), Found: map[string][]github.PullRequest{"q": {a1, a2, b3}}},
 			[]string{"q acme/a#1 in /repos/a", "q acme/b#3 in /repos/b"}},
 		{"a review that a skip ended holds the PR through the skip",
-			fillInput{Queues: one, Skips: skip(a1), Records: []*Record{doneReview("PR-1", a1, lifecycle.OutcomeSkipped)},
+			fillInput{Queues: one, Threshold: 1, Skips: skip(a1), Records: []*Record{doneReview("PR-1", a1, lifecycle.OutcomeSkipped)},
 				Found: map[string][]github.PullRequest{"q": {a1}}}, nil},
 		{"a review that a skip ended lets the PR back in at the same head after the unskip",
-			fillInput{Queues: one, Records: []*Record{doneReview("PR-1", a1, lifecycle.OutcomeSkipped)},
+			fillInput{Queues: one, Threshold: 1, Records: []*Record{doneReview("PR-1", a1, lifecycle.OutcomeSkipped)},
 				Found: map[string][]github.PullRequest{"q": {a1}}},
 			[]string{"q acme/a#1 in /repos/a"}},
 		{"a review that the user closed holds the PR at the same head",
-			fillInput{Queues: one, Records: []*Record{doneReview("PR-1", a1, lifecycle.OutcomeClosed)},
+			fillInput{Queues: one, Threshold: 1, Records: []*Record{doneReview("PR-1", a1, lifecycle.OutcomeClosed)},
 				Found: map[string][]github.PullRequest{"q": {a1}}}, nil},
 	}
 	for _, c := range cases {
@@ -84,9 +84,9 @@ func TestPropertyPlanFillNeverRanksOrAddsASkippedPR(t *testing.T) {
 	repos := map[string]queueRepo{"acme/a": {Repo: "/repos/a"}, "acme/b": {Repo: "/repos/b"}, "acme/c": {Repo: "/repos/c"}}
 	outcomes := []lifecycle.Outcome{lifecycle.OutcomeClosed, lifecycle.OutcomeSkipped, lifecycle.OutcomeReviewed}
 	rapid.Check(t, func(t *rapid.T) {
-		in := fillInput{Repos: repos, Slots: rapid.IntRange(0, 3).Draw(t, "shared"), Found: map[string][]github.PullRequest{}}
+		in := fillInput{Repos: repos, Threshold: rapid.IntRange(0, 3).Draw(t, "threshold"), Found: map[string][]github.PullRequest{}}
 		for _, name := range []string{"q1", "q2"} {
-			in.Queues = append(in.Queues, Queue{Name: name, Slots: rapid.IntRange(0, 3).Draw(t, "slots")})
+			in.Queues = append(in.Queues, Queue{Name: name})
 			in.Found[name] = rapid.SliceOf(rapid.SampledFrom(pool)).Draw(t, "found "+name)
 		}
 		for _, p := range pool {
@@ -135,7 +135,7 @@ func (h *harness) skips() []string {
 
 // startedReview fills a queue with PR 7 and waits for its review to start.
 func startedReview(t *testing.T) (*harness, github.PullRequest) {
-	h := queueHarness(t, authorQueue("q", 2, "hopper"))
+	h := queueHarness(t, 2, authorQueue("q", "hopper"))
 	p7 := queuePR("acme/data", 7, 30)
 	h.gh.found = map[string][]github.PullRequest{"q": {p7}}
 	h.gh.setReview(openPR(7, "h7"))
@@ -223,7 +223,10 @@ func TestACloseStillHoldsThePRAtItsHead(t *testing.T) {
 
 func TestASkipHoldsAcrossARestart(t *testing.T) {
 	db := filepath.Join(t.TempDir(), "state.db")
-	opts := func(d *Deps) { d.Queues, d.PollInterval = []Queue{authorQueue("q", 1, "hopper")}, time.Hour }
+	opts := func(d *Deps) {
+		d.Queues, d.PollInterval = []Queue{authorQueue("q", "hopper")}, time.Hour
+		d.Thresholds[lifecycle.ThresholdReview] = 1
+	}
 	found := map[string][]github.PullRequest{"q": {queuePR("acme/data", 7, 30), queuePR("acme/data", 8, 20)}}
 	h := newHarness(t, db, nil, opts)
 	h.gh.found = found
@@ -244,7 +247,7 @@ func TestASkipHoldsAcrossARestart(t *testing.T) {
 }
 
 func TestASkipRefusesAPRThatIsNotOpenAndStoresNothing(t *testing.T) {
-	h := queueHarness(t, authorQueue("q", 1, "hopper"))
+	h := queueHarness(t, 1, authorQueue("q", "hopper"))
 	merged := openPR(9, "h9")
 	merged.State = "MERGED"
 	h.gh.setReview(merged)
@@ -260,7 +263,7 @@ func TestASkipRefusesAPRThatIsNotOpenAndStoresNothing(t *testing.T) {
 }
 
 func TestSkipAndUnskipAreIdempotent(t *testing.T) {
-	h := queueHarness(t, authorQueue("q", 1, "hopper"))
+	h := queueHarness(t, 1, authorQueue("q", "hopper"))
 	h.gh.setReview(openPR(7, "h7"))
 	if r := h.skip(prURL7); !r.Changed || r.Closed != "" {
 		t.Fatalf("first skip = %+v", r)
@@ -283,7 +286,7 @@ func TestSkipAndUnskipAreIdempotent(t *testing.T) {
 }
 
 func TestReviewOfASkippedPRKeepsTheSkipAndTheSkipHoldsAfterItEnds(t *testing.T) {
-	h := queueHarness(t, authorQueue("q", 1, "hopper"))
+	h := queueHarness(t, 1, authorQueue("q", "hopper"))
 	h.gh.setReview(openPR(7, "h7"))
 	h.skip(prURL7)
 	if res := h.review(prURL7); res.Action != ReviewAdded {
@@ -303,7 +306,7 @@ func TestReviewOfASkippedPRKeepsTheSkipAndTheSkipHoldsAfterItEnds(t *testing.T) 
 }
 
 func TestASkipThatLandsMidFillWins(t *testing.T) {
-	h := queueHarness(t, authorQueue("q", 1, "hopper"))
+	h := queueHarness(t, 1, authorQueue("q", "hopper"))
 	hold := make(chan struct{})
 	h.gh.found, h.gh.hold = map[string][]github.PullRequest{"q": {queuePR("acme/data", 7, 30)}}, hold
 	h.gh.setReview(openPR(7, "h7"))
@@ -338,7 +341,7 @@ func TestASkipLeavesADoneReviewAsItIs(t *testing.T) {
 }
 
 func TestAPublishedViewKeepsItsSkips(t *testing.T) {
-	h := queueHarness(t, authorQueue("q", 1, "hopper"))
+	h := queueHarness(t, 1, authorQueue("q", "hopper"))
 	h.gh.setReview(openPR(7, "h7"))
 	h.gh.setReview(openPR(8, "h8"))
 	h.skip(prURL7)

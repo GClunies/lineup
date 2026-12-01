@@ -21,7 +21,8 @@ func projectSession(name string) string { return "◆ " + name }
 // shape adds the Lead of the Project that req.Text names and starts it in
 // Shaping (PROD-PROJ-002). The Lead runs in the main checkout of the Repo that
 // req.Repo names, else of the first Repo of the Project's teams by key, and it
-// reads each other Repo (PROD-PROJ-017).
+// reads each other Repo (PROD-PROJ-017). Past the projects threshold it adds
+// nothing unless req.OverThreshold is the user's yes (PROD-LIFE-003).
 func (s *Scheduler) shape(ctx context.Context, req Request) (TaskView, error) {
 	ref := strings.TrimSpace(req.Text)
 	if ref == "" {
@@ -54,11 +55,14 @@ func (s *Scheduler) shape(ctx context.Context, req Request) (TaskView, error) {
 		if lead, ok := s.leadOf(p.ID); ok {
 			return fmt.Errorf("%s already has its Lead %s: lineup open %s", p.Name, lead.ID, lead.ID)
 		}
+		t, effects, err := s.board.AddLead(s.nextLeadID(), req.OverThreshold)
+		if err != nil {
+			return err
+		}
 		r := &Record{
-			ID: s.nextLeadID(), Title: p.Name, Repo: repos[0], LeadRepos: repos[1:],
+			ID: t.ID, Title: p.Name, Repo: repos[0], LeadRepos: repos[1:],
 			Session: projectSession(p.Name), Project: &p, CreatedAt: s.now(), StageSince: s.now(),
 		}
-		t, effects := s.board.AddLead(r.ID)
 		r.RepoLabel = repoLabel(r.Repo, s.repos())
 		r.Task = *t
 		s.board.Tasks[r.ID] = &r.Task

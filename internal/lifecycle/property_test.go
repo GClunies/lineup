@@ -55,16 +55,25 @@ func failure(t *rapid.T, s Stage, pushes bool) Signal {
 // queues are the review queues of a random Board. "" is a review with no queue.
 var queues = []string{"", "q1", "q2"}
 
-// randomBoard mixes build Tasks with review, QA, and Lead Tasks. q1 and q2 get
-// 0 to 2 slots, so some review adds must fail, and a full cap refuses a build
-// add without the user's yes. ids are the Tasks that the Board took.
+// randomBoard mixes build Tasks with review, QA, and Lead Tasks. The review
+// and qa thresholds are 0, none, to 2, so some queue adds must fail, and the
+// build threshold refuses a build add without the user's yes. ids are the
+// Tasks that the Board took.
 func randomBoard(t *rapid.T) (*Board, []string) {
-	b := NewBoard(rapid.IntRange(1, 4).Draw(t, "cap"))
-	for _, q := range queues[1:] {
-		b.Slots[q] = rapid.IntRange(0, 2).Draw(t, "slots "+q)
-	}
-	b.SharedSlots = rapid.IntRange(0, 3).Draw(t, "shared slots")
-	b.QASlots = rapid.IntRange(0, 2).Draw(t, "qa slots")
+	b, ids, _ := randomBoardWithYeses(t)
+	return b, ids
+}
+
+// randomBoardWithYeses is randomBoard, and yeses holds each build Task and
+// each Lead that started past its threshold with the user's yes.
+func randomBoardWithYeses(t *rapid.T) (*Board, []string, map[string]bool) {
+	b := NewBoard(Thresholds{
+		ThresholdProjects: rapid.IntRange(0, 2).Draw(t, "projects"),
+		ThresholdBuild:    rapid.IntRange(1, 4).Draw(t, "build"),
+		ThresholdReview:   rapid.IntRange(0, 2).Draw(t, "review"),
+		ThresholdQA:       rapid.IntRange(0, 2).Draw(t, "qa"),
+	})
+	yeses := map[string]bool{}
 	var ids []string
 	n := rapid.IntRange(1, 8).Draw(t, "tasks")
 	for i := 0; i < n || len(ids) == 0; i++ {
@@ -82,22 +91,39 @@ func randomBoard(t *rapid.T) (*Board, []string) {
 		var err error
 		switch rapid.IntRange(0, 3).Draw(t, "kind") {
 		case 3:
-			b.AddLead(id)
+			past, yes := atThreshold(b, ThresholdProjects), rapid.Bool().Draw(t, "yes")
+			_, _, err = b.AddLead(id, yes)
+			yeses[id] = past && yes
 		case 0:
 			_, _, err = b.AddReview(id, rapid.SampledFrom(queues).Draw(t, "queue"), p)
 		case 1:
 			b.AddQA(id, p, time.Time{}, time.Time{})
 		default:
-			_, _, err = b.Add(id, p, rapid.Bool().Draw(t, "over cap"))
+			past, yes := atThreshold(b, ThresholdBuild), rapid.Bool().Draw(t, "yes")
+			_, _, err = b.Add(id, p, yes)
+			yeses[id] = past && yes
 		}
+		var over *OverThresholdError
 		switch {
 		case err == nil:
 			ids = append(ids, id)
-		case !errors.Is(err, ErrWIPCapFull) && !errors.Is(err, ErrSlotsFull):
+		case !errors.As(err, &over):
 			t.Fatal(err)
 		}
 	}
-	return b, ids
+	return b, ids, yeses
+}
+
+// atThreshold reports whether the Board holds the threshold of k or more.
+func atThreshold(b *Board, k ThresholdKind) bool {
+	max := b.Thresholds[k]
+	return max > 0 && b.Count(k) >= max
+}
+
+// overThreshold reports whether err refuses a start past the threshold of k.
+func overThreshold(err error, k ThresholdKind) bool {
+	var over *OverThresholdError
+	return errors.As(err, &over) && over.Kind == k
 }
 
 // gapsOn each add one gap to a PR that meets every bar. A bar with no bot
@@ -151,7 +177,7 @@ func stepFrom(t *rapid.T, b *Board, task *Task, signals *rapid.Generator[Signal]
 	s := signals.Draw(t, "signal")
 	effects, err := b.Apply(task.ID, s)
 	var na *NotAllowedError
-	if err != nil && !errors.As(err, &na) && !errors.Is(err, ErrQASlotsFull) {
+	if err != nil && !errors.As(err, &na) && !overThreshold(err, ThresholdQA) {
 		t.Fatal(err)
 	}
 	return s, effects, err
@@ -161,27 +187,51 @@ func anyTask(t *rapid.T, b *Board, ids []string) *Task {
 	return b.Tasks[rapid.SampledFrom(ids).Draw(t, "task")]
 }
 
-// Adds come between the Signals, so an add can meet a cap that a Task's end
+// userStarts are the adds that the user asks for, by the kind that counts
+// them and the Kind of their Task.
+var userStarts = []struct {
+	k    ThresholdKind
+	kind Kind
+	add  func(b *Board, id string, yes bool) error
+}{
+	{ThresholdBuild, KindBuild, func(b *Board, id string, yes bool) error { _, _, err := b.Add(id, policy, yes); return err }},
+	{ThresholdProjects, KindLead, func(b *Board, id string, yes bool) error { _, _, err := b.AddLead(id, yes); return err }},
+}
+
+// ARCH-LIFE-009: the started build Tasks never pass the build threshold
+// without the user's yes, and the started Leads never pass the projects
+// threshold without it (PROD-LIFE-003). The test keeps the yeses itself. Adds
+// come between the Signals, so an add can meet a threshold that a Task's end
 // freed.
-func TestWIPCapNeverPassedWithoutOverride(t *testing.T) {
+func TestAThresholdNeverPassesWithoutAYes(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
-		b, ids := randomBoard(t)
+		b, ids, yeses := randomBoardWithYeses(t)
 		for i := range rapid.IntRange(0, 200).Draw(t, "steps") {
 			if rapid.Bool().Draw(t, "add") {
-				before, held := b.Started(), len(b.Tasks)
-				over := rapid.Bool().Draw(t, "over cap")
-				_, _, err := b.Add(fmt.Sprintf("N%d", i), policy, over)
-				if refused := before >= b.Cap && !over; refused != (err != nil) {
-					t.Fatalf("an add with %d started, cap %d, over cap %v: err %v", before, b.Cap, over, err)
+				s := rapid.SampledFrom(userStarts).Draw(t, "start")
+				id, before, past, held := fmt.Sprintf("N%d", i), b.Count(s.k), atThreshold(b, s.k), len(b.Tasks)
+				yes := rapid.Bool().Draw(t, "yes")
+				err := s.add(b, id, yes)
+				if refused := past && !yes; refused != (err != nil) {
+					t.Fatalf("an add with %s %d, threshold %d, yes %v: err %v", s.k, before, b.Thresholds[s.k], yes, err)
 				}
-				if err != nil && (!errors.Is(err, ErrWIPCapFull) || len(b.Tasks) != held) {
-					t.Fatalf("a refused add: err %v, %d Tasks, want ErrWIPCapFull and %d Tasks", err, len(b.Tasks), held)
+				if err != nil && (!overThreshold(err, s.k) || len(b.Tasks) != held) {
+					t.Fatalf("a refused add: err %v, %d Tasks, want over threshold and %d Tasks", err, len(b.Tasks), held)
 				}
+				yeses[id] = err == nil && past
 			} else {
 				b.Apply(rapid.SampledFrom(ids).Draw(t, "task"), anySignal.Draw(t, "signal"))
 			}
-			if b.Started()-b.OverCap() > b.Cap {
-				t.Fatalf("%d started, %d recorded over cap, cap %d", b.Started(), b.OverCap(), b.Cap)
+			for _, s := range userStarts {
+				without := 0
+				for id, task := range b.Tasks {
+					if task.Kind == s.kind && task.Stage.Started() && !yeses[id] {
+						without++
+					}
+				}
+				if max := b.Thresholds[s.k]; max > 0 && without > max {
+					t.Fatalf("%d started %s Tasks without a yes, %s threshold %d", without, s.kind, s.k, max)
+				}
 			}
 		}
 	})
@@ -206,7 +256,7 @@ func TestEveryStartedTaskEndsInDoneOrNeedsYou(t *testing.T) {
 				if step == bound {
 					t.Fatalf("%s still in %s after %d failures", id, task.Stage, bound)
 				}
-				if _, err := b.Apply(id, failure(t, task.Stage, pushes)); err != nil && !errors.Is(err, ErrQASlotsFull) {
+				if _, err := b.Apply(id, failure(t, task.Stage, pushes)); err != nil && !overThreshold(err, ThresholdQA) {
 					t.Fatal(err)
 				}
 			}
@@ -214,39 +264,35 @@ func TestEveryStartedTaskEndsInDoneOrNeedsYou(t *testing.T) {
 	})
 }
 
-func TestReviewAddNeverPassesItsQueueSlots(t *testing.T) {
+func TestAQueueReviewNeverPassesTheReviewThreshold(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
 		b, ids := randomBoard(t)
+		max := b.Thresholds[ThresholdReview]
 		for i := range rapid.IntRange(0, 200).Draw(t, "steps") {
 			if rapid.Bool().Draw(t, "add") {
 				held := len(b.Tasks)
 				_, _, err := b.AddReview(fmt.Sprintf("N%d", i), rapid.SampledFrom(queues).Draw(t, "queue"), policy)
-				if err != nil && (!errors.Is(err, ErrSlotsFull) || len(b.Tasks) != held) {
-					t.Fatalf("a refused review add: err %v, %d Tasks, want ErrSlotsFull and %d Tasks", err, len(b.Tasks), held)
+				if err != nil && (!overThreshold(err, ThresholdReview) || len(b.Tasks) != held) {
+					t.Fatalf("a refused review add: err %v, %d Tasks, want over threshold and %d Tasks", err, len(b.Tasks), held)
 				}
 			} else {
 				step(t, b, anyTask(t, b, ids))
 			}
-			if b.SharedSlots > 0 && b.QueuesStarted() > b.SharedSlots {
-				t.Fatalf("%d started queue reviews and %d shared slots", b.QueuesStarted(), b.SharedSlots)
-			}
-			for _, q := range queues[1:] {
-				if b.QueueStarted(q) > b.Slots[q] {
-					t.Fatalf("%s has %d started reviews and %d slots", q, b.QueueStarted(q), b.Slots[q])
-				}
+			if max > 0 && b.Count(ThresholdReview) > max {
+				t.Fatalf("%d started queue reviews, threshold %d", b.Count(ThresholdReview), max)
 			}
 		}
 	})
 }
 
-func TestReviewQAAndLeadTasksNeverChangeTheWIPCount(t *testing.T) {
+func TestReviewQAAndLeadTasksNeverChangeTheBuildCount(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
 		b, ids := randomBoard(t)
 		for range rapid.IntRange(0, 200).Draw(t, "steps") {
 			task := anyTask(t, b, ids)
-			before, over := b.Started(), b.OverCap()
-			if _, err := b.Apply(task.ID, anySignal.Draw(t, "signal")); err == nil && task.Kind != KindBuild && (b.Started() != before || b.OverCap() != over) {
-				t.Fatalf("a %s signal moved started %d->%d, over cap %d->%d", task.Kind, before, b.Started(), over, b.OverCap())
+			before := b.Count(ThresholdBuild)
+			if _, err := b.Apply(task.ID, anySignal.Draw(t, "signal")); err == nil && task.Kind != KindBuild && b.Count(ThresholdBuild) != before {
+				t.Fatalf("a %s signal moved the build count %d->%d", task.Kind, before, b.Count(ThresholdBuild))
 			}
 		}
 	})
@@ -369,7 +415,8 @@ func TestASecondPRSeenChangesNothing(t *testing.T) {
 			if err := json.Unmarshal(saved, &c); err != nil {
 				t.Fatal(err)
 			}
-			one := &Board{Cap: 1, Slots: map[string]int{}, Tasks: map[string]*Task{c.ID: &c}}
+			one := NewBoard(nil)
+			one.Tasks[c.ID] = &c
 			if _, err := one.Apply(c.ID, PRSeen{f}); err != nil {
 				t.Fatal(err)
 			}
@@ -399,17 +446,18 @@ func TestReviewCyclesNeverPassTheirBudget(t *testing.T) {
 	})
 }
 
-// Only the clock's qa-due fills a QA slot by itself. A rerun and Check again
-// are the user's, so they can pass the slots (PROD-QA-007).
-func TestADueCheckNeverPassesTheQASlots(t *testing.T) {
+// Only the clock's qa-due starts a check by itself. A rerun and Check again
+// are the user's, so they can pass the qa threshold (PROD-QA-007).
+func TestADueCheckNeverPassesTheQAThreshold(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
 		b, ids := randomBoard(t)
+		max := b.Thresholds[ThresholdQA]
 		for range rapid.IntRange(0, 200).Draw(t, "steps") {
 			task := anyTask(t, b, ids)
-			before := b.QAChecking()
+			before := b.Count(ThresholdQA)
 			s, _, err := step(t, b, task)
-			if _, due := s.(QADue); due && err == nil && b.QASlots > 0 && b.QAChecking() > before && b.QAChecking() > b.QASlots {
-				t.Fatalf("qa-due put %d QA Tasks in Verifying with %d slots", b.QAChecking(), b.QASlots)
+			if _, due := s.(QADue); due && err == nil && max > 0 && b.Count(ThresholdQA) > before && b.Count(ThresholdQA) > max {
+				t.Fatalf("qa-due put %d QA Tasks in Verifying, threshold %d", b.Count(ThresholdQA), max)
 			}
 		}
 	})

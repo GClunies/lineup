@@ -1,7 +1,6 @@
 package board
 
 import (
-	"fmt"
 	"slices"
 	"strings"
 
@@ -12,8 +11,8 @@ import (
 )
 
 // menu lists choices one per line, so that a tap picks one. A tap on a row
-// opens the row's actions, and a tapped action that asks y/n or hits the WIP
-// cap asks with a menu too, because a phone has no easy y or n. Each item's
+// opens the row's actions, and a tapped action that asks y/n or passes a
+// threshold asks with a menu too, because a phone has no easy y or n. Each item's
 // key goes to the Board as if the user typed it. The last item backs out.
 type menu struct {
 	title string
@@ -162,8 +161,8 @@ func (m Model) choose(i int) (tea.Model, tea.Cmd) {
 	return t.(Model).withPromptMenu(), cmd
 }
 
-// withPromptMenu opens the y/n of a close, or the WIP cap choice, as a menu
-// when the user works by mouse.
+// withPromptMenu opens the y/n of a close, or the question of a start past a
+// threshold, as a menu when the user works by mouse (PROD-BOARD-014).
 func (m Model) withPromptMenu() Model {
 	if !m.mouse {
 		return m
@@ -171,12 +170,8 @@ func (m Model) withPromptMenu() Model {
 	switch m.mode {
 	case modeConfirm:
 		m.menu = menu{title: m.pendingAsk + "?", items: []hint{{"y", "yes, " + m.pendingAsk}, {"n", "no, keep it"}}}
-	case modeCap:
-		m.menu = menu{title: "wip cap full", items: []hint{
-			{"o", "start once over the cap"},
-			{"c", fmt.Sprintf("raise the cap to %d and start", m.board.Cap+1)},
-			{"esc", "cancel"},
-		}}
+	case modeThreshold:
+		m.menu = menu{title: m.pendingOver.Question(), items: []hint{{"y", "start anyway"}, {"n", "do not start"}}}
 	}
 	return m
 }
