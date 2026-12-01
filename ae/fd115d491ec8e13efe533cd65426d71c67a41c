@@ -65,6 +65,7 @@ cmd/lineup/wire_test.go
   s_5c1d1e11b113de::t_90a278156570de 376,378,381
 internal/lifecycle/board.go
   s_5c1d1e11b113de::t_80cf4bf8c3f754 10,133-134,137-143,151-153,155-158,167,252-253
+  s_5c1d1e11b113de::t_ce24c0f485f0cc 176
 cmd/lineup/add_test.go
   s_5c1d1e11b113de::t_f62f2d57adb9ad 16,23-24,52-54
 internal/board/start_test.go
@@ -98,6 +99,7 @@ internal/scheduler/add_test.go
   s_5c1d1e11b113de::t_1bdf590322dee0 31,142,161
 internal/lifecycle/property_test.go
   s_5c1d1e11b113de::t_66cd8fc6358c3b 59-61,63-75,99-101,103,107,111-117,171,181-184,186-187,190-194,196-197,199,203-210,235,243,246,251-252,257-258,269-271,394-395,425-427,430,433,435-436
+  s_5c1d1e11b113de::t_035ae0ab24ef91 58,264
 internal/scheduler/queue_test.go
   s_5c1d1e11b113de::t_13065c1fea2a86 49-50,57-58,61,63-64,67-68,72,75-76,79-82,84,87,90,93,97,99-100,103-104,107-108,111-112,115-116,120,124,128,167,181-183,186,190-191,207,210-211,214-216,233-234,254,283,296,298,309,325,348-351,414,416,461,463
   s_5c1d1e11b113de::t_c9916dc60a343b 15
@@ -112,6 +114,14 @@ internal/lifecycle/qa_test.go
   s_5c1d1e11b113de::t_d04425ae038402 24-25
 cmd/lineup/cli.go
   s_5c1d1e11b113de::t_14d13927c7b86d 59,61,242-245,248,321-322,455-462,464
+internal/scheduler/lead_test.go
+  s_5c1d1e11b113de::t_9063c7e737af5c 186-187,189,191,194-195
+internal/lifecycle/lead_test.go
+  s_5c1d1e11b113de::t_2601b5397ac751 27-28,30-31
+  s_5c1d1e11b113de::t_d277799812ef00 9
+  s_5c1d1e11b113de::t_c2bf004436589c 15-18
+internal/board/lead_test.go
+  s_5c1d1e11b113de::t_22c5608645b2ea 24
 ---
 {
   "schema_version": "authorship/3.0.0",
