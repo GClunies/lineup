@@ -1,0 +1,64 @@
+cmd/lineup/lead_test.go
+  s_0d5c10a7c33e55::t_a6d55b23a26a06 1-50
+internal/scheduler/record.go
+  s_0d5c10a7c33e55::t_4efcc1500f4a36 54-58
+  s_0d5c10a7c33e55::t_315868e89fca81 486-489
+  s_0d5c10a7c33e55::t_dbf1b59539ccb1 39-40
+  s_0d5c10a7c33e55::t_bc48a2514b80d5 130-131,140-141
+  s_0d5c10a7c33e55::t_36d49e487ac385 142
+cmd/lineup/wire.go
+  s_0d5c10a7c33e55::t_74d9dbd586743d 509-530,533-546
+  s_0d5c10a7c33e55::t_ceb727c171025c 932-949
+  s_0d5c10a7c33e55::t_b852516d1a7960 547
+internal/scheduler/api.go
+  s_0d5c10a7c33e55::t_06fffbe0e2b2d9 253-254
+  s_0d5c10a7c33e55::t_6fe12cd897f18e 184-185
+internal/scheduler/lead_test.go
+  s_0d5c10a7c33e55::t_094d3e81c7be8c 15
+  s_0d5c10a7c33e55::t_94a3c691f39475 198-220,224-229,239-245
+  s_0d5c10a7c33e55::t_b6fcbb5a5f044b 5
+  s_0d5c10a7c33e55::t_d9566f546e2798 11,221-223,230-238
+  s_0d5c10a7c33e55::t_b6757764da8199 1-4,6-10,12-14,16-197
+internal/scheduler/deliver.go
+  s_0d5c10a7c33e55::t_915ab841bb3131 111-113
+  s_0d5c10a7c33e55::t_be418b0a6c9c5c 101-104
+internal/scheduler/scheduler.go
+  s_0d5c10a7c33e55::t_cde65cd3675c34 908
+  s_0d5c10a7c33e55::t_f7d6acb7e4a912 589-590
+  s_0d5c10a7c33e55::t_62d1db9d8240f1 823-826,828-839,847
+  s_0d5c10a7c33e55::t_2e9577deeba56a 874-875,881
+  s_0d5c10a7c33e55::t_b593d62e5c037d 901
+  s_0d5c10a7c33e55::t_c827b2b9c4b187 1061-1063,1068
+  s_0d5c10a7c33e55::t_0abada375ae1d8 1064-1066
+  s_0d5c10a7c33e55::t_22fbaab1053676 882
+internal/scheduler/ports.go
+  s_0d5c10a7c33e55::t_1b0436ae921c51 305-319
+  s_0d5c10a7c33e55::t_eb5867e3b01b31 337-339
+  s_0d5c10a7c33e55::t_696ff0d6aff36e 209-212
+  s_0d5c10a7c33e55::t_ae21f136e94e88 357,360
+  s_0d5c10a7c33e55::t_7be9e2753d2bd3 358-359
+  s_0d5c10a7c33e55::t_f8c22715f20347 320-321
+internal/scheduler/lead.go
+  s_0d5c10a7c33e55::t_1239d52269142a 1-116
+internal/scheduler/scheduler_test.go
+  s_0d5c10a7c33e55::t_4fa79f7ad0e9f6 792
+  s_0d5c10a7c33e55::t_e13fb04fe39c00 793-809
+  s_0d5c10a7c33e55::t_954acb8dda94ae 845-856
+  s_0d5c10a7c33e55::t_53069bff2ab1af 753-760
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "5ff3eba4efda9aba1e879d06ef6f82a31dcc483b",
+  "prompts": {},
+  "sessions": {
+    "s_0d5c10a7c33e55": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9459a918-1e99-43ad-b7ec-18115fcf223d",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
