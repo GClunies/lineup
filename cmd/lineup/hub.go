@@ -101,7 +101,8 @@ const agentSettings = `{
   "hooks": {
     "UserPromptSubmit": [{"hooks": [
       {"type": "command", "command": "'{{lineup}}' trackers"},
-      {"type": "command", "command": "'{{lineup}}' ready"}
+      {"type": "command", "command": "'{{lineup}}' ready"},
+      {"type": "command", "command": "'{{lineup}}' threshold"}
     ]}]
   }
 }
