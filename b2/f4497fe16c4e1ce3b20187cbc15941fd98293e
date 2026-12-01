@@ -1,0 +1,22 @@
+cmd/lineup/agent/CLAUDE.md
+  s_0d5c10a7c33e55::t_918adbdbb70a36 51
+  s_0d5c10a7c33e55::t_b7c887cf2f086f 227
+  s_0d5c10a7c33e55::t_ed8a67b7bc9e11 18
+  s_0d5c10a7c33e55::t_4f28284e725316 47-48
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b2f4497fe16c4e1ce3b20187cbc15941fd98293e",
+  "prompts": {},
+  "sessions": {
+    "s_0d5c10a7c33e55": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9459a918-1e99-43ad-b7ec-18115fcf223d",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
