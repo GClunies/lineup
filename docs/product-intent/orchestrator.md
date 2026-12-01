@@ -20,7 +20,7 @@ Before each turn, the Orchestrator gets the output of `lineup ready`: one line f
 
 ## PROD-ORCH-005: A start past a threshold goes to the user
 
-Before each turn, the Orchestrator gets the count and the threshold of each kind of work. When the user asks it to start work past a threshold, it first asks the user with `AskUserQuestion`: start anyway, or do not start. It asks the same question when `lineup add`, `lineup run`, or `lineup review` fails with `over threshold`. The Orchestrator never passes `--over-threshold` without the user's pick.
+Before each turn, the Orchestrator gets the count and the threshold of each kind of work. When the user asks it to start work past a threshold, it first asks the user with `AskUserQuestion`: start anyway, or do not start. It asks the same question when `lineup add`, `lineup shape`, `lineup run`, or `lineup review` fails with `over threshold`. The Orchestrator never passes `--over-threshold` without the user's pick.
 
 ## PROD-ORCH-006: The Orchestrator plans in the Trackers that are on
 
