@@ -1,0 +1,147 @@
+internal/scheduler/queue.go
+  s_5c1d1e11b113de::t_5bda0c430e0348 247-252
+  s_5c1d1e11b113de::t_0b1b4d61659b8c 133,241-243,276,278,291-292,296,318-319,335-337,367-370,400-402,407
+internal/lifecycle/stage.go
+  s_5c1d1e11b113de::t_6171e87bba4847 136-138
+internal/scheduler/record.go
+  s_5c1d1e11b113de::t_5f05b5e15c0972 334-345
+  s_5c1d1e11b113de::t_95f39c33d1e109 313-319,321-322,346-355,424
+internal/scheduler/api.go
+  s_5c1d1e11b113de::t_5bda0c430e0348 25-34
+  s_5c1d1e11b113de::t_6c59fa080bc406 35-37,53-54,137,205-211,213,216,219,506
+cmd/lineup/main.go
+  s_5c1d1e11b113de::t_332538c1bcee71 49,51
+  s_5c1d1e11b113de::t_81d8b408fc427f 52-53
+cmd/lineup/wire.go
+  s_5c1d1e11b113de::t_18ce1fc8ca4f82 918
+internal/store/store_test.go
+  s_5c1d1e11b113de::t_ad441e72d9bd2e 23,47-48
+cmd/lineup/qa_test.go
+  s_5c1d1e11b113de::t_9ab67d55ce516d 77-79,84
+cmd/lineup/serve.go
+  s_5c1d1e11b113de::t_0e21a0b1bf6e71 120
+  s_5c1d1e11b113de::t_a7c2f76085f2ee 118-119
+  s_5c1d1e11b113de::t_673937992512fb 121
+  s_133f8b23221ba1::t_16a6144cdcacb5 21
+internal/scheduler/review.go
+  s_5c1d1e11b113de::t_cdae7d2e68157b 190-191
+internal/scheduler/review_test.go
+  s_5c1d1e11b113de::t_f030f8204d396d 497,701-704,706-707,711,713-715
+internal/scheduler/scheduler_test.go
+  s_5c1d1e11b113de::t_7bdac9f45fc054 857,1259-1262,1264,1268-1271,1288,1290-1291,1294-1295
+internal/scheduler/scheduler.go
+  s_5c1d1e11b113de::t_5bda0c430e0348 34-35
+  s_5c1d1e11b113de::t_c57abe25ea4014 36-38,116,1154-1157
+internal/lifecycle/threshold.go
+  s_5c1d1e11b113de::t_0ccf6cdf736a40 1-38,51-88,90-103
+  s_5c1d1e11b113de::t_1527e5a654a8b6 39-50,89
+internal/scheduler/client.go
+  s_5c1d1e11b113de::t_acf4316549d941 11-13,20,34-35
+  s_fae2538337cab6::t_3658513542b39a 36
+internal/board/groups_test.go
+  s_5c1d1e11b113de::t_055e2799d73394 304
+  s_5c1d1e11b113de::t_04c2e0e9a5e6dd 189,201,247
+internal/scheduler/qa_test.go
+  s_5c1d1e11b113de::t_bc465455be5a07 180-183,185,189-190,277-280,397,400
+internal/board/team_test.go
+  s_5c1d1e11b113de::t_c1f4af00b8d4d0 94
+internal/board/followup_test.go
+  s_5c1d1e11b113de::t_17a00929ff9f34 29,154,183,230
+internal/board/mouse.go
+  s_5c1d1e11b113de::t_1831c7ae1ddfef 14-15,164-165,173-174
+internal/board/mouse_test.go
+  s_5c1d1e11b113de::t_3bf3907c7cbc94 186-210
+internal/lifecycle/board_test.go
+  s_5c1d1e11b113de::t_729c20e333879e 15,164,169-170,177-179,181-184,186-187,189-190,192-194,198-203,462,515,539,661,782
+internal/scheduler/api_test.go
+  s_5c1d1e11b113de::t_9ff922d03b22a6 247-304
+internal/board/github_test.go
+  s_5c1d1e11b113de::t_6f89d1dc854a81 75
+internal/board/board_test.go
+  s_5c1d1e11b113de::t_4713fae6380af8 18
+  s_5c1d1e11b113de::t_2fa76931d5b409 81-87,95,324-329,331,334-339,400-401,472,672,873-874,878-879,895-898,905-911,942-943,966,1023,1132
+cmd/lineup/wire_test.go
+  s_5c1d1e11b113de::t_fc81ccd11104cf 291
+  s_5c1d1e11b113de::t_90a278156570de 376,378,381
+internal/lifecycle/board.go
+  s_5c1d1e11b113de::t_80cf4bf8c3f754 10,133-134,137-143,151-153,155-158,167,242-243
+cmd/lineup/add_test.go
+  s_5c1d1e11b113de::t_f62f2d57adb9ad 16,23-24,52-54
+internal/board/start_test.go
+  s_5c1d1e11b113de::t_fec99ec46e9d7e 11
+  s_5c1d1e11b113de::t_0dfeac70335af6 225-228,231,233-234,271-272,274-275,277,279,287-294
+internal/scheduler/qa.go
+  s_5c1d1e11b113de::t_7fa2eba5fec3a3 80-81,97-98
+internal/board/model.go
+  s_5c1d1e11b113de::t_4fa636e1250966 87,98,107,138-140,457-458,605-608,611-612,634-635,750-751,754-755
+  s_5c1d1e11b113de::t_f48eaac1dc5028 7
+internal/lifecycle/review_test.go
+  s_5c1d1e11b113de::t_db817663dd8548 11,65,69-70,73-74,80,87,91-93,97,107,111-114,121-122,126,130-131,133-137,139-140,157
+internal/board/status_test.go
+  s_5c1d1e11b113de::t_9e4b63738bd496 42,91,205
+internal/board/env_test.go
+  s_5c1d1e11b113de::t_7d1424fa7a29ff 153
+internal/board/issues_test.go
+  s_5c1d1e11b113de::t_f0f0abb6dc0a5c 91
+internal/board/start.go
+  s_5c1d1e11b113de::t_7e4a7a66456656 162-163
+internal/board/view_test.go
+  s_5c1d1e11b113de::t_9d0f7dddf75ce9 28,398
+  s_5c1d1e11b113de::t_640b84f6b09546 63,156,196,335,363,470
+cmd/lineup/review_test.go
+  s_5c1d1e11b113de::t_168a1f3aafa1de 371,373,395
+internal/scheduler/skip_test.go
+  s_5c1d1e11b113de::t_c92dcb22178b76 36,42-43,46,48,50-51,53,56,59,63,87,89,138,226-229,250,266,289,309,344
+internal/lifecycle/signal.go
+  s_5c1d1e11b113de::t_a0f96a4ca77bef 59
+internal/scheduler/add_test.go
+  s_5c1d1e11b113de::t_1bdf590322dee0 31,142,161
+internal/lifecycle/property_test.go
+  s_5c1d1e11b113de::t_66cd8fc6358c3b 58-61,63-75,97-99,101,105,109-115,169,179-182,184-185,188-192,194-195,197,201-208,233,241,244,249-250,255-256,262,267-269,390-391,421-423,426,429,431-432
+internal/scheduler/queue_test.go
+  s_5c1d1e11b113de::t_13065c1fea2a86 49-50,57-58,61,63-64,67-68,72,75-76,79-82,84,87,90,93,97,99-100,103-104,107-108,111-112,115-116,120,124,128,167,181-183,186,190-191,207,210-211,214-216,233-234,254,283,296,298,309,325,348-351,414,416,461,463
+  s_5c1d1e11b113de::t_c9916dc60a343b 15
+  s_5c1d1e11b113de::t_85d9676bfbc468 140-163
+internal/board/view.go
+  s_5c1d1e11b113de::t_4498b6cc5beea0 95-97,110-118,121,123,192-193
+internal/board/qa_test.go
+  s_5c1d1e11b113de::t_6f07b59af443c5 36,54,119,130
+  s_5c1d1e11b113de::t_d6034b539c1c59 88,94
+internal/lifecycle/qa_test.go
+  s_5c1d1e11b113de::t_017858aa8b8e04 16,123-125,131-133,136,140-141,148-149
+  s_5c1d1e11b113de::t_d04425ae038402 24-25
+cmd/lineup/cli.go
+  s_5c1d1e11b113de::t_14d13927c7b86d 58,60,213-216,219,292-293,426-433,435
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "6e907fc055e347c6a9bb09fc8b1837a521a3a0d3",
+  "prompts": {},
+  "sessions": {
+    "s_133f8b23221ba1": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "agent-acd8bcb96837c1e9f",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    },
+    "s_5c1d1e11b113de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d51682cc-1750-4123-a75f-51a63ae30009",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    },
+    "s_fae2538337cab6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "25e44244-f7ec-4eac-9d6d-58f35cfc3d2f",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
