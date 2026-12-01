@@ -282,13 +282,18 @@ func stageRank(path string) int {
 }
 
 // setting looks the path up at each level, lowest first. A stage key that
-// no level sets takes the stage.default key of the highest level that sets it.
+// no level sets takes the stage.default key of the highest level that sets it,
+// unless its Stage has an own default for the key.
 func (f *File) setting(k Key, path string, at []Where) Setting {
 	s := Setting{Key: k, Path: path, Value: k.Default}
 	s.Group, s.Label = k.place(path)
 	paths := []string{path}
 	if parts := strings.Split(path, "."); parts[0] == "stage" && parts[1] != "default" {
-		paths = []string{"stage.default." + parts[2], path}
+		if own, ok := ownSkill(parts[1], parts[2]); ok {
+			s.Key.Default, s.Value = own, own
+		} else {
+			paths = []string{"stage.default." + parts[2], path}
+		}
 	}
 	for _, p := range paths {
 		from := ""

@@ -49,6 +49,10 @@ const usage = `usage: lineup [command]
   lineup add [--over-cap] [--set key=value]... <ISSUE> | --repo <repo> "<text>"
                                start a Task for an Issue (ENG-614, owner/repo#12, LOCAL-7,
                                or HOD-3), or for the text in the Repo
+  lineup shape <project> [--repo <repo>]
+                               start the Lead of a Linear Project, by its name, ID, or URL.
+                               The Lead grills you, then writes the Brief and the Issues.
+                               --repo adds a Repo to those of the Project's teams
   lineup next-id [<repo>]      print the ID of the Repo's next Local Issue, for example HOD-4
   lineup review <PR URL>       review someone else's PR; it posts only what you decide
   lineup reviews [--json]      list each review queue: its started reviews and the PRs that wait

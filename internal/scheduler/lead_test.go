@@ -1,0 +1,245 @@
+package scheduler
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/gclunies/lineup/internal/brief"
+	"github.com/gclunies/lineup/internal/lifecycle"
+	"github.com/gclunies/lineup/internal/store"
+)
+
+func (h *harness) shape(project, repo string) TaskView {
+	h.t.Helper()
+	return h.do(Request{Op: "shape", Text: project, Repo: repo}).(TaskView)
+}
+
+// shaping shapes Billing and returns the Lead's tab once its Worker is live.
+func (h *harness) shaping() tab {
+	h.t.Helper()
+	h.shape("Billing", "")
+	w := h.waitTab("claude shaping")
+	eventually(h.t, "a live Lead", func() bool { return h.task("LEAD-1").Live })
+	return w
+}
+
+// writeProject leaves the Brief and the Issues in the fake Linear Project.
+func (h *harness) writeProject(md string, issues ...string) {
+	h.tr.mu.Lock()
+	defer h.tr.mu.Unlock()
+	h.tr.brief, h.tr.issues = md, issues
+}
+
+// fullBrief has each heading of the Brief in order (PROD-PROJ-003).
+func fullBrief() string {
+	var b strings.Builder
+	for _, h := range brief.Headings {
+		b.WriteString("## " + h + "\ntext\n")
+	}
+	return b.String()
+}
+
+// The Lead runs in the main checkout of the first Repo of the Project's
+// teams, in the Project's session, and it reads the other Repos
+// (PROD-PROJ-002, PROD-PROJ-015, PROD-PROJ-016, PROD-PROJ-017).
+func TestShapeStartsALeadInShapingInTheSessionOfTheProject(t *testing.T) {
+	h := newHarness(t, filepath.Join(t.TempDir(), "state.db"), nil)
+	v := h.shape("Billing", "")
+	if v.ID != "LEAD-1" || v.Kind != lifecycle.KindLead || v.Stage != "Shaping" || v.Group != "Working" || v.Title != "Billing" || v.Repo != "data" {
+		t.Fatalf("shaped = %+v", v)
+	}
+	w := h.waitTab("claude shaping")
+	if w.cwd != "/repos/acme/data" || w.label != "◆ LEAD-1 Billing" || w.SessionID != "session:◆ Billing" {
+		t.Fatalf("Lead tab = %+v", w)
+	}
+	spec := h.lastSpec()
+	if spec.Kind != lifecycle.KindLead || spec.Project == nil || spec.Project.ID != "p-billing" || spec.Project.Workspace != "acme" ||
+		!slices.Equal(spec.Repos, []string{"/repos/acme/web"}) || spec.Worktree != "" {
+		t.Fatalf("Lead spec = %+v, project %+v", spec, spec.Project)
+	}
+	h.hn.mu.Lock()
+	trusted := slices.Clone(h.hn.trusted)
+	h.hn.mu.Unlock()
+	if !slices.Equal(trusted, []string{"/repos/acme/data"}) {
+		t.Errorf("trusted %v, want only the main checkout", trusted)
+	}
+	if h.polls() != 0 {
+		t.Errorf("a Lead polled GitHub %d times", h.polls())
+	}
+}
+
+func TestShapeWithARepoRunsTheLeadThere(t *testing.T) {
+	h := newHarness(t, filepath.Join(t.TempDir(), "state.db"), nil)
+	h.shape("Billing", "web")
+	h.waitTab("claude shaping")
+	if spec := h.lastSpec(); spec.Repo != "/repos/acme/web" || !slices.Equal(spec.Repos, []string{"/repos/acme/data"}) {
+		t.Fatalf("Lead spec = %+v, want web first and data once", spec)
+	}
+}
+
+func TestShapeOfAProjectWithNoRepoNamesTheRepoFlag(t *testing.T) {
+	h := newHarness(t, filepath.Join(t.TempDir(), "state.db"), nil)
+	h.tr.teams = []string{"OPS"}
+	if _, err := h.s.Handle(context.Background(), Request{Op: "shape", Text: "Billing"}); err == nil || !strings.Contains(err.Error(), "--repo") {
+		t.Fatalf("err = %v, want one that names --repo", err)
+	}
+	if b := h.do(Request{Op: "ls"}).(BoardView); len(b.Tasks) != 0 {
+		t.Fatalf("a refused shape added %+v", b.Tasks)
+	}
+	if v := h.shape("Billing", "notes"); v.ID != "LEAD-1" {
+		t.Fatalf("shape --repo notes = %+v", v)
+	}
+	if spec := h.waitSpecs(1); spec.Repo != "/repos/acme/notes" || len(spec.Repos) != 0 {
+		t.Fatalf("Lead spec = %+v", spec)
+	}
+}
+
+// One Lead serves one Project, so a second shape names it. A closed Lead
+// frees the Project, and the next Lead takes the next ID (PROD-PROJ-002).
+func TestASecondShapeOfTheProjectNamesItsLead(t *testing.T) {
+	h := newHarness(t, filepath.Join(t.TempDir(), "state.db"), nil)
+	h.shape("Billing", "")
+	h.waitTabRecorded("claude shaping", "LEAD-1")
+	_, err := h.s.Handle(context.Background(), Request{Op: "shape", Text: "https://linear.app/acme/project/billing-3f2a1b9c8d7e"})
+	if want := "Billing already has its Lead LEAD-1: lineup open LEAD-1"; err == nil || err.Error() != want {
+		t.Fatalf("err = %v, want %q", err, want)
+	}
+	h.do(Request{Op: "close", Task: "LEAD-1"})
+	if v := h.task("LEAD-1"); v.Stage != "Done" || v.Tab {
+		t.Fatalf("closed Lead = %+v", v)
+	}
+	if got := h.worktreesRemoved(); len(got) != 0 {
+		t.Fatalf("closing a Lead removed %v", got)
+	}
+	if v := h.shape("Billing", ""); v.ID != "LEAD-2" {
+		t.Fatalf("the next Lead = %+v, want LEAD-2", v)
+	}
+}
+
+// Shaping ends when the Project holds the Brief and one or more Issues.
+// Else the Lead stops (PROD-PROJ-018).
+func TestShapingEndsWhenTheBriefAndTheSplitAreInTheTracker(t *testing.T) {
+	for _, c := range []struct {
+		name   string
+		md     string
+		issues []string
+		stage  lifecycle.Stage
+		flag   string
+	}{
+		{"the Brief and an Issue", fullBrief(), []string{"ENG-1"}, lifecycle.SplitReady, ""},
+		{"no Issue", fullBrief(), nil, lifecycle.Shaping, "stopped"},
+		{"a heading missing", strings.Replace(fullBrief(), "## Checks", "## Tests", 1), []string{"ENG-1"}, lifecycle.Shaping, "stopped"},
+		{"no Brief", "", []string{"ENG-1"}, lifecycle.Shaping, "stopped"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			h := newHarness(t, filepath.Join(t.TempDir(), "state.db"), nil)
+			w := h.shaping()
+			h.writeProject(c.md, c.issues...)
+			h.status(w.BlockID, "done")
+			eventually(t, "the Lead read its Project", func() bool {
+				v := h.task("LEAD-1")
+				return v.Stage == c.stage.String() && v.Flag == c.flag && (c.flag != "" || c.stage != lifecycle.Shaping)
+			})
+			h.tr.mu.Lock()
+			refs := slices.Clone(h.tr.projectRefs)
+			h.tr.mu.Unlock()
+			if !slices.Equal(refs, []string{"Billing", "p-billing"}) {
+				t.Errorf("Project reads %v, want the ref and then the ID", refs)
+			}
+		})
+	}
+}
+
+func TestALeadThatCannotReadItsProjectStaysAsItIs(t *testing.T) {
+	h := newHarness(t, filepath.Join(t.TempDir(), "state.db"), nil)
+	w := h.shaping()
+	h.tr.mu.Lock()
+	h.tr.projectErr = errors.New("linear: 503")
+	h.tr.mu.Unlock()
+	h.status(w.BlockID, "done")
+	h.still("LEAD-1", lifecycle.Shaping)
+	if v := h.task("LEAD-1"); v.Flag != "" {
+		t.Fatalf("Lead = %+v, want no flag", v)
+	}
+}
+
+// A question keeps its flag when the Lead stops with no Brief.
+func TestALeadsQuestionWaitsForTheUser(t *testing.T) {
+	h := newHarness(t, filepath.Join(t.TempDir(), "state.db"), nil)
+	w := h.shaping()
+	if err := h.ask("LEAD-1", "Bill monthly or yearly?"); err != nil {
+		t.Fatal(err)
+	}
+	h.status(w.BlockID, "done")
+	h.still("LEAD-1", lifecycle.Shaping)
+	if v := h.task("LEAD-1"); v.Flag != "question" || v.Group != "Needs you" {
+		t.Fatalf("Lead = %+v, want its question", v)
+	}
+}
+
+// A Lead takes no WIP slot (PROD-PROJ-006).
+func TestALeadNeverCountsTowardTheCap(t *testing.T) {
+	h := newHarness(t, filepath.Join(t.TempDir(), "state.db"), nil)
+	h.do(Request{Op: "cap", N: 1})
+	h.shape("Billing", "")
+	if v := h.do(Request{Op: "add", Issue: "ENG-1"}).(TaskView); v.Stage != "Working" || v.OverCap {
+		t.Fatalf("a build Task beside a Lead = %+v", v)
+	}
+	if b := h.do(Request{Op: "ls"}).(BoardView); b.Started != 1 {
+		t.Fatalf("started = %d, want only the build Task", b.Started)
+	}
+}
+
+// seedLead stores LEAD-1 in Shaping. A Lead that had a Worker has its
+// conversation and a tab that is gone now.
+func seedLead(hadWorker bool) func(*store.Store) {
+	return func(st *store.Store) {
+		r := Record{
+			Task:  lifecycle.Task{ID: "LEAD-1", Kind: lifecycle.KindLead, Stage: lifecycle.Shaping},
+			Title: "Billing", Repo: "/repos/acme/data", Session: "◆ Billing",
+			Project: &Project{Kind: KindLinear, ID: "p-billing", Name: "Billing"},
+		}
+		if hadWorker {
+			stage := lifecycle.Shaping
+			r.WorkerStage, r.Conversation = &stage, "conv-lead"
+			r.SessionID, r.WindowID, r.BlockID, r.Job = "session:◆ Billing", "window:gone", "block:gone", JobWorker
+		} else {
+			stage := lifecycle.Shaping
+			r.Pending = &stage
+		}
+		data, _ := json.Marshal(r)
+		st.Save(r.ID, data, nil)
+	}
+}
+
+// A Lead has no worktree. A restart flags a Lead whose tab is gone, and the
+// user's open resumes its conversation with no new Shaping prompt. A Lead
+// that never had a Worker gets its first one.
+func TestRecoveryKeepsTheConversationOfALead(t *testing.T) {
+	h := newHarness(t, filepath.Join(t.TempDir(), "state.db"), seedLead(true))
+	eventually(t, "the tab closed flag", func() bool { return h.task("LEAD-1").Flag == "tab closed" })
+	h.still("LEAD-1", lifecycle.Shaping)
+	if n := h.tabs(); n != 0 {
+		t.Fatalf("recovery opened %d tabs, want none until the user asks", n)
+	}
+	if res := h.open("LEAD-1"); res.Action != OpenRestored {
+		t.Fatalf("open = %+v, want restored", res)
+	}
+	resumed := h.waitTab("claude --resume conv-lead")
+	h.status(resumed.BlockID, "idle")
+	time.Sleep(150 * time.Millisecond)
+	if got := h.rex.typedInto(resumed.BlockID); len(got) != 0 {
+		t.Fatalf("typed %q into the resumed Lead", got)
+	}
+
+	h2 := newHarness(t, filepath.Join(t.TempDir(), "state.db"), seedLead(false))
+	if w := h2.waitTab("claude shaping"); w.cwd != "/repos/acme/data" {
+		t.Fatalf("Lead tab = %+v", w)
+	}
+}

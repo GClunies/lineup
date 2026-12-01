@@ -454,7 +454,7 @@ func TestGroupsStartClosedWithASummaryOfTheirSettings(t *testing.T) {
 		"▸ Local Tracker false · ~/.local/share/lineup/issues built-in",
 		"▸ GitHub labels 0 of 6 set built-in",
 		"▸ Board and Hub layout 0 of 5 set built-in",
-		"▸ Defaults for every Repo 2 of 34 set mixed",
+		"▸ Defaults for every Repo 2 of 38 set mixed",
 	} {
 		if !p.has(want) {
 			t.Errorf("the Global tab has no line %q:\n%s", want, p.view())
@@ -467,7 +467,7 @@ func TestGroupsStartClosedWithASummaryOfTheirSettings(t *testing.T) {
 		"▸ Loop budgets 1 · 3 mixed",
 		"▸ Review bot greptile · 5 · 3 mixed",
 		"▸ Merge requirements required · replied · required built-in",
-		"▸ Workers 0 of 20 set built-in",
+		"▸ Workers 0 of 24 set built-in",
 	} {
 		if !p.has(want) {
 			t.Errorf("the Repo tab has no line %q:\n%s", want, p.view())
@@ -631,7 +631,7 @@ func TestTabAndTheRepoPickerKeepTheSelectedKey(t *testing.T) {
 func TestAGroupNamesThePlaceThatSetsAllOfItsSettings(t *testing.T) {
 	p := newPanel(t, fixture+"[repos.\"acme/*\".budgets]\nci_debug = 2\nresponding = 4\n[defaults.stage.default]\nmodel = \"m1\"\n")
 	p.press("tab")
-	for _, want := range []string{"▸ Loop budgets 2 · 4 all acme Repos", "▸ Capacity 2 · 20s mixed", "▸ Workers 4 of 20 set mixed"} {
+	for _, want := range []string{"▸ Loop budgets 2 · 4 all acme Repos", "▸ Capacity 2 · 20s mixed", "▸ Workers 5 of 24 set mixed"} {
 		if !p.has(want) {
 			t.Errorf("the Repo tab has no line %q:\n%s", want, p.view())
 		}

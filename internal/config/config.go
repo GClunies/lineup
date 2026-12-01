@@ -1045,6 +1045,9 @@ func (g *Global) Resolve(repoPath string, overrides map[string]string) (Resolved
 			continue
 		}
 		sc := base
+		if skill, ok := ownSkills[st]; ok {
+			sc.Skill = skill
+		}
 		for _, l := range layers {
 			if s, ok := l.Stage[st.Key()]; ok {
 				apply(&sc, s)
@@ -1065,6 +1068,22 @@ func (g *Global) Resolve(repoPath string, overrides map[string]string) (Resolved
 		return Resolved{}, err
 	}
 	return res, nil
+}
+
+// ownSkills are the Stages whose skill has its own default. [stage.default]
+// sets no skill for them, so only their own [stage.<key>] table changes it.
+// A Lead grills the user by default (PROD-PROJ-002).
+var ownSkills = map[lifecycle.Stage]string{lifecycle.Shaping: "grilling"}
+
+// ownSkill is the own default skill of the stage key, when field is skill
+// and the Stage has one.
+func ownSkill(stageKey, field string) (string, bool) {
+	st, err := lifecycle.ParseStage(stageKey)
+	if field != "skill" || err != nil {
+		return "", false
+	}
+	skill, ok := ownSkills[st]
+	return skill, ok
 }
 
 func apply(sc *StageConfig, s stageFile) {

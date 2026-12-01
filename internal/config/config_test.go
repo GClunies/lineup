@@ -102,7 +102,10 @@ func TestMissingFileMeansDefaults(t *testing.T) {
 			t.Errorf("%s = %+v", st, r.Stages[st])
 		}
 	}
-	if len(r.Stages) != 5 || r.Claude != bin {
+	if want.Skill = "grilling"; r.Stages[lifecycle.Shaping] != want {
+		t.Errorf("Shaping = %+v, want %+v", r.Stages[lifecycle.Shaping], want)
+	}
+	if len(r.Stages) != 6 || r.Claude != bin {
 		t.Errorf("stages %d claude %v", len(r.Stages), r.Claude)
 	}
 }

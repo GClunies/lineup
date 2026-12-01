@@ -206,6 +206,10 @@ type WorkerSpec struct {
 	MergeCommit string
 	MergedAt    time.Time
 	Recheck     bool
+	// Project is the Project that a Lead shapes, and Repos are the main
+	// checkouts of its other Repos, which the Lead reads (PROD-PROJ-017).
+	Project *Project
+	Repos   []string
 }
 
 type Harness interface {
@@ -298,6 +302,23 @@ func (is Issue) Tracker() string {
 	return is.Kind
 }
 
+// Project is a Tracker's Project, which a Lead shapes (PROD-PROJ-001). Brief
+// is its overview, and Issues are the identifiers of its Issues. A Record
+// stores neither, because the user can edit them in the Tracker at any time
+// (PROD-PROJ-003).
+type Project struct {
+	Kind string `json:"kind"`
+	// Workspace is the URL key of the Linear workspace, such as acme, which
+	// the linear CLI takes as --workspace.
+	Workspace string   `json:"workspace,omitempty"`
+	ID        string   `json:"id"`
+	Name      string   `json:"name"`
+	URL       string   `json:"url"`
+	TeamKeys  []string `json:"team_keys,omitempty"`
+	Brief     string   `json:"-"`
+	Issues    []string `json:"-"`
+}
+
 type Tracker interface {
 	// Lookup finds the Issue in the Tracker of the given Kind, or in the one
 	// that KindOf reads from the identifier when kind is empty.
@@ -313,6 +334,9 @@ type Tracker interface {
 	// Repo Tracker of repo: the first of its teams, its GitHub repository,
 	// or else the Local Tracker (PROD-QA-011).
 	CreateFix(ctx context.Context, build *Issue, repo, title, description string) (Issue, error)
+	// Project reads the Project that ref names, with its Brief and its
+	// Issues. ref is a name, an ID, or a URL. An empty kind is Linear.
+	Project(ctx context.Context, kind, ref string) (Project, error)
 }
 
 type Config interface {
@@ -330,6 +354,10 @@ type Config interface {
 	// RepoTracker is the Kind of Tracker whose Issues the Repo takes, or ""
 	// for a Repo that takes none, and the Repo's owner/repo key.
 	RepoTracker(repo string) (key, tracker string)
+	// ReposForTeams lists the main checkout of each Repo whose teams holds one
+	// of the Linear team keys, by Repo key. A Repo with no single checkout
+	// below the roots is left out (PROD-PROJ-017).
+	ReposForTeams(teams []string) []string
 	// RepoForGitHub picks the checkout below the roots whose origin is the
 	// GitHub repository owner/name. ok is false when none is.
 	RepoForGitHub(slug string) (repo string, ok bool)

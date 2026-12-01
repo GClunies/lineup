@@ -34,6 +34,12 @@
             "Skill": "pstack:poteto-mode",
             "Command": ""
           },
+          "shaping": {
+            "Model": "claude-opus-5-5",
+            "Effort": "high",
+            "Skill": "grilling",
+            "Command": ""
+          },
           "verifying": {
             "Model": "claude-opus-5-5",
             "Effort": "high",
@@ -94,6 +100,12 @@
             "Model": "claude-opus-5-5",
             "Effort": "high",
             "Skill": "pstack:poteto-mode",
+            "Command": ""
+          },
+          "shaping": {
+            "Model": "claude-opus-5-5",
+            "Effort": "high",
+            "Skill": "grilling",
             "Command": ""
           },
           "verifying": {
@@ -158,6 +170,12 @@
             "Skill": "pstack:poteto-mode",
             "Command": ""
           },
+          "shaping": {
+            "Model": "claude-opus-5-5",
+            "Effort": "high",
+            "Skill": "grilling",
+            "Command": ""
+          },
           "verifying": {
             "Model": "claude-opus-5-5",
             "Effort": "high",
@@ -220,6 +238,12 @@
             "Skill": "pstack:poteto-mode",
             "Command": ""
           },
+          "shaping": {
+            "Model": "claude-opus-5-5",
+            "Effort": "high",
+            "Skill": "grilling",
+            "Command": ""
+          },
           "verifying": {
             "Model": "claude-opus-5-5",
             "Effort": "high",
@@ -274,6 +298,12 @@
             "Model": "claude-opus-5-5",
             "Effort": "high",
             "Skill": "pstack:poteto-mode",
+            "Command": ""
+          },
+          "shaping": {
+            "Model": "claude-opus-5-5",
+            "Effort": "high",
+            "Skill": "grilling",
             "Command": ""
           },
           "verifying": {
@@ -332,6 +362,12 @@
             "Skill": "pstack:poteto-mode",
             "Command": ""
           },
+          "shaping": {
+            "Model": "claude-opus-5-5",
+            "Effort": "high",
+            "Skill": "grilling",
+            "Command": ""
+          },
           "verifying": {
             "Model": "claude-opus-5-5",
             "Effort": "high",
@@ -386,6 +422,12 @@
             "Model": "claude-opus-5-5",
             "Effort": "high",
             "Skill": "pstack:poteto-mode",
+            "Command": ""
+          },
+          "shaping": {
+            "Model": "claude-opus-5-5",
+            "Effort": "high",
+            "Skill": "grilling",
             "Command": ""
           },
           "verifying": {

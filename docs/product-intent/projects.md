@@ -8,7 +8,7 @@ lineup works with two kinds of Project: a Linear Project and a GitHub Project. A
 
 ## PROD-PROJ-002: `lineup shape` starts the Lead of a Project
 
-`lineup shape <project>` adds a Task of the Kind `lead` for the Project and starts it in Shaping. One Lead serves one Project, from its shaping to its end. The Lead grills the user in its own tab until they share one understanding of the Project. `[stage.shaping]` sets the model, the effort, and the skill of the Lead. The skill is `grilling` by default.
+`lineup shape <project>` adds a Task of the Kind `lead` for the Project and starts it in Shaping. Its ID is `LEAD-<n>`, one more than the highest Lead ID. One Lead serves one Project, from its shaping to its end, so a second `lineup shape` of the Project adds nothing and names its Lead. The Lead grills the user in its own tab until they share one understanding of the Project. `[stage.shaping]` sets the model, the effort, and the skill of the Lead. The skill is `grilling` by default.
 
 ## PROD-PROJ-003: The Brief lives in the Tracker
 
@@ -65,3 +65,11 @@ Each Project has its own Rex session, named by the Project, for example `◆ Bil
 ## PROD-PROJ-016: The tab labels of a Project form a tree
 
 The tab labels of a Project's session show a tree. The Lead's label starts with `◆`. Each Task's label starts with `├`, and the last one starts with `└`. A QA Task's label starts with `│ └`, or with two spaces and `└` under the last build Task. When a tab opens or closes, lineup renames the tabs beside it, so the tree stays correct. The prefix counts toward the length of the label.
+
+## PROD-PROJ-017: The Repos of a Linear Project come from the teams
+
+The Repos of a Linear Project are the Repos whose `teams` holds a team of the Project. `lineup shape <project> --repo <repo>` adds one more Repo. The Lead runs in the main checkout of the Repo that `--repo` names, else of the first Repo by key, and it reads each other Repo. If the Project has no Repo, `lineup shape` adds nothing and names `--repo`.
+
+## PROD-PROJ-018: Shaping ends when the Brief and the split are in the Tracker
+
+When the Lead stops in Shaping, lineup reads its Project. If the overview holds each heading of the Brief, in order, and the Project holds one or more Issues, the Lead moves to Split ready. Else the Lead gets the flag `stopped`, and the user's reply in its tab clears it.

@@ -8,7 +8,7 @@ Each Task has one Worker, an interactive `claude` in one tab, from its first Sta
 
 ## PROD-WORKER-002: A Worker keeps the model of its first Stage
 
-A Worker keeps the model and the effort of the Stage that it starts in: Working for a build Task, Reviewing for a review Task, and Verifying for a QA Task. The config file sets them in `[stage.working]`, `[stage.reviewing]`, or `[stage.verifying]`, else in `[stage.default]`. lineup rejects `model` and `effort` under every other `[stage.<key>]` table, with an error that names the key. `skill` and `command` apply to each Stage, because each typed prompt carries them. `lineup set <task> model=<model>` picks the model of the Task's next Worker, for example the Worker that a restore opens.
+A Worker keeps the model and the effort of the Stage that it starts in: Working for a build Task, Reviewing for a review Task, Verifying for a QA Task, and Shaping for a Lead. The config file sets them in `[stage.working]`, `[stage.reviewing]`, `[stage.verifying]`, or `[stage.shaping]`, else in `[stage.default]`. lineup rejects `model` and `effort` under every other `[stage.<key>]` table, with an error that names the key. `skill` and `command` apply to each Stage, because each typed prompt carries them. `lineup set <task> model=<model>` picks the model of the Task's next Worker, for example the Worker that a restore opens.
 
 ## PROD-WORKER-003: A Worker posts to a person only to report a fix
 
