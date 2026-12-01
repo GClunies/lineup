@@ -1,0 +1,28 @@
+cmd/lineup/main.go
+  s_5c1d1e11b113de::t_332538c1bcee71 76-78
+cmd/lineup/cli.go
+  s_5c1d1e11b113de::t_cd196f500b44c1 12,19,38,441-481
+  s_5c1d1e11b113de::t_7d8826d21cb093 26-37,39-43
+  s_5c1d1e11b113de::t_aef019505dddde 482-483
+cmd/lineup/usage_test.go
+  s_5c1d1e11b113de::t_8afd78d601014e 64
+cmd/lineup/threshold_test.go
+  s_5c1d1e11b113de::t_8649ff244b71a9 18-19
+  s_5c1d1e11b113de::t_45ab36d0d6ca71 1-17,20-109
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "1a5833c543fbb56978d34c3df98d23d37cf0da03",
+  "prompts": {},
+  "sessions": {
+    "s_5c1d1e11b113de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d51682cc-1750-4123-a75f-51a63ae30009",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
