@@ -181,6 +181,8 @@ func (s *Scheduler) Handle(ctx context.Context, req Request) (any, error) {
 		return s.show(ctx, req.Task)
 	case "add":
 		return s.add(ctx, req)
+	case "shape":
+		return s.shape(ctx, req)
 	case "next-id":
 		return s.nextIssueID(req.Repo)
 	case "review":
@@ -248,7 +250,8 @@ func (s *Scheduler) Handle(ctx context.Context, req Request) (any, error) {
 			if r.Job != JobWorker {
 				return fmt.Errorf("%s has no live Worker", r.ID)
 			}
-			if _, met := s.contractOutput(r); met {
+			// A Lead in Shaping can always ask: the Project is not read here.
+			if _, met := s.contractOutput(r, false); met {
 				return fmt.Errorf("%s: contract output exists", r.ID)
 			}
 			if r.Flag != "" && !r.Flag.Transient() {

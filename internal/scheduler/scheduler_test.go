@@ -750,6 +750,14 @@ type fakeTracker struct {
 	// until the test closes it.
 	fixes []fixCall
 	gate  chan struct{}
+	// projectRefs logs the ref of each Project call, and projectErr fails
+	// each one. teams replaces the teams ENG and WEB of the Project, and
+	// brief and issues are its Brief and its Issues.
+	projectRefs []string
+	projectErr  error
+	teams       []string
+	brief       string
+	issues      []string
 }
 
 type fixCall struct {
@@ -781,6 +789,24 @@ func (t *fakeTracker) CreateFix(_ context.Context, build *Issue, repo, title, ab
 	}
 	return Issue{Kind: build.Tracker(), Identifier: "ENG-99", Title: title}, nil
 }
+
+// Project gives the Linear Project Billing for any ref.
+func (t *fakeTracker) Project(_ context.Context, _, ref string) (Project, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.projectRefs = append(t.projectRefs, ref)
+	if t.projectErr != nil {
+		return Project{}, t.projectErr
+	}
+	teams := t.teams
+	if teams == nil {
+		teams = []string{"ENG", "WEB"}
+	}
+	return Project{Kind: KindLinear, Workspace: "acme", ID: "p-billing", Name: "Billing",
+		URL: "https://linear.app/acme/project/billing-3f2a1b9c8d7e", TeamKeys: slices.Clone(teams),
+		Brief: t.brief, Issues: slices.Clone(t.issues)}, nil
+}
+
 func (t *fakeTracker) SetStatus(_ context.Context, _ Issue, event string) error {
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -814,6 +840,18 @@ func (fakeConfig) Merged(string, map[string]string) (Merged, error) {
 func (fakeConfig) RepoTracker(repo string) (string, string) {
 	base := filepath.Base(repo)
 	return "acme/" + base, cmp.Or(map[string]string{"issues": KindGitHub, "notes": KindLocal}[base], KindLinear)
+}
+
+// ReposForTeams has ENG on /repos/acme/data and WEB on /repos/acme/web.
+func (fakeConfig) ReposForTeams(teams []string) []string {
+	var out []string
+	for _, team := range teams {
+		if repo, ok := map[string]string{"ENG": "/repos/acme/data", "WEB": "/repos/acme/web"}[team]; ok {
+			out = append(out, repo)
+		}
+	}
+	slices.Sort(out)
+	return slices.Compact(out)
 }
 
 func (fakeConfig) RepoForGitHub(slug string) (string, bool) {

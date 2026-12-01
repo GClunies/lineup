@@ -506,7 +506,44 @@ func (m trackerMux) CreateFix(ctx context.Context, build *scheduler.Issue, repo,
 	return is, err
 }
 
+// projectTracker is a Tracker with Projects that lineup can shape.
+type projectTracker interface {
+	Project(ctx context.Context, ref string) (scheduler.Project, error)
+}
+
+// Project reads the Project from the Tracker of kind, Linear when kind is
+// empty. Only a Linear Project can be shaped now (PROD-PROJ-001).
+func (m trackerMux) Project(ctx context.Context, kind, ref string) (scheduler.Project, error) {
+	kind = cmp.Or(kind, scheduler.KindLinear)
+	t, err := m.of(kind)
+	if err != nil {
+		return scheduler.Project{}, err
+	}
+	pt, ok := t.(projectTracker)
+	if !ok {
+		return scheduler.Project{}, fmt.Errorf("lineup shapes only a Linear Project now, not a %s Project", cmp.Or(trackerNames[kind], kind))
+	}
+	p, err := pt.Project(ctx, ref)
+	p.Kind = kind
+	return p, err
+}
+
 type trackerPort struct{ cfg *config.Global }
+
+// Project finds the Linear Project that ref names in the signed-in
+// workspaces. Its overview is the Brief (PROD-PROJ-003).
+func (p *trackerPort) Project(ctx context.Context, ref string) (scheduler.Project, error) {
+	wss, err := linear.Workspaces()
+	if err != nil {
+		return scheduler.Project{}, err
+	}
+	ws, d, err := linear.FindProject(ctx, wss, ref)
+	if err != nil {
+		return scheduler.Project{}, err
+	}
+	return scheduler.Project{Kind: scheduler.KindLinear, Workspace: ws.URLKey, ID: d.ID, Name: d.Name, URL: d.URL,
+		TeamKeys: d.TeamKeys, Brief: d.Content, Issues: d.Issues}, nil
+}
 
 func (p *trackerPort) client(wsID string) (*linear.Client, linear.Workspace, error) {
 	wss, err := linear.Workspaces()
@@ -891,6 +928,24 @@ func (p configPort) PickedRepo(ctx context.Context, is scheduler.Issue, repo str
 }
 
 func (p configPort) RepoTracker(repo string) (string, string) { return p.cfg.RepoTracker(repo) }
+
+// ReposForTeams lists the checkout of each Repo whose teams holds one of the
+// team keys, by Repo key. A Repo with no single checkout below the roots is
+// left out (PROD-PROJ-017).
+func (p configPort) ReposForTeams(teams []string) []string {
+	var keys []string
+	for _, team := range teams {
+		keys = append(keys, p.cfg.ReposForTeam(team)...)
+	}
+	slices.Sort(keys)
+	var out []string
+	for _, key := range slices.Compact(keys) {
+		if repo, ok := p.cfg.CheckoutFor(key); ok {
+			out = append(out, repo)
+		}
+	}
+	return out
+}
 
 func (p configPort) RepoPrefix(repo string) string { return p.cfg.RepoPrefix(repo) }
 

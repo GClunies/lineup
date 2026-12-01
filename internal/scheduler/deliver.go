@@ -98,16 +98,19 @@ func (s *Scheduler) spec(r Record, stage lifecycle.Stage) WorkerSpec {
 	if r.Kind == lifecycle.KindQA && r.PR != nil {
 		spec.MergeCommit, spec.MergedAt = r.PR.MergeCommit, r.PR.MergedAt
 	}
+	if r.Project != nil {
+		p := *r.Project
+		spec.Project, spec.Repos = &p, r.LeadRepos
+	}
 	return spec
 }
 
 // openWorker opens the Task's Worker and reports whether it did.
 func (s *Scheduler) openWorker(ctx context.Context, r Record, stage lifecycle.Stage, fresh bool) bool {
 	if r.Kind != lifecycle.KindBuild {
-		set := s.setupReview
-		if r.Kind == lifecycle.KindQA {
-			set = s.setupQA
-		}
+		set := map[lifecycle.Kind]func(context.Context, Record) bool{
+			lifecycle.KindReview: s.setupReview, lifecycle.KindQA: s.setupQA, lifecycle.KindLead: s.setupLead,
+		}[r.Kind]
 		if !set(ctx, r) {
 			return false
 		}

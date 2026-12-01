@@ -36,7 +36,8 @@ type Record struct {
 	Repo     string `json:"repo"`
 	RepoSlug string `json:"repo_slug"`
 	// Session is the label of the Rex session: the Repo key for a build Task,
-	// reviewSession for a review Task, and qaSession for a QA Task.
+	// reviewSession for a review Task, qaSession for a QA Task, and the
+	// Project's session for a Lead.
 	Session   string `json:"session"`
 	RepoLabel string `json:"repo_label,omitempty"`
 	// Branch is "" for a review Task: lineup makes no branch for it.
@@ -50,6 +51,11 @@ type Record struct {
 	// Review is the PR that a review Task reviews, fixed when it is added.
 	// Only a review Task has one.
 	Review *ReviewPR `json:"review,omitempty"`
+	// Project is the Project that a Lead shapes, and LeadRepos are the main
+	// checkouts of its Repos other than Repo, which the Lead reads. Only a
+	// Lead has them.
+	Project   *Project `json:"project,omitempty"`
+	LeadRepos []string `json:"lead_repos,omitempty"`
 	// Conversation is the ID of the Task's Claude conversation. The Task's
 	// first Worker starts it, and every later Worker resumes it.
 	Conversation string `json:"conversation,omitempty"`
@@ -121,7 +127,8 @@ var (
 // closing "…". A GitHub ID loses its owner, because the Repo session names it
 // (PROD-TABS-003), and a QA Task keeps QA- before it (PROD-QA-002). A
 // review's title loses its repo#n prefix, its issue key, and its commit type,
-// because the ID already names the PR.
+// because the ID already names the PR. A Lead's label starts with ◆, which
+// counts toward the width (PROD-PROJ-016).
 func (r *Record) tabLabel() string {
 	id := r.ID
 	if KindOf(id, nil) == KindGitHub {
@@ -129,6 +136,9 @@ func (r *Record) tabLabel() string {
 		if r.Kind == lifecycle.KindQA {
 			id = qaPrefix + id
 		}
+	}
+	if r.Kind == lifecycle.KindLead {
+		id = "◆ " + id
 	}
 	title := r.Title
 	if r.Review != nil {
@@ -473,6 +483,10 @@ func (r *Record) note(pr int) string {
 		optional()
 	case lifecycle.Reviewing:
 		lead = append(lead, "reviewing")
+	case lifecycle.Shaping:
+		lead = append(lead, "shaping")
+	case lifecycle.SplitReady:
+		lead = append(lead, "split ready")
 	case lifecycle.ReviewReady:
 		lead = append(lead, "review ready")
 		if r.ReviewedHead != "" && r.LatestHead != "" && r.LatestHead != r.ReviewedHead {
