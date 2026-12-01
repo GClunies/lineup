@@ -20,7 +20,7 @@ Each agent Stage prompt ends with a Stage contract: the result that the Worker m
 
 ## PROD-LIFE-005: Configuration can add a skill or a command to a Stage
 
-A `[stage.<key>]` table in the config file can set a `skill` and a `command` for one Stage, and `[stage.default]` sets them for each Stage. A `[stage.<key>]` table at any level beats `[stage.default]` at every level. The skill becomes the first slash command of the Stage prompt. The prompt tells the Worker to run the command first. No Stage has a skill or a command by default. Each Stage prompt carries its own skill and command, so they apply to each Stage of the one Worker.
+A `[stage.<key>]` table in the config file can set a `skill` and a `command` for one Stage, and `[stage.default]` sets them for each Stage. A `[stage.<key>]` table at any level beats `[stage.default]` at every level. The skill becomes the first slash command of the Stage prompt. The prompt tells the Worker to run the command first. Only Shaping has a skill by default, `grilling`, and `[stage.default]` does not change it. No Stage has a command by default. Each Stage prompt carries its own skill and command, so they apply to each Stage of the one Worker.
 
 ## PROD-LIFE-006: The Worker owns planning
 
