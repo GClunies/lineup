@@ -217,7 +217,8 @@ const NoConversation = "No conversation found"
 // Every Worker can run `lineup ask` with no prompt, because the user's own
 // allow list can be empty, and a QA Worker can also run `lineup qa`. A
 // readOnly Worker has no tool that writes files, so it cannot run `lineup ask`
-// either.
+// either. A Lead can also run linear, and it gets its rules in the system
+// prompt (PROD-PROJ-013).
 func Command(bin, configDir string, st config.StageConfig, kind lifecycle.Kind, conversation, name, prompt string, readOnly bool, addDirs ...string) ([]string, map[string]string) {
 	argv := []string{bin}
 	if st.Model != "" {
@@ -237,11 +238,14 @@ func Command(bin, configDir string, st config.StageConfig, kind lifecycle.Kind, 
 	}
 	// --allowedTools, --disallowedTools, and --add-dir take many values, so a
 	// separate value would also take the prompt.
-	if readOnly {
-		// A resume sends the system prompt that the conversation recorded
-		// first, so the added text reaches the Worker only with no snapshot.
+	// A resume sends the system prompt that the conversation recorded first,
+	// so added text reaches the Worker only with no snapshot.
+	switch {
+	case readOnly:
 		argv = append(argv, "--disallowedTools="+readOnlyDenied, "--system-prompt-snapshot", "off", "--append-system-prompt", readOnlyPrompt)
-	} else {
+	case kind == lifecycle.KindLead:
+		argv = append(argv, leadAllowed, leadDenied, "--system-prompt-snapshot", "off", "--append-system-prompt", leadRules)
+	default:
 		argv = append(argv, allowedTools(kind))
 	}
 	for _, d := range addDirs {
@@ -307,6 +311,10 @@ type TaskInfo struct {
 	// user's steers to the lost Worker, in order.
 	Restart bool
 	Steers  []string
+	// Project is the Project that a Lead shapes, and LeadRepos are its
+	// Repos, the Lead's own first.
+	Project   *ProjectInfo
+	LeadRepos []RepoInfo
 }
 
 var contracts = map[lifecycle.Stage]string{
@@ -467,6 +475,8 @@ func Prompt(stage lifecycle.Stage, task TaskInfo, skill, extra string) string {
 		return reviewPrompt(task, extra)
 	case lifecycle.Verifying:
 		return qaPrompt(task, skill, extra)
+	case lifecycle.Shaping:
+		return leadPrompt(task, skill, extra)
 	}
 	contract, ok := stageContract(stage, task.Bar)
 	if !ok {
@@ -504,7 +514,7 @@ func Prompt(stage lifecycle.Stage, task TaskInfo, skill, extra string) string {
 		contract += " The PR body must contain the line `" + task.Fixes + "`, so that the merge closes the Issue."
 	}
 	b.WriteString("\nContract. " + fmt.Sprintf(askContract, task.ID) + "When you finish, leave this behind: " + contract + "\n")
-	restartNote(&b, task)
+	restartNote(&b, task, workerRestart)
 	return b.String()
 }
 
@@ -520,14 +530,18 @@ func quoteDescription(b *strings.Builder, tracker, description string) {
 	}
 }
 
-// restartNote tells a replacement Worker that it is one, and replays what the
-// user said to the lost Worker. The steers are the user's own instructions,
-// so they carry no untrusted label. The quote marks keep a multi-line steer apart.
-func restartNote(b *strings.Builder, task TaskInfo) {
+// workerRestart is what a replacement Worker checks first.
+const workerRestart = "Inspect the worktree, git log, and the PR before you repeat any outside action."
+
+// restartNote tells a replacement Worker that it is one, what to check first,
+// and replays what the user said to the lost Worker. The steers are the
+// user's own instructions, so they carry no untrusted label. The quote marks
+// keep a multi-line steer apart.
+func restartNote(b *strings.Builder, task TaskInfo, check string) {
 	if !task.Restart {
 		return
 	}
-	b.WriteString("\nThis is a restart. Inspect the worktree, git log, and the PR before you repeat any outside action.\n")
+	b.WriteString("\nThis is a restart. " + check + "\n")
 	if len(task.Steers) == 0 {
 		return
 	}
@@ -547,7 +561,7 @@ func reviewPrompt(task TaskInfo, extra string) string {
 		b.WriteString("\n" + extra + "\n")
 	}
 	b.WriteString("\nContract. " + fmt.Sprintf(askContract, task.ID) + fmt.Sprintf(reviewContract, task.ReviewWorktree) + "\n")
-	restartNote(&b, task)
+	restartNote(&b, task, workerRestart)
 	return b.String()
 }
 
@@ -595,6 +609,6 @@ func qaPrompt(task TaskInfo, skill, extra string) string {
 	}
 	b.WriteString(fmt.Sprintf(qaSteps, task.ID) + "\n")
 	b.WriteString("\nContract. " + fmt.Sprintf(askContract, task.ID) + qaContract + "\n")
-	restartNote(&b, task)
+	restartNote(&b, task, workerRestart)
 	return b.String()
 }

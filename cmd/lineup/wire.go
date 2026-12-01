@@ -339,6 +339,8 @@ func (p harnessPort) Prompt(ctx context.Context, w scheduler.WorkerSpec) (string
 		info.ReviewWorktree = w.Worktree
 	case lifecycle.KindQA:
 		info.QAWorktree, info.MergeCommit, info.MergedAt, info.Recheck = w.Worktree, w.MergeCommit, w.MergedAt, w.Recheck
+	case lifecycle.KindLead:
+		info.Project, info.LeadRepos = p.leadInfo(w)
 	}
 	if w.Issue != nil {
 		info.IssueID, info.IssueTitle, info.IssueURL = w.Issue.Identifier, w.Issue.Title, w.Issue.URL
@@ -363,7 +365,12 @@ func (p harnessPort) Command(ctx context.Context, w scheduler.WorkerSpec, prompt
 		return nil, nil, err
 	}
 	var addDirs []string
-	if w.Kind != lifecycle.KindBuild {
+	switch w.Kind {
+	case lifecycle.KindBuild:
+	case lifecycle.KindLead:
+		// A Lead reads the other Repos of its Project (PROD-PROJ-017).
+		addDirs = w.Repos
+	default:
 		addDirs = []string{w.Worktree}
 	}
 	if prompt == "" && w.Conversation == "" {
@@ -375,6 +382,21 @@ func (p harnessPort) Command(ctx context.Context, w scheduler.WorkerSpec, prompt
 	}
 	argv, env := claude.Command(res.Claude, dir, res.Stages[w.Kind.FirstStage()], w.Kind, w.Conversation, w.Name, prompt, w.ReadOnly, addDirs...)
 	return argv, env, nil
+}
+
+// leadInfo is the Project of a Lead and its Repos by key, the Lead's own first.
+func (p harnessPort) leadInfo(w scheduler.WorkerSpec) (*claude.ProjectInfo, []claude.RepoInfo) {
+	var project *claude.ProjectInfo
+	if pr := w.Project; pr != nil {
+		_, slug, _ := linear.ParseProjectURL(pr.URL)
+		project = &claude.ProjectInfo{ID: pr.ID, SlugID: slug, Name: pr.Name, URL: pr.URL, Workspace: pr.Workspace, Teams: pr.TeamKeys}
+	}
+	var repos []claude.RepoInfo
+	for _, path := range append([]string{w.Repo}, w.Repos...) {
+		key, _ := p.cfg.RepoTracker(path)
+		repos = append(repos, claude.RepoInfo{Key: key, Path: path})
+	}
+	return project, repos
 }
 
 // HasConversation reports true when it cannot look, so a resume still tries.

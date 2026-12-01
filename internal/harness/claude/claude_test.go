@@ -302,6 +302,7 @@ func TestEveryContractNamesTheAskCommand(t *testing.T) {
 		"reviewing":  Prompt(lifecycle.Reviewing, TaskInfo{ID: "APP-1", PRURL: task.PRURL, ReviewWorktree: "/wt", Repo: "/r"}, "", ""),
 		"verifying":  Prompt(lifecycle.Verifying, TaskInfo{ID: "APP-1", PRURL: task.PRURL, QAWorktree: "/wt", Repo: "/r"}, "", ""),
 		"recheck":    Prompt(lifecycle.Verifying, TaskInfo{ID: "APP-1", Recheck: true}, "", ""),
+		"shaping":    Prompt(lifecycle.Shaping, TaskInfo{ID: "APP-1"}, "", ""),
 	}
 	for name, p := range prompts {
 		if !strings.Contains(p, "\nContract. "+want+" ") {

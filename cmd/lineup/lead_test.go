@@ -2,10 +2,12 @@ package main
 
 import (
 	"context"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 
+	"github.com/gclunies/lineup/internal/lifecycle"
 	"github.com/gclunies/lineup/internal/scheduler"
 )
 
@@ -46,5 +48,46 @@ func TestTheReposOfAProjectComeFromItsTeams(t *testing.T) {
 	}
 	if got := s.p.ReposForTeams([]string{"OPS"}); len(got) != 0 {
 		t.Fatalf("a team on no Repo gave %v", got)
+	}
+}
+
+// A Lead starts with the model of Shaping and the skill grilling. Its prompt
+// names each Repo by key, its own first, and its command adds each other Repo
+// (ARCH-HARNESS-010, PROD-PROJ-002, PROD-PROJ-017).
+func TestALeadGetsTheShapingSettingsAndItsRepos(t *testing.T) {
+	claudeOnPath(t)
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	data := gitCheckout(t, filepath.Join(home, "code", "acme", "data"), "git@github.com:acme/data.git")
+	web := gitCheckout(t, filepath.Join(home, "code", "acme", "web"), "git@github.com:acme/web.git")
+	p := harnessPort{cfg: loadConfig(t, "roots = [\"~/code\"]\n[defaults.stage.shaping]\nmodel = \"s\"\n")}
+	spec := scheduler.WorkerSpec{Task: "LEAD-1", Kind: lifecycle.KindLead, Stage: lifecycle.Shaping, Repo: data, Repos: []string{web},
+		Name: "◆ LEAD-1 Billing", Conversation: "0b6f8f0e-3c1a-4b8e-9d2f-5a7c1e4b9d20",
+		Project: &scheduler.Project{Kind: scheduler.KindLinear, Workspace: "acme", ID: "p-1", Name: "Billing",
+			URL: "https://linear.app/acme/project/billing-3f2a1b9c8d7e", TeamKeys: []string{"ENG"}}}
+	prompt, err := p.Prompt(context.Background(), spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"/grilling ", "Slug ID: 3f2a1b9c8d7e\n", "Workspace: acme\n", "- acme/data: " + data + "\n- acme/web: " + web + "\n"} {
+		if !strings.Contains(prompt, want) {
+			t.Errorf("prompt lacks %q:\n%s", want, prompt)
+		}
+	}
+	argv, _, err := p.Command(context.Background(), spec, prompt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if i := slices.Index(argv, "--model"); i < 0 || argv[i+1] != "s" {
+		t.Errorf("argv = %q, want the model of Shaping", argv)
+	}
+	var dirs []string
+	for _, a := range argv {
+		if d, ok := strings.CutPrefix(a, "--add-dir="); ok {
+			dirs = append(dirs, d)
+		}
+	}
+	if !slices.Equal(dirs, []string{web}) {
+		t.Errorf("added dirs %q, want only %s", dirs, web)
 	}
 }
