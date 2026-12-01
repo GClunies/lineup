@@ -1,0 +1,38 @@
+docs/architecture-intent/orchestrator.md
+  s_5c1d1e11b113de::t_2783e346c5f6c2 23
+  s_5c1d1e11b113de::t_c5faaa26793f02 21
+docs/architecture-intent/reviews.md
+  s_5c1d1e11b113de::t_fe51867a5f1e2e 14,16-17
+  s_5c1d1e11b113de::t_b17c2a112962e4 7
+docs/architecture-intent/qa.md
+  s_5c1d1e11b113de::t_701fa2569b454b 7
+  s_5c1d1e11b113de::t_003c71e8425443 9
+  s_5c1d1e11b113de::t_aa9ddc6b06747d 10
+  s_5c1d1e11b113de::t_1c2a5e16a5e946 20
+docs/architecture-intent/structure.md
+  s_5c1d1e11b113de::t_57698af2f48649 9
+  s_5c1d1e11b113de::t_1b0dd9ff5004b0 7
+docs/architecture-intent/lifecycle.md
+  s_5c1d1e11b113de::t_8fc2b2b4396a9e 27,29
+  s_5c1d1e11b113de::t_151c55e8a2d4ba 49
+docs/architecture-intent/configuration.md
+  s_5c1d1e11b113de::t_5a48a399a9686e 42
+docs/architecture-intent/store.md
+  s_5c1d1e11b113de::t_ff47a6bb006254 14
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "baa8961d161f39437b8ffbbc9ba2d9ca296790e7",
+  "prompts": {},
+  "sessions": {
+    "s_5c1d1e11b113de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d51682cc-1750-4123-a75f-51a63ae30009",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
