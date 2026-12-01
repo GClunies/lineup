@@ -1,0 +1,21 @@
+docs/product-intent/lifecycle.md
+  s_0d5c10a7c33e55::t_53dcf813f1d3f1 23
+docs/product-intent/workers.md
+  s_0d5c10a7c33e55::t_09dfdac4ad3c5a 11
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "4626a269ad818e805d40d080f4230dbfd52d7782",
+  "prompts": {},
+  "sessions": {
+    "s_0d5c10a7c33e55": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9459a918-1e99-43ad-b7ec-18115fcf223d",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
