@@ -1,0 +1,31 @@
+internal/config/catalog.go
+  s_0d5c10a7c33e55::t_87680f75fd9175 114
+internal/config/config.go
+  s_0d5c10a7c33e55::t_8bb7f81ef8d84a 1048-1050
+  s_0d5c10a7c33e55::t_313b3a5bc0269d 1073-1088
+internal/config/edit.go
+  s_0d5c10a7c33e55::t_7559d6f5919eb4 285-286,292-296
+internal/config/config_test.go
+  s_0d5c10a7c33e55::t_065924a9fcdf81 100,105-106
+  s_0d5c10a7c33e55::t_ffa989531ce3f0 107
+internal/config/testdata/migrate/before.json
+  s_0d5c10a7c33e55::t_356940b96e0eb0 40,108,176,244,306,368,430
+internal/config/lead_test.go
+  s_0d5c10a7c33e55::t_5f5e2149e2f91a 1-57
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "75826a712e30605727cf5e62be186117d97bfd7f",
+  "prompts": {},
+  "sessions": {
+    "s_0d5c10a7c33e55": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9459a918-1e99-43ad-b7ec-18115fcf223d",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
