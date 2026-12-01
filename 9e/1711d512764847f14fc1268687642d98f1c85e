@@ -1,0 +1,40 @@
+internal/harness/claude/lead_test.go
+  s_0d5c10a7c33e55::t_53ec6c0c18c11c 1-91
+internal/harness/claude/claude_test.go
+  s_0d5c10a7c33e55::t_fd905dbe1f02b7 305
+internal/harness/claude/lead.go
+  s_0d5c10a7c33e55::t_b1adb11edafd0b 1-69
+cmd/lineup/wire.go
+  s_0d5c10a7c33e55::t_636aff3070bc56 368-369,373
+  s_0d5c10a7c33e55::t_0cef7835b9bf0c 342-343
+  s_0d5c10a7c33e55::t_47c32496b54636 387-401
+  s_0d5c10a7c33e55::t_b464a748aff949 370-372
+internal/harness/claude/claude.go
+  s_0d5c10a7c33e55::t_aee88267497bbf 220-221
+  s_0d5c10a7c33e55::t_2b6aad1ac2aaa6 241-244,246-248
+  s_0d5c10a7c33e55::t_5d675fb8466a8c 314-317
+  s_0d5c10a7c33e55::t_a24004c79235e5 533-540,544
+  s_0d5c10a7c33e55::t_333501f5b502dc 517,564,612
+  s_0d5c10a7c33e55::t_cd14c26afa823d 478-479
+internal/harness/claude/lead.md
+  s_0d5c10a7c33e55::t_45a089b15064ee 1-71
+cmd/lineup/lead_test.go
+  s_0d5c10a7c33e55::t_ef073798fe41f7 5,10,53-92
+  s_0d5c10a7c33e55::t_012f33fc04ec98 93
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "9e1711d512764847f14fc1268687642d98f1c85e",
+  "prompts": {},
+  "sessions": {
+    "s_0d5c10a7c33e55": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9459a918-1e99-43ad-b7ec-18115fcf223d",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
