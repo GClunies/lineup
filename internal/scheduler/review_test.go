@@ -494,7 +494,7 @@ func TestTheBranchPollSkipsReviewTasks(t *testing.T) {
 // ready waits for the user and keeps its queue's slot.
 func TestALostTabInReviewReadyKeepsTheReview(t *testing.T) {
 	for _, ev := range []RexEvent{{Kind: EvClosed}, {Kind: EvExited, ExitCode: 0}, {Kind: EvExited, ExitCode: 130}} {
-		h := queueHarness(t, authorQueue("q", 1, "hopper"))
+		h := queueHarness(t, 1, authorQueue("q", "hopper"))
 		h.gh.found = map[string][]github.PullRequest{"q": {queuePR("acme/data", 7, 30), queuePR("acme/data", 8, 20)}}
 		h.writeFindings(7, "h7")
 		h.s.fill(context.Background())
@@ -698,16 +698,21 @@ func TestRecoveryWithNoTabWhileReviewingFlagsTheTask(t *testing.T) {
 	}
 }
 
-func TestReviewTasksStayOutsideTheWIPCap(t *testing.T) {
+// A review never counts toward the build threshold, and a review that the
+// user asked for has no queue, so it counts toward no threshold
+// (ARCH-REVIEW-002).
+func TestAReviewThatTheUserAskedForCountsTowardNoThreshold(t *testing.T) {
 	h := newHarness(t, filepath.Join(t.TempDir(), "state.db"), nil)
-	h.do(Request{Op: "cap", N: 1})
+	h.do(Request{Op: "threshold", Key: "build", N: 1})
+	h.do(Request{Op: "threshold", Key: "review", N: 1})
 	h.do(Request{Op: "add", Issue: "ENG-1"})
 	h.gh.setReview(openPR(7, "h1"))
 	if res := h.review(prURL7); res.Stage != "Reviewing" {
-		t.Fatalf("review with the cap full = %+v", res)
+		t.Fatalf("review at the build threshold = %+v", res)
 	}
-	if v := h.do(Request{Op: "ls"}).(BoardView); v.Started != 1 || v.OverCap != 0 {
-		t.Fatalf("board started %d over %d, want only the build Task", v.Started, v.OverCap)
+	v := h.do(Request{Op: "ls"}).(BoardView)
+	if b, r := v.Threshold(lifecycle.ThresholdBuild), v.Threshold(lifecycle.ThresholdReview); b.Count != 1 || r.Count != 0 {
+		t.Fatalf("build count %d, review count %d, want only the build Task counted", b.Count, r.Count)
 	}
 }
 

@@ -244,7 +244,6 @@ type TaskView struct {
 	Outcome    string         `json:"outcome,omitempty"`
 	Note       string         `json:"note,omitempty"`
 	Optional   []string       `json:"optional,omitempty"` // the optional checks that failed on a build Task's PR
-	OverCap    bool           `json:"over_cap,omitempty"`
 	Skill      string         `json:"skill,omitempty"`
 	PRNumber   int            `json:"pr_number,omitempty"`
 	PRURL      string         `json:"pr_url,omitempty"`
@@ -321,10 +320,16 @@ func agentTime(s int64) string {
 	return fmt.Sprintf("%ds", s)
 }
 
+// ThresholdView is one kind's count and threshold. Threshold 0 is none.
+type ThresholdView struct {
+	Kind      lifecycle.ThresholdKind `json:"kind"`
+	Count     int                     `json:"count"`
+	Threshold int                     `json:"threshold"`
+}
+
 type BoardView struct {
-	Cap     int `json:"cap"`
-	Started int `json:"started"`
-	OverCap int `json:"over_cap"`
+	// Thresholds holds every kind, in the order of lifecycle.ThresholdKinds.
+	Thresholds []ThresholdView `json:"thresholds"`
 	// ReviewsPaused is true while `lineup reviews pause` holds every queue fill.
 	ReviewsPaused bool `json:"reviews_paused,omitempty"`
 	// Skips are the PRs that the user holds out of every review queue.
@@ -334,6 +339,28 @@ type BoardView struct {
 	// archived Tasks included, so that the header counts the Tasks done since
 	// yesterday.
 	Done []time.Time `json:"done,omitempty"`
+}
+
+// String is the count as lineup shows it, for example build 4/5, or qa 0, no
+// threshold.
+func (t ThresholdView) String() string {
+	if t.Threshold == 0 {
+		return fmt.Sprintf("%s %d, no threshold", t.Kind, t.Count)
+	}
+	return fmt.Sprintf("%s %d/%d", t.Kind, t.Count, t.Threshold)
+}
+
+// Over reports whether the count is past the threshold.
+func (t ThresholdView) Over() bool { return t.Threshold > 0 && t.Count > t.Threshold }
+
+// Threshold is the count and the threshold of kind k.
+func (v BoardView) Threshold(k lifecycle.ThresholdKind) ThresholdView {
+	for _, t := range v.Thresholds {
+		if t.Kind == k {
+			return t
+		}
+	}
+	return ThresholdView{Kind: k}
 }
 
 // OfKind is the view with only the Tasks of Kind k. Each Hub tab shows one Kind.
@@ -404,7 +431,7 @@ func (r *Record) view() TaskView {
 		ID: r.ID, Kind: r.Kind, Title: r.Title, Repo: r.RepoLabel,
 		Stage: r.Stage.String(), StageKey: r.Stage.Key(), Group: r.Group().String(),
 		Flag: string(r.Flag), FlagDetail: r.FlagDetail, Outcome: string(r.Outcome),
-		OverCap: r.OverCap, Worktree: r.Worktree, Since: r.StageSince,
+		Worktree: r.Worktree, Since: r.StageSince,
 		Live: r.Job == JobWorker, Tab: r.WindowID != "", Skill: r.Overrides["skill"],
 		WorktreeNote: r.worktreeNote(),
 	}

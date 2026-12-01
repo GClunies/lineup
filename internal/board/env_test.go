@@ -150,7 +150,7 @@ func newWorkEnv(t *testing.T, workspaces ...linear.Workspace) *workEnv {
 	if workspaces == nil {
 		workspaces = []linear.Workspace{{ID: "w1", Name: "acme", URLKey: "acme"}, {ID: "w2", Name: "Globex", URLKey: "globex"}}
 	}
-	e.m = New(scheduler.BoardView{Cap: 5}, Options{
+	e.m = New(scheduler.BoardView{Thresholds: builds(0, 5)}, Options{
 		Client: e.sched,
 		Open:   func(u string) error { e.opened = append(e.opened, u); return nil },
 		Repos: func(kind string) []string {

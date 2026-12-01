@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/gclunies/lineup/internal/lifecycle"
 	"github.com/gclunies/lineup/internal/scheduler"
 )
 
@@ -221,15 +222,16 @@ func TestTheSkillCarriesThroughTheRepoPicker(t *testing.T) {
 	}
 }
 
-// fullCapStart starts ENG-9 with the keys while the WIP cap is full, so the
-// add fails and the cap prompt opens. It returns the add that failed.
-func fullCapStart(t *testing.T, keys ...string) (*workEnv, scheduler.Request) {
+// overThresholdStart starts ENG-9 with the keys at the build threshold, so
+// the add fails and the footer asks to start anyway. It returns the add that
+// failed.
+func overThresholdStart(t *testing.T, keys ...string) (*workEnv, scheduler.Request) {
 	t.Helper()
 	e := startEnv(t, "kit:test-first")
-	e.sched.errs["add"] = errors.New(capFull)
+	e.sched.errs["add"] = &lifecycle.OverThresholdError{Kind: lifecycle.ThresholdBuild, Count: 5, Threshold: 5}
 	e.press(keys...)
-	if !strings.Contains(e.m.footer(), "wip cap full: start once over the cap (o) or raise the cap to 6 (c)?") {
-		t.Fatalf("%v: footer %q, want the cap prompt", keys, e.m.footer())
+	if !strings.Contains(e.m.footer(), "6 build Tasks, threshold 5. Start anyway? (y/n)") {
+		t.Fatalf("%v: footer %q, want the threshold question", keys, e.m.footer())
 	}
 	return e, lastAdd(t, e)
 }
@@ -266,14 +268,15 @@ func TestARepoPickedThatIsNotSetUpStartsNothing(t *testing.T) {
 	}
 }
 
-func TestTheCapPromptSendsTheAddAgainOverTheCap(t *testing.T) {
+// y sends the add again with the yes (PROD-LIFE-003).
+func TestAYesSendsTheAddAgainPastTheThreshold(t *testing.T) {
 	for _, keys := range [][]string{{"s", "enter"}, {"s", "down", "enter"}} {
-		e, failed := fullCapStart(t, keys...)
-		e.press("o")
+		e, failed := overThresholdStart(t, keys...)
+		e.press("y")
 		want := failed
-		want.OverCap = true
+		want.OverThreshold = true
 		if got := e.sched.ops(); !slices.Equal(got, []string{"add", "add"}) {
-			t.Fatalf("%v: ops = %v, want the add, then the add over the cap", keys, got)
+			t.Fatalf("%v: ops = %v, want the add, then the add with the yes", keys, got)
 		}
 		if last := lastAdd(t, e); !reflect.DeepEqual(last, want) {
 			t.Fatalf("%v: second add = %+v, want %+v", keys, last, want)
@@ -281,25 +284,14 @@ func TestTheCapPromptSendsTheAddAgainOverTheCap(t *testing.T) {
 	}
 }
 
-func TestRaisingTheCapSendsTheAddAgain(t *testing.T) {
-	e, failed := fullCapStart(t, "s", "down", "enter")
-	e.press("c")
-	if got := e.sched.ops(); !slices.Equal(got, []string{"add", "cap", "add"}) {
-		t.Fatalf("ops = %v, want the add, the cap, then the add again", got)
-	}
-	if c := e.sched.calls[1]; c.N != 6 {
-		t.Fatalf("cap = %+v, want 6", c)
-	}
-	if last := lastAdd(t, e); !reflect.DeepEqual(last, failed) {
-		t.Fatalf("second add = %+v, want %+v", last, failed)
-	}
-}
-
-func TestAnyOtherKeyCancelsTheCapPrompt(t *testing.T) {
-	e, _ := fullCapStart(t, "s", "enter")
-	e.press("esc")
-	if e.m.mode != modeNormal || !slices.Equal(e.sched.ops(), []string{"add"}) {
-		t.Fatalf("mode %d, ops %v, want the keys back and no other op", e.m.mode, e.sched.ops())
+// n, esc, or any other key starts nothing and says so.
+func TestANoStartsNothingPastTheThreshold(t *testing.T) {
+	for _, k := range []string{"n", "esc", "c"} {
+		e, _ := overThresholdStart(t, "s", "enter")
+		e.press(k)
+		if e.m.mode != modeNormal || !slices.Equal(e.sched.ops(), []string{"add"}) || e.m.status != "start cancelled" {
+			t.Fatalf("%s: mode %d, ops %v, status %q, want the keys back, no other op, and start cancelled", k, e.m.mode, e.sched.ops(), e.m.status)
+		}
 	}
 }
 

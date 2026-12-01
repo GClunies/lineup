@@ -34,7 +34,6 @@ var clientCommands = map[string]func(c scheduler.Client, args []string, out io.W
 	"ask":     cmdAsk,
 	"qa":      cmdQA,
 	"set":     cmdSet,
-	"cap":     cmdCap,
 	"rerun":   cmdRerun,
 	"open":    cmdOpen,
 	"merge":   simple("merge"),
@@ -57,9 +56,9 @@ func parse(name, usage string, args []string, setup func(*flag.FlagSet)) (*flag.
 // starts it. Its flags can come before or after the Issue or the text.
 func cmdAdd(c scheduler.Client, args []string, out io.Writer) error {
 	req := scheduler.Request{Op: "add"}
-	fs, err := parse("add", "[--over-cap] [--set key=value]... <ISSUE> | --repo <repo> \"<text>\"", args, func(fs *flag.FlagSet) {
+	fs, err := parse("add", "[--over-threshold] [--set key=value]... <ISSUE> | --repo <repo> \"<text>\"", args, func(fs *flag.FlagSet) {
 		fs.StringVar(&req.Repo, "repo", "", "the Repo: a folder name such as data, an owner/repo key, or a path")
-		fs.BoolVar(&req.OverCap, "over-cap", false, "start once over the WIP cap; only with the user's yes")
+		fs.BoolVar(&req.OverThreshold, "over-threshold", false, "start past the build threshold; only with the user's yes")
 		fs.Func("set", "override configuration for the Task, for example skill=pr-explain; repeat it for each key", func(s string) error {
 			k, v, ok := strings.Cut(s, "=")
 			if !ok || k == "" {
@@ -240,11 +239,13 @@ func cmdReviews(c scheduler.Client, args []string, out io.Writer) error {
 	if v.Paused {
 		fmt.Fprintln(out, "Reviews paused: no fill starts a review until lineup reviews resume.")
 	}
-	if v.Slots > 0 {
-		fmt.Fprintf(out, "Reviews: %d/%d started\n", v.Started, v.Slots)
+	if v.Threshold > 0 {
+		fmt.Fprintf(out, "Reviews: %d/%d started\n", v.Started, v.Threshold)
+	} else {
+		fmt.Fprintf(out, "Reviews: %d started\n", v.Started)
 	}
 	for _, q := range v.Queues {
-		fmt.Fprintf(out, "Q: %s  %d/%d started\n", q.Name, len(q.Started), q.Slots)
+		fmt.Fprintf(out, "Q: %s  %d started\n", q.Name, len(q.Started))
 		tw := tabwriter.NewWriter(out, 0, 2, 2, ' ', 0)
 		for _, t := range q.Started {
 			fmt.Fprintf(tw, "  %s\t%s\t%s\n", t.ID, t.Stage, t.Title)
@@ -317,11 +318,9 @@ func cmdLs(c scheduler.Client, args []string, out io.Writer) error {
 	if asJSON {
 		return json.NewEncoder(out).Encode(v)
 	}
-	fmt.Fprintf(out, "WIP %d/%d", v.Started, v.Cap)
-	if v.OverCap > 0 {
-		fmt.Fprintf(out, " +%d over", v.OverCap)
+	if counts := thresholdCounts(v); counts != "" {
+		fmt.Fprintln(out, counts)
 	}
-	fmt.Fprintln(out)
 	tw := tabwriter.NewWriter(out, 0, 2, 2, ' ', 0)
 	for _, t := range v.Tasks {
 		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\n", t.ID, t.Group, t.Stage, t.Repo, t.Title, t.Note)
@@ -453,15 +452,16 @@ func cmdSet(c scheduler.Client, args []string, out io.Writer) error {
 	return c.Do(scheduler.Request{Op: "set", Task: args[0], Key: k, Value: v}, nil)
 }
 
-func cmdCap(c scheduler.Client, args []string, out io.Writer) error {
-	var n int
-	if len(args) != 1 {
-		return fmt.Errorf("%w: lineup cap <n>", errUsage)
+// thresholdCounts joins the count of each kind that has a threshold, for
+// example build 4/5 · review 1/3.
+func thresholdCounts(v scheduler.BoardView) string {
+	var counts []string
+	for _, t := range v.Thresholds {
+		if t.Threshold > 0 {
+			counts = append(counts, t.String())
+		}
 	}
-	if _, err := fmt.Sscan(args[0], &n); err != nil {
-		return fmt.Errorf("%w: lineup cap <n>", errUsage)
-	}
-	return c.Do(scheduler.Request{Op: "cap", N: n}, nil)
+	return strings.Join(counts, " · ")
 }
 
 func cmdRerun(c scheduler.Client, args []string, out io.Writer) error {

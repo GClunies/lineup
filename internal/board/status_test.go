@@ -39,7 +39,7 @@ func show(m Model, v scheduler.BoardView) Model {
 
 // needing is a view with n build Tasks that need the user.
 func needing(n int) scheduler.BoardView {
-	v := scheduler.BoardView{Cap: 5}
+	v := scheduler.BoardView{Thresholds: builds(0, 5)}
 	for i := 1; i <= n; i++ {
 		t := tv(fmt.Sprintf("ENG-%d", 700+i), lifecycle.Working, "data", "Backfill events", "question", time.Minute)
 		t.Flag, t.Group = "question", "Needs you"
@@ -88,7 +88,7 @@ func TestTheBoardReportsTheBuildTasksThatNeedYouAtStart(t *testing.T) {
 		want int
 	}{
 		{"two build Tasks need the user", fixture(), 2},
-		{"no Task needs the user", scheduler.BoardView{Cap: 5}, 0},
+		{"no Task needs the user", scheduler.BoardView{Thresholds: builds(0, 5)}, 0},
 	} {
 		log := &statusLog{}
 		m := New(c.v, Options{Client: &fakeClient{}, Status: log.record})
@@ -202,7 +202,7 @@ func TestTheBoardDoesNotReportTheReviewTasksThatNeedYou(t *testing.T) {
 // come from Update itself.
 func TestTheBoardReportsInTheOrderOfTheViews(t *testing.T) {
 	log := &statusLog{}
-	m := New(scheduler.BoardView{Cap: 5}, Options{Client: &fakeClient{}, Status: log.record})
+	m := New(scheduler.BoardView{Thresholds: builds(0, 5)}, Options{Client: &fakeClient{}, Status: log.record})
 	for _, n := range []int{1, 3, 0, 2, 2, 5} {
 		m = feed(m, boardMsg(needing(n)))
 	}

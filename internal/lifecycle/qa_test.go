@@ -13,7 +13,7 @@ var (
 )
 
 func qaIn(stage Stage) (*Board, *Task) {
-	b := NewBoard(1)
+	b := NewBoard(nil)
 	t := b.AddQA("QA-T", policy, qaNow, qaDeadline)
 	t.Stage = stage
 	return b, t
@@ -21,8 +21,8 @@ func qaIn(stage Stage) (*Board, *Task) {
 
 func TestAQATaskStartsInQAWaitingDueNow(t *testing.T) {
 	b, task := qaIn(QAWaiting)
-	if task.Kind != KindQA || task.NextCheck != qaNow || task.Deadline != qaDeadline || b.Started() != 0 {
-		t.Fatalf("task %+v, %d started", task, b.Started())
+	if task.Kind != KindQA || task.NextCheck != qaNow || task.Deadline != qaDeadline || b.Count(ThresholdQA) != 0 {
+		t.Fatalf("task %+v, qa %d", task, b.Count(ThresholdQA))
 	}
 }
 
@@ -120,33 +120,33 @@ func TestAFlaggedQATaskStartsNoCheck(t *testing.T) {
 	}
 }
 
-// PROD-QA-007: full slots hold a due check, and a user's rerun passes them.
-func TestQASlotsHoldADueCheck(t *testing.T) {
-	b := NewBoard(1)
-	b.QASlots = 1
+// PROD-QA-007: the qa threshold holds a due check, and a user's rerun passes it.
+func TestTheQAThresholdHoldsADueCheck(t *testing.T) {
+	b := NewBoard(Thresholds{ThresholdQA: 1})
 	first := b.AddQA("QA-A", policy, qaNow, qaDeadline)
 	second := b.AddQA("QA-B", policy, qaNow, qaDeadline)
 	if _, err := b.Apply(first.ID, QADue{}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := b.Apply(second.ID, QADue{}); !errors.Is(err, ErrQASlotsFull) || second.Stage != QAWaiting {
-		t.Fatalf("err %v stage %s, want ErrQASlotsFull and QA waiting", err, second.Stage)
+	var over *OverThresholdError
+	if _, err := b.Apply(second.ID, QADue{}); !errors.As(err, &over) || *over != (OverThresholdError{ThresholdQA, 1, 1}) || second.Stage != QAWaiting {
+		t.Fatalf("err %v stage %s, want qa 1/1 and QA waiting", err, second.Stage)
 	}
 	if _, err := b.Apply(second.ID, Rerun{Verifying}); err != nil || second.Stage != Verifying {
-		t.Fatalf("err %v stage %s, want a rerun past the slots", err, second.Stage)
+		t.Fatalf("err %v stage %s, want a rerun past the threshold", err, second.Stage)
 	}
 }
 
-func TestNoQASlotsMeansNoCap(t *testing.T) {
-	b := NewBoard(1)
+func TestNoQAThresholdHoldsNoCheck(t *testing.T) {
+	b := NewBoard(nil)
 	for _, id := range []string{"QA-A", "QA-B", "QA-C"} {
 		b.AddQA(id, policy, qaNow, qaDeadline)
 		if _, err := b.Apply(id, QADue{}); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if b.QAChecking() != 3 {
-		t.Fatalf("%d checking, want 3", b.QAChecking())
+	if b.Count(ThresholdQA) != 3 {
+		t.Fatalf("qa %d, want 3", b.Count(ThresholdQA))
 	}
 }
 

@@ -25,7 +25,7 @@ import (
 func exampleBoard() Model {
 	stopped := tv("AH-63", lifecycle.Working, "lineup", "setup and brainstorming session", "stopped", 24*time.Hour)
 	stopped.Flag, stopped.Group = "stopped", "Needs you"
-	m := newModel(&fakeClient{}, scheduler.BoardView{Cap: 5, Started: 2, Tasks: []scheduler.TaskView{
+	m := newModel(&fakeClient{}, scheduler.BoardView{Thresholds: builds(2, 5), Tasks: []scheduler.TaskView{
 		stopped,
 		tv("AH-64", lifecycle.Working, "lineup", "Start a sessions to explore the ideas and UI here", "", 5*time.Hour),
 	}})
@@ -60,7 +60,7 @@ func TestEachRowShowsItsStatusWordInItsOwnColumn(t *testing.T) {
 // has no age, no Repo, and no skill, so the word ends the row.
 func statusOf(t *testing.T, task scheduler.TaskView) string {
 	t.Helper()
-	l := strings.TrimSpace(lineOf(t, viewAt(newModel(&fakeClient{}, scheduler.BoardView{Cap: 5, Tasks: []scheduler.TaskView{task}}), 100), task.ID))
+	l := strings.TrimSpace(lineOf(t, viewAt(newModel(&fakeClient{}, scheduler.BoardView{Thresholds: builds(0, 5), Tasks: []scheduler.TaskView{task}}), 100), task.ID))
 	fields := regexp.MustCompile(`\s{2,}`).Split(l, -1)
 	return fields[len(fields)-1]
 }
@@ -154,7 +154,7 @@ func TestTheStripShowsTheSelectedRowsTitleAndFacts(t *testing.T) {
 func TestTheStripNamesThePROnceAndShowsTheNote(t *testing.T) {
 	review := tv("ENG-801", lifecycle.InReview, "data-platform", "Rate limit the login endpoint", "#4636 ✗ changes requested · 2 open threads", 5*time.Hour)
 	review.PRNumber = 4636
-	m := newModel(&fakeClient{}, scheduler.BoardView{Cap: 5, Tasks: []scheduler.TaskView{review}})
+	m := newModel(&fakeClient{}, scheduler.BoardView{Thresholds: builds(0, 5), Tasks: []scheduler.TaskView{review}})
 	m.sel = "ENG-801"
 	if got := strip(m, 100); len(got) < 3 || got[2] != " ENG-801 · In review · data-platform · #4636 ✗ changes requested · 2 open threads" {
 		t.Errorf("strip %q, want the ID, the Stage, the Repo, and the note, which names the PR", got)
@@ -194,7 +194,7 @@ func TestOnAHeadingTheStripCountsTheRows(t *testing.T) {
 }
 
 func TestWithNoRowTheStripShowsTheRuleAndTheHints(t *testing.T) {
-	m := newModel(&fakeClient{}, scheduler.BoardView{Cap: 5})
+	m := newModel(&fakeClient{}, scheduler.BoardView{Thresholds: builds(0, 5)})
 	got := strip(m, 60)
 	if len(got) != 2 || got[0] != " "+strings.Repeat("─", 59) || !strings.HasSuffix(got[1], "? all keys") {
 		t.Errorf("strip %q, want the rule and the hints", got)
@@ -333,7 +333,7 @@ func TestARowShowsItsTitleAsOneLineWithNoURL(t *testing.T) {
 	adHoc := tv("AH-64", lifecycle.Working, "lineup", "Start a sessions to explore the ideas and UI here:\n- https:/", "", 5*time.Hour)
 	issue := mineIssue("ENG-900", "unstarted", 2)
 	issue.Title = "Read the notes at https://x.com/abc\nand more"
-	m := feed(newModel(&fakeClient{}, scheduler.BoardView{Cap: 5, Tasks: []scheduler.TaskView{adHoc}}),
+	m := feed(newModel(&fakeClient{}, scheduler.BoardView{Thresholds: builds(0, 5), Tasks: []scheduler.TaskView{adHoc}}),
 		mineIssuesMsg{ws: linear.Workspace{ID: "w1", Name: "Crexi"}, live: true, issues: []linear.Issue{issue}})
 	for id, want := range map[string]string{"AH-64": "Start a sessions to explore the ideas and UI here", "ENG-900": "Read the notes at"} {
 		m.sel = id
@@ -361,7 +361,7 @@ func TestARowOffScreenDoesNotWidenTheStatusColumn(t *testing.T) {
 	for i := 1; i <= 40; i++ {
 		mine = append(mine, mineIssue(fmt.Sprintf("PD-%d", i), "unstarted", 2))
 	}
-	m := newModel(&fakeClient{}, scheduler.BoardView{Cap: 5, Tasks: []scheduler.TaskView{shipped("PD-714")}})
+	m := newModel(&fakeClient{}, scheduler.BoardView{Thresholds: builds(0, 5), Tasks: []scheduler.TaskView{shipped("PD-714")}})
 	m.lay = newSections(config.Board{Order: []string{"Needs you", "Backlog", "Team", "Up next", "Working", "Waiting", "Done", "Follow-up"}})
 	m = feed(m, mineIssuesMsg{ws: acme, live: true, issues: mine})
 	m.sel = "PD-1"
@@ -396,7 +396,7 @@ func issueBoard(teamRepos func(string) []string) Model {
 	team.Title, team.Unblocked = "Pipeline: Lambda Container Execution", true
 	snowcap := github.OwnIssue{Issue: github.Issue{Repo: "datacoves/snowcap", Number: 101,
 		Title: "Docs generator: make docs drops pages and links", State: "OPEN"}}
-	m := newModel(&fakeClient{}, scheduler.BoardView{Cap: 5, Started: 1, Tasks: []scheduler.TaskView{draft}})
+	m := newModel(&fakeClient{}, scheduler.BoardView{Thresholds: builds(1, 5), Tasks: []scheduler.TaskView{draft}})
 	m.opts.Teams, m.opts.TeamRepos = []string{"PD"}, teamRepos
 	return feed(m, mineIssuesMsg{ws: acme, live: true, issues: []linear.Issue{upNext}},
 		mineIssuesMsg{ws: acme, live: true, team: true, issues: []linear.Issue{team}},
@@ -468,7 +468,7 @@ func TestAColumnThatNoRowFillsTakesNoCells(t *testing.T) {
 	own := func(n int) github.OwnIssue {
 		return github.OwnIssue{Issue: github.Issue{Repo: "datacoves/snowcap", Number: n, Title: fmt.Sprintf("Docs page %d", n), State: "OPEN"}}
 	}
-	m := feed(newModel(&fakeClient{}, scheduler.BoardView{Cap: 5}), mineGitHubMsg{issues: []github.OwnIssue{own(101), own(102)}})
+	m := feed(newModel(&fakeClient{}, scheduler.BoardView{Thresholds: builds(0, 5)}), mineGitHubMsg{issues: []github.OwnIssue{own(101), own(102)}})
 	out := viewAt(m, 100)
 	for _, id := range []string{"snowcap#101", "snowcap#102"} {
 		if l := lineOf(t, out, id); !strings.HasSuffix(strings.TrimRight(l, " "), "up next  snowcap") {

@@ -288,7 +288,7 @@ func TestARepoIsSetUpByItsOwnTable(t *testing.T) {
 	t.Setenv("HOME", home)
 	app := gitCheckout(t, filepath.Join(home, "code", "acme", "app"), "git@github.com:acme/app.git")
 	api := gitCheckout(t, filepath.Join(home, "code", "acme", "api"), "git@github.com:acme/api.git")
-	p := configPort{cfg: loadConfig(t, "roots = [\"~/code\"]\n\n[repos.\"acme/*\"]\nwip_cap = 2\n\n[repos.\"Acme/App\"]\n")}
+	p := configPort{cfg: loadConfig(t, "roots = [\"~/code\"]\n\n[repos.\"acme/*\"]\npoll_interval = \"2s\"\n\n[repos.\"Acme/App\"]\n")}
 	for repo, want := range map[string]bool{app: true, api: false} {
 		if key, ok := p.SetUp(repo); ok != want || key != "acme/"+filepath.Base(repo) {
 			t.Errorf("SetUp(%s) = %q %v, want %v", repo, key, ok, want)
@@ -361,7 +361,6 @@ author_team = ["umbrella/platform"]
 review_requested = "@me"
 include_regex = "DATA-"
 exclude_regex = "WIP"
-slots = 1
 
 [[review.queues]]
 name = "platform"
@@ -374,12 +373,12 @@ exclude_regex = "HLESS-"
 		t.Fatal(err)
 	}
 	want := []scheduler.Queue{
-		{Name: "My teammates", Slots: 1, Filter: github.Filter{Base: github.QueuePRs, Repo: []string{"umbrella/data"}, AuthorTeam: []string{"umbrella/platform"},
+		{Name: "My teammates", Filter: github.Filter{Base: github.QueuePRs, Repo: []string{"umbrella/data"}, AuthorTeam: []string{"umbrella/platform"},
 			ReviewRequested: "@me", IncludeRegex: "DATA-", ExcludeRegex: "WIP"}},
-		{Name: "platform", Slots: 3, Filter: github.Filter{Base: github.QueuePRs, Author: []string{"hopper"}, Label: []string{"needs-review"}, ExcludeRegex: "HLESS-"}},
+		{Name: "platform", Filter: github.Filter{Base: github.QueuePRs, Author: []string{"hopper"}, Label: []string{"needs-review"}, ExcludeRegex: "HLESS-"}},
 	}
 	if got := reviewQueues(cfg); !reflect.DeepEqual(got, want) {
-		t.Errorf("reviewQueues =\n%+v\nwant\n%+v, the second with the default 3 slots", got, want)
+		t.Errorf("reviewQueues =\n%+v\nwant\n%+v", got, want)
 	}
 }
 

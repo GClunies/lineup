@@ -74,12 +74,14 @@ func waitingQA() scheduler.TaskView {
 func TestLineupLsListsAQATask(t *testing.T) {
 	build := scheduler.TaskView{ID: "ENG-12", Kind: lifecycle.KindBuild, Title: "Add billing model", Repo: "data",
 		Stage: "Done", StageKey: "done", Group: "Done", Note: "#7 merged"}
-	c, _ := fakeScheduler(t, map[string]scheduler.Response{"ls": dataReply(t, scheduler.BoardView{Cap: 5, Tasks: []scheduler.TaskView{build, waitingQA()}})})
+	c, _ := fakeScheduler(t, map[string]scheduler.Response{"ls": dataReply(t, scheduler.BoardView{Thresholds: []scheduler.ThresholdView{{Kind: lifecycle.ThresholdProjects},
+		{Kind: lifecycle.ThresholdBuild, Threshold: 5}, {Kind: lifecycle.ThresholdReview, Count: 1, Threshold: 3}, {Kind: lifecycle.ThresholdQA}},
+		Tasks: []scheduler.TaskView{build, waitingQA()}})})
 	var out bytes.Buffer
 	if err := cmdLs(c, nil, &out); err != nil {
 		t.Fatal(err)
 	}
-	want := "WIP 0/5\n" +
+	want := "build 0/5 · review 1/3\n" +
 		"ENG-12     Done     Done        data  Add billing model  #7 merged\n" +
 		"QA-ENG-12  Waiting  QA waiting  data  Add billing model  next check Nov 25 03:00: the DAG has not run\n"
 	if out.String() != want {

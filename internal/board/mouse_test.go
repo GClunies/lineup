@@ -1,7 +1,6 @@
 package board
 
 import (
-	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -184,21 +183,31 @@ func TestATappedCloseAsksYesOrNoByTap(t *testing.T) {
 	}
 }
 
-// The skill picker takes keys, so the cap choice opens as a menu only when
-// the user uses the mouse again before the add fails.
-func TestAStartAtAFullCapAsksByTapAfterTheMouse(t *testing.T) {
-	e := startEnv(t)
-	e.sched.errs["add"] = errors.New(capFull)
-	e.press("s")
-	m, cmd := press(e.m, "enter")
-	m = run(wheel(m, tea.MouseButtonWheelDown), cmd)
-	if !shows(m, "start once over the cap") {
-		t.Fatalf("no cap choice to tap:\n%s", ansi.Strip(m.View()))
-	}
-	m, cmd = tap(t, m, "start once over the cap")
-	run(m, cmd)
-	if last := e.sched.calls[len(e.sched.calls)-1]; last.Op != "add" || !last.OverCap || last.Issue != "ENG-9" {
-		t.Fatalf("last call = %+v, want the add of ENG-9 over the cap", last)
+// The skill picker takes keys, so the threshold question opens as a menu
+// only when the user uses the mouse again before the add fails
+// (PROD-BOARD-014).
+func TestAStartPastAThresholdAsksByTapAfterTheMouse(t *testing.T) {
+	for _, c := range []struct {
+		tap string
+		yes bool
+	}{{"start anyway", true}, {"do not start", false}} {
+		e := startEnv(t)
+		e.sched.errs["add"] = &lifecycle.OverThresholdError{Kind: lifecycle.ThresholdBuild, Count: 5, Threshold: 5}
+		e.press("s")
+		m, cmd := press(e.m, "enter")
+		m = run(wheel(m, tea.MouseButtonWheelDown), cmd)
+		if !shows(m, "6 build Tasks, threshold 5. Start anyway?") || !shows(m, "start anyway") || !shows(m, "do not start") {
+			t.Fatalf("no threshold question to tap:\n%s", ansi.Strip(m.View()))
+		}
+		m, cmd = tap(t, m, c.tap)
+		m = run(m, cmd)
+		last := e.sched.calls[len(e.sched.calls)-1]
+		if c.yes && (len(e.sched.calls) != 2 || !last.OverThreshold || last.Issue != "ENG-9") {
+			t.Fatalf("%s: calls = %+v, want the add of ENG-9 with the yes", c.tap, e.sched.calls)
+		}
+		if !c.yes && (len(e.sched.calls) != 1 || m.status != "start cancelled") {
+			t.Fatalf("%s: calls = %+v, status %q, want no other add", c.tap, e.sched.calls, m.status)
+		}
 	}
 }
 

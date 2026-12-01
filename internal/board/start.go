@@ -159,8 +159,8 @@ func (m Model) startTask(r issueRow, repo, skill string) tea.Cmd {
 	}
 }
 
-// add sends the add of a start. Its opMsg keeps the add, so that the cap
-// prompt can send it again.
+// add sends the add of a start. Its opMsg keeps the add, so that the
+// threshold question can send it again.
 func (m Model) add(req scheduler.Request) tea.Cmd {
 	c := m.client
 	return func() tea.Msg {

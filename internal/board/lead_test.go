@@ -21,7 +21,7 @@ func TestTheBoardListsALeadInTheGroupOfItsStage(t *testing.T) {
 	} {
 		task := tv("LEAD-1", c.st, "api", "Billing", "", time.Hour)
 		task.Kind = lifecycle.KindLead
-		m := openAll(newModel(&fakeClient{}, scheduler.BoardView{Cap: 5, Tasks: []scheduler.TaskView{task}}))
+		m := openAll(newModel(&fakeClient{}, scheduler.BoardView{Thresholds: builds(0, 5), Tasks: []scheduler.TaskView{task}}))
 		out := screen(m)
 		if headingCount(out, c.group) != 1 {
 			t.Errorf("%s: want LEAD-1 in %s:\n%s", c.st, c.group, out)

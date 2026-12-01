@@ -92,8 +92,9 @@ func windowStart(lines []string, h int) int {
 func windowAt(sel, n, h int) int { return max(min(sel-h/2, n-h), 0) }
 
 // header shows lineup and its alerts at the left, and the live state at the
-// right. A narrow header drops the live state from the start, and it always
-// keeps the WIP cap.
+// right. The live state ends with the count of each kind that has a
+// threshold, pink past the threshold. A narrow header drops the other live
+// items from the start, and it always keeps the counts (PROD-BOARD-009).
 func (m Model) header() string {
 	left := " " + bold.Render("lineup")
 	if m.board.ReviewsPaused {
@@ -106,15 +107,20 @@ func (m Model) header() string {
 	if n := inGroup(m.board.OfKind(lifecycle.KindReview).Tasks, lifecycle.GroupNeedsYou); n > 0 {
 		live = append(live, fmt.Sprintf("+%d in reviews", n))
 	}
-	wip := fmt.Sprintf("WIP %d/%d", m.board.Started, m.board.Cap)
-	if m.board.OverCap > 0 {
-		wip += bad.Render(fmt.Sprintf(" +%d over", m.board.OverCap))
+	live = append(live, fmt.Sprintf("%d done since yesterday", m.doneSinceYesterday()))
+	var counts []string
+	for _, t := range m.board.Thresholds {
+		switch {
+		case t.Over():
+			counts = append(counts, bad.Render(t.String()))
+		case t.Threshold > 0:
+			counts = append(counts, t.String())
+		}
 	}
-	live = append(live, fmt.Sprintf("%d done since yesterday", m.doneSinceYesterday()), wip)
 	for {
-		right := strings.Join(live, dim.Render(" · "))
+		right := strings.Join(append(slices.Clone(live), counts...), dim.Render(" · "))
 		gap := m.width - lipgloss.Width(left) - lipgloss.Width(right)
-		if gap >= 2 || len(live) == 1 {
+		if gap >= 2 || len(live) == 0 || len(counts) == 0 && len(live) == 1 {
 			return ansi.Truncate(left+strings.Repeat(" ", max(gap, 2))+right, m.width, "…")
 		}
 		live = live[1:]
@@ -183,8 +189,8 @@ func (m Model) modeFooter() string {
 		s = " promote " + bold.Render(m.box.promote) + " to Linear" + dim.Render("   type to filter  up/down move  enter promote  esc cancel")
 	case modeConfirm:
 		s = bad.Render(" " + m.pendingAsk + "? (y/n)")
-	case modeCap:
-		s = bad.Render(fmt.Sprintf(" wip cap full: start once over the cap (o) or raise the cap to %d (c)?", m.board.Cap+1))
+	case modeThreshold:
+		s = bad.Render(" " + m.pendingOver.Question() + " (y/n)")
 	case modeNormal:
 		switch {
 		case len(m.menu.items) > 0:

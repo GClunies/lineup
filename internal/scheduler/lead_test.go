@@ -183,16 +183,16 @@ func TestALeadsQuestionWaitsForTheUser(t *testing.T) {
 	}
 }
 
-// A Lead takes no WIP slot (PROD-PROJ-006).
-func TestALeadNeverCountsTowardTheCap(t *testing.T) {
+// The build threshold does not count a Lead (PROD-LIFE-003).
+func TestALeadNeverCountsTowardTheBuildThreshold(t *testing.T) {
 	h := newHarness(t, filepath.Join(t.TempDir(), "state.db"), nil)
-	h.do(Request{Op: "cap", N: 1})
+	h.do(Request{Op: "threshold", Key: "build", N: 1})
 	h.shape("Billing", "")
-	if v := h.do(Request{Op: "add", Issue: "ENG-1"}).(TaskView); v.Stage != "Working" || v.OverCap {
+	if v := h.do(Request{Op: "add", Issue: "ENG-1"}).(TaskView); v.Stage != "Working" {
 		t.Fatalf("a build Task beside a Lead = %+v", v)
 	}
-	if b := h.do(Request{Op: "ls"}).(BoardView); b.Started != 1 {
-		t.Fatalf("started = %d, want only the build Task", b.Started)
+	if b := h.do(Request{Op: "ls"}).(BoardView); b.Threshold(lifecycle.ThresholdBuild).Count != 1 {
+		t.Fatalf("build = %+v, want only the build Task", b.Threshold(lifecycle.ThresholdBuild))
 	}
 }
 

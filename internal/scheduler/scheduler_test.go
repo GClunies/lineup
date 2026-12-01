@@ -892,7 +892,7 @@ func newHarness(t *testing.T, dbPath string, seed func(*store.Store), opts ...fu
 	}
 	d := Deps{
 		Rex: h.rex, GitHub: h.gh, Worktrees: h.wt, Harness: h.hn, Tracker: h.tr, Config: fakeConfig{},
-		Store: st, DefaultCap: 5, PollInterval: 20 * time.Millisecond, StateHome: h.stateHome,
+		Store: st, Thresholds: lifecycle.Thresholds{lifecycle.ThresholdBuild: 5}, PollInterval: 20 * time.Millisecond, StateHome: h.stateHome,
 	}
 	for _, o := range opts {
 		o(&d)
@@ -1294,16 +1294,19 @@ func TestThePollOpPollsNow(t *testing.T) {
 	eventually(t, "a poll of ENG-1's branch", polled)
 }
 
-// A full WIP cap refuses an add, and the refused add leaves nothing: no Task,
-// no event, and no number of the ad hoc counter.
-func TestAnAddWithTheWIPCapFullFailsAndLeavesNothing(t *testing.T) {
+// An add at the build threshold asks first, and the add that asks leaves
+// nothing: no Task, no event, and no number of the ad hoc counter. The add
+// with the yes starts (PROD-LIFE-003).
+func TestAnAddAtTheBuildThresholdAsksAndLeavesNothing(t *testing.T) {
 	h := newHarness(t, filepath.Join(t.TempDir(), "state.db"), nil)
-	h.do(Request{Op: "cap", N: 1})
+	h.do(Request{Op: "threshold", Key: "build", N: 1})
 	h.do(Request{Op: "add", Issue: "ENG-1"})
 	adHoc := Request{Op: "add", Repo: "web", Text: "Fix map tooltip"}
 	for _, req := range []Request{{Op: "add", Issue: "ENG-2"}, adHoc} {
-		if _, err := h.s.Handle(context.Background(), req); err == nil || err.Error() != "wip cap full" {
-			t.Fatalf("add %+v over the cap: err = %v, want wip cap full", req, err)
+		_, err := h.s.Handle(context.Background(), req)
+		var over *lifecycle.OverThresholdError
+		if !errors.As(err, &over) || err.Error() != "over threshold: build 1/1" {
+			t.Fatalf("add %+v at the threshold: err = %v, want over threshold: build 1/1", req, err)
 		}
 	}
 	if ids := boardIDs(h.do(Request{Op: "ls"}).(BoardView)); !slices.Equal(ids, []string{"ENG-1"}) {
@@ -1320,15 +1323,14 @@ func TestAnAddWithTheWIPCapFullFailsAndLeavesNothing(t *testing.T) {
 		t.Fatalf("events of the refused add = %v, %v, want none", events, err)
 	}
 
-	adHoc.OverCap = true
+	adHoc.OverThreshold = true
 	v := h.do(adHoc).(TaskView)
-	if v.ID != "AH-1" || v.Stage != "Working" || !v.OverCap {
-		t.Fatalf("over-cap add = %+v, want ah-1 started in Working over the cap", v)
+	if v.ID != "AH-1" || v.Stage != "Working" {
+		t.Fatalf("add with the yes = %+v, want AH-1 started in Working", v)
 	}
 	h.waitTab("wt lineup/ah-1-fix-map-tooltip")
-	b := h.do(Request{Op: "ls"}).(BoardView)
-	if b.Started != 2 || b.OverCap != 1 || b.Cap != 1 {
-		t.Fatalf("board = %d started, %d over, cap %d", b.Started, b.OverCap, b.Cap)
+	if b := h.do(Request{Op: "ls"}).(BoardView).Threshold(lifecycle.ThresholdBuild); b.Count != 2 || b.Threshold != 1 {
+		t.Fatalf("build %d/%d, want 2/1", b.Count, b.Threshold)
 	}
 }
 

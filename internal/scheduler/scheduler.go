@@ -31,19 +31,15 @@ type Deps struct {
 	Tracker   Tracker
 	Config    Config
 	// LocalIssues is the Local Tracker's folder. nil holds no Issues.
-	LocalIssues  LocalIssues
-	Store        *store.Store
-	DefaultCap   int
+	LocalIssues LocalIssues
+	Store       *store.Store
+	// Thresholds are the counts that a start past asks first, from
+	// [thresholds] (ARCH-LIFE-005). A kind that is missing has none.
+	Thresholds   lifecycle.Thresholds
 	PollInterval time.Duration
 	// Queues are the review queues that each full poll fills, in the order
 	// that they pick PRs.
 	Queues []Queue
-	// Slots is how many review Tasks of all queues together can be started at
-	// one time. 0 sets no shared cap.
-	Slots int
-	// QASlots is how many QA Tasks can be in Verifying at one time. 0 sets
-	// no cap (PROD-QA-007).
-	QASlots int
 	// StateHome is the XDG state folder. A review Worker gets it as
 	// XDG_STATE_HOME, so the Scheduler finds pr-review's record where the
 	// Worker writes it.
@@ -117,19 +113,10 @@ func New(d Deps) (*Scheduler, error) {
 		d.Log = slog.Default()
 	}
 	s := &Scheduler{
-		d: d, inbox: make(chan func()), board: lifecycle.NewBoard(d.DefaultCap),
+		d: d, inbox: make(chan func()), board: lifecycle.NewBoard(d.Thresholds),
 		recs: map[string]*Record{}, lanes: map[string]chan func(context.Context){},
 		watchers: map[chan BoardView]struct{}{}, orphans: map[string][]orphan{},
 		repoLocks: map[string]*sync.Mutex{}, sideChecks: map[string]bool{}, fixing: map[string]bool{},
-	}
-	s.board.SharedSlots, s.board.QASlots = d.Slots, d.QASlots
-	for _, q := range d.Queues {
-		s.board.Slots[q.Name] = q.Slots
-	}
-	if v, err := d.Store.Setting("wip_cap"); err != nil {
-		return nil, err
-	} else if v != "" {
-		s.board.Cap, _ = strconv.Atoi(v)
 	}
 	paused, err := d.Store.Setting(pausedKey)
 	if err != nil {
@@ -1190,7 +1177,10 @@ const doneShownFor = 7 * 24 * time.Hour
 const doneCountedFor = 48 * time.Hour
 
 func (s *Scheduler) view() BoardView {
-	v := BoardView{Cap: s.board.Cap, Started: s.board.Started(), OverCap: s.board.OverCap(), ReviewsPaused: s.paused, Skips: s.skips}
+	v := BoardView{ReviewsPaused: s.paused, Skips: s.skips}
+	for _, k := range lifecycle.ThresholdKinds {
+		v.Thresholds = append(v.Thresholds, ThresholdView{Kind: k, Count: s.board.Count(k), Threshold: s.board.Thresholds[k]})
+	}
 	for _, r := range s.list() {
 		if r.Stage == lifecycle.Done && r.Outcome != lifecycle.OutcomeRemoved && s.now().Sub(r.StageSince) < doneCountedFor {
 			v.Done = append(v.Done, r.StageSince)

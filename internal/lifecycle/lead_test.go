@@ -6,15 +6,16 @@ import (
 )
 
 func leadIn(stage Stage) (*Board, *Task) {
-	b := NewBoard(1)
+	b := NewBoard(nil)
 	t, _ := b.AddLead("LEAD-1")
 	t.Stage = stage
 	return b, t
 }
 
-// PROD-PROJ-002: a Lead starts in Shaping, and it takes no WIP slot.
-func TestALeadStartsInShapingAndTakesNoSlot(t *testing.T) {
-	b := NewBoard(1)
+// PROD-PROJ-002: a Lead starts in Shaping, and the build threshold does not
+// count it (PROD-LIFE-003).
+func TestALeadStartsInShapingOutsideTheBuildCount(t *testing.T) {
+	b := NewBoard(Thresholds{ThresholdBuild: 1})
 	b.Add("T", policy, false)
 	task, effects := b.AddLead("LEAD-1")
 	if task.Kind != KindLead || task.Stage != Shaping || task.Group() != GroupWorking {
@@ -23,11 +24,11 @@ func TestALeadStartsInShapingAndTakesNoSlot(t *testing.T) {
 	if want := []Effect{PromptWorker{Shaping}}; !reflect.DeepEqual(effects, want) {
 		t.Fatalf("effects %#v, want %#v", effects, want)
 	}
-	if b.Started() != 1 {
-		t.Fatalf("%d started, want only the build Task", b.Started())
+	if n := b.Count(ThresholdBuild); n != 1 {
+		t.Fatalf("build %d, want only the build Task", n)
 	}
-	if _, _, err := b.Add("T2", policy, false); err == nil {
-		t.Fatal("the Lead freed a WIP slot")
+	if _, _, err := b.Add("T2", policy, false); !overThreshold(err, ThresholdBuild) {
+		t.Fatalf("add past the build threshold = %v, want over threshold", err)
 	}
 }
 

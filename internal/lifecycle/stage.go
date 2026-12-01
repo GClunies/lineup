@@ -143,8 +143,9 @@ func (s Stage) Owner() Owner { return stages[s].owner }
 
 func (s Stage) Agent() bool { return stages[s].owner == OwnerAgent }
 
-// Started reports whether a Task in the Stage has started: it counts toward
-// the WIP cap for a build Task, and toward its queue's slots for a review Task.
+// Started reports whether a Task in the Stage has started: a started build
+// Task counts toward the build threshold, and a started queue review toward
+// the review threshold.
 func (s Stage) Started() bool { return s != Done }
 
 // MarshalText saves the Stage by its key, so that the store does not depend on

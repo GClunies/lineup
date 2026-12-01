@@ -46,9 +46,11 @@ const usage = `usage: lineup [command]
                                needs for a build Task, then restart the Scheduler.
                                --defaults writes what repo detect lists in init
 
-  lineup add [--over-cap] [--set key=value]... <ISSUE> | --repo <repo> "<text>"
+  lineup add [--over-threshold] [--set key=value]... <ISSUE> | --repo <repo> "<text>"
                                start a Task for an Issue (ENG-614, owner/repo#12, LOCAL-7,
-                               or HOD-3), or for the text in the Repo
+                               or HOD-3), or for the text in the Repo. Past the build
+                               threshold it fails with over threshold, and
+                               --over-threshold starts it anyway
   lineup shape <project> [--repo <repo>]
                                start the Lead of a Linear Project, by its name, ID, or URL.
                                The Lead grills you, then writes the Brief and the Issues.
@@ -75,7 +77,6 @@ const usage = `usage: lineup [command]
   lineup qa <task> pass "<summary>" | fail "<findings>"
                                a QA Worker's verdict on the merged change
   lineup set <task> key=value  override configuration, for example model=claude-opus-5-5
-  lineup cap <n>               set the WIP cap
   lineup rerun <task> <stage>  type the Stage's prompt into the Worker again, for example for ci_debug
   lineup open <task>           focus the Task's tab, or restore its closed Worker
   lineup merge <task>

@@ -12,7 +12,7 @@ import (
 var policy = Policy{Budgets: Budgets{CIDebug: 3, Responding: 3}}
 
 func taskIn(stage Stage) (*Board, *Task) {
-	b := NewBoard(5)
+	b := NewBoard(Thresholds{ThresholdBuild: 5})
 	t, _, _ := b.Add("T", policy, false)
 	t.Stage = stage
 	return b, t
@@ -161,45 +161,46 @@ func TestAnOldTaskKeepsItsGateAndTheOldRules(t *testing.T) {
 }
 
 func TestAnAddStartsABuildTaskInWorking(t *testing.T) {
-	b := NewBoard(5)
+	b := NewBoard(Thresholds{ThresholdBuild: 5})
 	task, effects, err := b.Add("T", policy, false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if task.Stage != Working || task.Kind != KindBuild || b.Tasks["T"] != task || b.Started() != 1 {
-		t.Fatalf("task %+v, %d started, want a started build Task in Working on the Board", task, b.Started())
+	if task.Stage != Working || task.Kind != KindBuild || b.Tasks["T"] != task || b.Count(ThresholdBuild) != 1 {
+		t.Fatalf("task %+v, build %d, want a started build Task in Working on the Board", task, b.Count(ThresholdBuild))
 	}
 	if want := []Effect{TrackerStatus{"started"}, PromptWorker{Working}}; !reflect.DeepEqual(effects, want) {
 		t.Fatalf("effects = %#v, want %#v", effects, want)
 	}
 }
 
-func TestWIPCap(t *testing.T) {
-	b := NewBoard(1)
+// PROD-LIFE-003: an add at the build threshold asks, and the user's yes starts it.
+func TestAnAddAtTheBuildThresholdAsksOnce(t *testing.T) {
+	b := NewBoard(Thresholds{ThresholdBuild: 1})
 	b.Add("A", policy, false)
-	if task, effects, err := b.Add("B", policy, false); !errors.Is(err, ErrWIPCapFull) || task != nil || effects != nil {
-		t.Fatalf("add over cap: task %v, effects %v, err %v, want ErrWIPCapFull", task, effects, err)
+	task, effects, err := b.Add("B", policy, false)
+	var over *OverThresholdError
+	if !errors.As(err, &over) || *over != (OverThresholdError{ThresholdBuild, 1, 1}) || task != nil || effects != nil {
+		t.Fatalf("add at the threshold: task %v, effects %v, err %#v, want build 1/1", task, effects, err)
 	}
-	if _, ok := b.Tasks["B"]; ok || b.Started() != 1 {
-		t.Fatalf("the refused add put B on the Board: %d started", b.Started())
+	if err.Error() != "over threshold: build 1/1" || over.Question() != "2 build Tasks, threshold 1. Start anyway?" {
+		t.Fatalf("error %q question %q", err, over.Question())
+	}
+	if _, ok := b.Tasks["B"]; ok || b.Count(ThresholdBuild) != 1 {
+		t.Fatalf("the refused add put B on the Board: build %d", b.Count(ThresholdBuild))
 	}
 	second, _, err := b.Add("B", policy, true)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if second.Stage != Working || !second.OverCap || b.OverCap() != 1 {
-		t.Fatalf("over-cap add: stage %s, over cap %v, board %d", second.Stage, second.OverCap, b.OverCap())
+	if err != nil || second.Stage != Working || b.Count(ThresholdBuild) != 2 {
+		t.Fatalf("add with the yes: %+v err %v, build %d", second, err, b.Count(ThresholdBuild))
 	}
 }
 
-func TestAnAddUnderCapIsNotRecordedAsOverCap(t *testing.T) {
-	b := NewBoard(2)
-	task, _, err := b.Add("A", policy, true)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if task.OverCap {
-		t.Fatal("an add with room under the cap was recorded as over the cap")
+func TestNoBuildThresholdRefusesNoAdd(t *testing.T) {
+	b := NewBoard(nil)
+	for _, id := range []string{"A", "B", "C"} {
+		if _, _, err := b.Add(id, policy, false); err != nil {
+			t.Fatalf("add %s: %v", id, err)
+		}
 	}
 }
 
@@ -458,7 +459,7 @@ func TestABudgetSpentOnAReviewEdgeStaysUntilTheUserActs(t *testing.T) {
 var userPolicy = Policy{Budgets: Budgets{CIDebug: 3, Responding: 3, ReviewCycles: 1}, Bar: userBar}
 
 func userTaskIn(stage Stage) (*Board, *Task) {
-	b := NewBoard(5)
+	b := NewBoard(Thresholds{ThresholdBuild: 5})
 	t, _, _ := b.Add("T", userPolicy, false)
 	t.Stage = stage
 	return b, t
@@ -511,7 +512,7 @@ func TestBotThreadsOnAPassingScoreSpendAReviewCycle(t *testing.T) {
 	five := 5
 	p := userPolicy
 	p.Bar.Bot = greptile(4)
-	b := NewBoard(5)
+	b := NewBoard(Thresholds{ThresholdBuild: 5})
 	task, _, _ := b.Add("T", p, false)
 	task.Stage = CIRunning
 	b.Apply("T", threads(&five, Thread{Bot: true}))
@@ -535,7 +536,7 @@ func TestUnreadThreadsStartARespondingRound(t *testing.T) {
 	five := 5
 	p := userPolicy
 	p.Bar.Bot = greptile(4)
-	b := NewBoard(5)
+	b := NewBoard(Thresholds{ThresholdBuild: 5})
 	task, _, _ := b.Add("T", p, false)
 	task.Stage = CIRunning
 	over := threads(&five, Thread{Bot: true})
@@ -657,7 +658,7 @@ func TestAReviewCycleLeavesPeoplesCommentsNew(t *testing.T) {
 	four, five := 4, 5
 	p := userPolicy
 	p.Bar.Bot = greptile(5)
-	b := NewBoard(5)
+	b := NewBoard(Thresholds{ThresholdBuild: 5})
 	task, _, _ := b.Add("T", p, false)
 	task.Stage = CIRunning
 	low := comments(1)
@@ -778,7 +779,7 @@ var gated = Policy{
 }
 
 func gatedIn(stage Stage) (*Board, *Task) {
-	b := NewBoard(5)
+	b := NewBoard(Thresholds{ThresholdBuild: 5})
 	t, _, _ := b.Add("T", gated, false)
 	t.Stage = stage
 	return b, t
