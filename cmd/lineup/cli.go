@@ -28,6 +28,7 @@ var clientCommands = map[string]func(c scheduler.Client, args []string, out io.W
 	"ls":      cmdLs,
 	"ready":   cmdReady,
 	"show":    cmdShow,
+	"stats":   cmdStats,
 	"decide":  cmdDecide,
 	"steer":   cmdSteer,
 	"ask":     cmdAsk,

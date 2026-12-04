@@ -40,6 +40,8 @@ type Request struct {
 	URL string `json:"url,omitempty"`
 	// Usage asks ls for each Task's usage.
 	Usage bool `json:"usage,omitempty"`
+	// Stats is what a stats op counts.
+	Stats *StatsQuery `json:"stats,omitempty"`
 }
 
 type Response struct {
@@ -173,12 +175,14 @@ func (s *Scheduler) Handle(ctx context.Context, req Request) (any, error) {
 		})
 		if req.Usage {
 			for i, u := range s.d.Harness.Usage(ctx, ws) {
-				v.Tasks[i].Usage = u
+				v.Tasks[i].Usage = u.Total()
 			}
 		}
 		return v, nil
 	case "show":
 		return s.show(ctx, req.Task)
+	case "stats":
+		return s.stats(ctx, req.Stats)
 	case "add":
 		return s.add(ctx, req)
 	case "next-id":
@@ -361,7 +365,7 @@ func (s *Scheduler) show(ctx context.Context, id string) (TaskDetail, error) {
 	if err != nil {
 		return d, err
 	}
-	d.Usage = s.d.Harness.Usage(ctx, []WorkerSpec{w})[0]
+	d.Usage = s.d.Harness.Usage(ctx, []WorkerSpec{w})[0].Total()
 	if build != "" {
 		switch files, err := s.d.Worktrees.Changed(ctx, build); {
 		case err == nil:

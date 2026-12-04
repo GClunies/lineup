@@ -57,6 +57,11 @@ const usage = `usage: lineup [command]
   lineup ls [--json]           list the Tasks
   lineup ready                 name each Task whose PR is ready to land
   lineup show [--json] <task>
+  lineup stats [--by day|week|month] [--since <duration or date>]
+         [--repo <owner>/<repo>] [--kind build|review|qa] [--json]
+                               print, for each day of the last 7 days, the Tasks started
+                               and Done, the PRs merged, the tokens, and the agent time.
+                               --since takes 30d, 2w, 36h, or a date such as 2026-11-01
   lineup decide [--json]       list the Tasks that need you, with your choices for each
   lineup decide <task> <choice> ["<text>"]
                                do one of those choices, for example lineup decide ENG-34 close

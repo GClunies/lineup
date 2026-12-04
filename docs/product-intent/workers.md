@@ -65,3 +65,15 @@ lineup opens a Worker's side pane at each start and restore of the Worker. At it
 ## PROD-WORKER-016: `lineup show` lists the files that a build Task changed
 
 `lineup show <task>` lists the files that the worktree of a build Task changed since it left the default branch. The list holds committed changes, uncommitted changes, and new files that git does not ignore. `lineup show --json` gives the list in `files`. A review Task, a QA Task, and a Task with no worktree list no files.
+
+## PROD-WORKER-017: `lineup stats` sums what the Workers spent and produced
+
+`lineup stats` prints a row for each day of the last 7 days, then a total. Each row counts the Tasks started, the Tasks Done, and the PRs that build Tasks merged. It also sums the input, output, cache write, and cache read tokens, and the agent time, that the Workers spent on that day. `--by week` gives a row for each week from Monday, and `--by month` a row for each month. `--json` prints the same data.
+
+## PROD-WORKER-018: `lineup stats` counts the Tasks of a window, a Repo, or a Kind
+
+`--since` starts the window at 00:00 of a day. `--since 30d` covers today and the 29 days before it, and `--since 2w` covers 14 days. `--since 36h` starts on the day 36 hours ago, and `--since 2026-11-01` starts on that date. `--repo <owner>/<repo>` and `--kind build`, `review`, or `qa` count only the Tasks of that Repo or that Kind. Done and archived Tasks count too.
+
+## PROD-WORKER-019: `lineup stats` names the Tasks whose usage it cannot read
+
+A Task whose usage is unknown counts in the Task columns of `lineup stats` and adds no tokens and no agent time. `lineup stats` names how many such Tasks it skipped, and `--json` gives the count as `usage_unknown`.

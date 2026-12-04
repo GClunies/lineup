@@ -38,9 +38,8 @@ func usageBoard(t *testing.T) *harness {
 	h.do(Request{Op: "add", Issue: "ENG-2"})
 	var conv string
 	h.s.call(func() { conv = h.s.recs["ENG-1"].Conversation })
-	u := spent
 	h.hn.mu.Lock()
-	h.hn.usage, h.hn.usageCalls = map[string]*Usage{conv: &u}, 0
+	h.hn.usage, h.hn.usageCalls = map[string]DailyUsage{conv: {"2026-11-20": spent}}, 0
 	h.hn.mu.Unlock()
 	return h
 }

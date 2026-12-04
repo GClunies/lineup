@@ -61,3 +61,9 @@ A Worker keeps the model and the effort of the Stage that it starts in: Working 
 
 Because: Claude caches a conversation for one model only, so a switch at a handoff makes the next request write the whole context to the cache again.
 Not: `/model` or `/effort` typed at a handoff, which also saves the value as the user's default for new sessions; a resume with a new `--model` at each handoff, which pays the same cache write.
+
+## ARCH-HARNESS-011: The usage read splits the usage by local day
+
+The adapter gives a Task's usage for each day in the Scheduler's time zone. The tokens of a message count on the day of its first entry, and the time of a turn counts on the day of its `turn_duration` entry. `lineup stats` reads the usage only of the Tasks that were not Done before its window starts.
+
+Because: The conversation files of every Task together can hold more than a gigabyte, so a read of all of them makes each `lineup stats` slow.
