@@ -1,0 +1,204 @@
+internal/harness/claude/claude_test.go
+  s_9f9241b6b9622f::t_198ea409227a82 723
+  s_9f9241b6b9622f::t_16c8407e2f6b2b 724-726
+  s_9f9241b6b9622f::t_03921d37fcaa7e 181,274-275,318,329,362,367,611,727-754
+cmd/lineup/decide.go
+  s_9f9241b6b9622f::t_6d1e7fc9a97eae 90-91
+  s_9f9241b6b9622f::t_6c9d2e1c4b09e2 54,57-67
+  s_26662839693a70::t_c6420e4f345753 51-53,68-69
+internal/board/board_test.go
+  s_9f9241b6b9622f::t_e76a629e365393 944-948
+  s_9f9241b6b9622f::t_c43081e8401e8a 29-32,43-47,148-149,361,406,408-409,903-906,909,914-920,934-943,949-960,978-980
+cmd/lineup/decide_test.go
+  s_9f9241b6b9622f::t_b4355d63f47792 295-297
+  s_9f9241b6b9622f::t_b69ea040512c92 301
+  s_9f9241b6b9622f::t_b3858f742696d3 298-300
+  s_9f9241b6b9622f::t_bf40eabe7cb478 302-304
+  s_9f9241b6b9622f::t_4930dfd6e224b5 54-55,61,123-125,149,239,305-308
+cmd/lineup/cli.go
+  s_9f9241b6b9622f::t_c1407ab8646ff7 29
+  s_26662839693a70::t_afaf645b32b4e7 12,27-28,30-48,101,103,112-125,213-217,219-224,227,246-247,250,256-257,339-408,549-564,668-670,672-682,685
+internal/scheduler/scheduler.go
+  s_9f9241b6b9622f::t_c4cf7231890590 1060
+  s_9f9241b6b9622f::t_6af94e333e73cc 90-92,1196-1198
+docs/architecture-intent/lifecycle.md
+  s_9f9241b6b9622f::t_b3085f5b4bbc63 49
+  s_9f9241b6b9622f::t_c7518767d77f23 29
+internal/lifecycle/stage.go
+  s_9f9241b6b9622f::t_3e5e33f9c656c2 212-215
+  s_9f9241b6b9622f::t_ce88407887a50f 158
+internal/lifecycle/board.go
+  s_9f9241b6b9622f::t_ad56bbcbca658d 485-492
+  s_9f9241b6b9622f::t_eb2eeee9ce13f7 475
+  s_9f9241b6b9622f::t_4c9a16056a95b7 497,499
+  s_9f9241b6b9622f::t_10fe0029df7097 522
+  s_9f9241b6b9622f::t_6fd42fd992663e 151-156,283,286-289
+cmd/lineup/agent/CLAUDE.md
+  s_9f9241b6b9622f::t_acecb30630a522 28,35,87,89,97,230
+cmd/lineup/close_test.go
+  s_9f9241b6b9622f::t_afb9037ff06ec7 6-7,35-66
+cmd/lineup/hub.go
+  s_9f9241b6b9622f::t_fb25e0857df7aa 659
+cmd/lineup/hub_test.go
+  s_9f9241b6b9622f::t_7900b7a684f2e1 256-257,342-357
+cmd/lineup/main.go
+  s_9f9241b6b9622f::t_de5775c010e3dc 65-68,72-75,79-83,92-93,106-107
+cmd/lineup/review_test.go
+  s_9f9241b6b9622f::t_cc228d933118a7 189,258-291,395-487
+cmd/lineup/rex/lineup.lua
+  s_9f9241b6b9622f::t_6600e6277b60fe 12,17,97-101,236,273,289-291,321-344,472-504
+cmd/lineup/rexactions_test.go
+  s_9f9241b6b9622f::t_3f01abf2011ad9 4,13,109-133
+cmd/lineup/stats.go
+  s_9f9241b6b9622f::t_86eb9f0f997b01 1-111
+cmd/lineup/stats_test.go
+  s_9f9241b6b9622f::t_12827a95ee2469 1-118
+cmd/lineup/statusline_test.go
+  s_9f9241b6b9622f::t_bbe176cbd32ebe 1-56
+cmd/lineup/wire.go
+  s_9f9241b6b9622f::t_d26a0160311d2b 118-121,418,425,436-437,440-444,679,726-731
+docs/architecture-intent/harness.md
+  s_9f9241b6b9622f::t_d36f51f55fe400 64-76
+docs/architecture-intent/qa.md
+  s_9f9241b6b9622f::t_9d0797e1788fa1 20
+docs/architecture-intent/reviews.md
+  s_9f9241b6b9622f::t_cff8ab39910670 14,17
+docs/architecture-intent/rex.md
+  s_9f9241b6b9622f::t_29575eb796be5c 7,23,62
+docs/architecture-intent/structure.md
+  s_9f9241b6b9622f::t_e7c389c018df10 48
+docs/plans/review-side-pane-browser.md
+  s_9f9241b6b9622f::t_9a395b16a967e5 1-113
+docs/product-intent/board.md
+  s_9f9241b6b9622f::t_aaf2fe8f82a21c 27,39,67,124-135
+docs/product-intent/lifecycle.md
+  s_9f9241b6b9622f::t_b03ff4930fec34 15,55
+docs/product-intent/orchestrator.md
+  s_9f9241b6b9622f::t_a374cde9c3ccec 23,47
+docs/product-intent/palette.md
+  s_9f9241b6b9622f::t_7cc75ab135f293 7,19,23,40-43
+docs/product-intent/reviews.md
+  s_9f9241b6b9622f::t_cde5d05e7c6ea5 84-87
+docs/product-intent/tabs.md
+  s_9f9241b6b9622f::t_ec2c98cd9c1a28 84-87
+docs/product-intent/workers.md
+  s_9f9241b6b9622f::t_18290a119d181e 71-83
+internal/board/capture.go
+  s_9f9241b6b9622f::t_7d6bfc286de93b 433-435
+internal/board/filter_test.go
+  s_9f9241b6b9622f::t_ea4af081c6fca9 95-96
+internal/board/github.go
+  s_9f9241b6b9622f::t_5811ae73ce5f3c 4,62-63,65-67
+internal/board/groups.go
+  s_9f9241b6b9622f::t_ced581d953e9a5 4-5,7,11-12,14-15,18-19,25-27,73-255
+internal/board/issuekind.go
+  s_9f9241b6b9622f::t_355893cb2c76cd 37,41,45
+internal/board/issues.go
+  s_9f9241b6b9622f::t_387cd96b1d3bc4 287-300
+internal/board/lead_test.go
+  s_9f9241b6b9622f::t_5c48cb2820529c 4-5,10-12,17-23,34,44-86
+internal/board/mark_test.go
+  s_9f9241b6b9622f::t_3f73d03f1043d0 1-314
+internal/board/model.go
+  s_9f9241b6b9622f::t_f0ec1e516de59f 42-47,75-77,110-112,132,135-138,144-145,169-170,177,191,198-199,232-235,256,265,272-276,278,283,287,289-291,293,300-302,305-306,310,326-327,334,341,348,352-359,377,419-422,490-491,494-496,508-512,524-525,529-530,532-534,612-619,633-634,637,639-645,647-648,667,756-759,770-771
+internal/board/mouse.go
+  s_9f9241b6b9622f::t_70e8f2b4ff4da5 179,186-187
+internal/board/project_test.go
+  s_9f9241b6b9622f::t_ae9d79a077ca86 1-427
+internal/board/run.go
+  s_9f9241b6b9622f::t_9dc5676e4eca37 61-65
+internal/board/start.go
+  s_9f9241b6b9622f::t_d0f948ab54a695 5,14,18-21,29,33,37-54,70,76-81,84-87,110,127-128,137-143,146,156-216,218-242,244-249,254-258,264-269,271,274-275,279-311,316-317,322,324-326,360-364,376
+internal/board/start_test.go
+  s_9f9241b6b9622f::t_bb6eaf0caf6c37 225-250
+internal/board/testdata/rapid/TestTheProjectViewListsTheRowsOfTheTaskView/TestTheProjectViewListsTheRowsOfTheTaskView-20261204141419-22596.fail
+  s_9f9241b6b9622f::t_a12fb3bd204526 1-52
+internal/board/testdata/rapid/TestTheProjectViewListsTheRowsOfTheTaskView/TestTheProjectViewListsTheRowsOfTheTaskView-20261204141533-35638.fail
+  s_9f9241b6b9622f::t_f48e3452031130 1-94
+internal/board/view.go
+  s_9f9241b6b9622f::t_7cbb53fd683a05 94-98,100,111-116,163-164,191-194,259,266,294,328,333-335,348-350,352-361,373-379,502-503,563-564,566-568,627-649,652-674,678-686,689-692,718,721,725-728,740,745,829,838-839
+internal/harness/claude/claude.go
+  s_9f9241b6b9622f::t_2db2f5937cfcdf 221-222,240,266-270,361,365
+internal/harness/claude/testdata/usage/projects/-repo/c3.jsonl
+  s_9f9241b6b9622f::t_e43659e67c3a17 1-6
+internal/harness/claude/usage.go
+  s_9f9241b6b9622f::t_b8912a3ed52f8c 13-14,34-36,47-54,56,58,63,74-75,77,82,84-87,89-99,103-104,128-129,136,138-143,145-146
+internal/harness/claude/usage_test.go
+  s_9f9241b6b9622f::t_20b61822bddfd6 4,11,13,17,20-34,63,68-79
+internal/lifecycle/property_test.go
+  s_9f9241b6b9622f::t_b6cfecbbc90757 66-68,74-75,105-107,189,199-202,205,207-212,215-218,224,227,238,272,469-471,478-487
+internal/lifecycle/qa_test.go
+  s_9f9241b6b9622f::t_c393b28ad7f377 123-125,133-135,137-163
+internal/lifecycle/review_test.go
+  s_9f9241b6b9622f::t_46cd47c2abaa57 12,64-65,67,73-75,77,81-84,86-88,91-95,100,103-106,108-109,115,124,143,148-149
+internal/lifecycle/threshold.go
+  s_9f9241b6b9622f::t_6cd3b2ffd4db0f 47
+internal/rex/client.go
+  s_9f9241b6b9622f::t_a7a2cfa4e6b3ab 286-303
+internal/rex/integration_test.go
+  s_9f9241b6b9622f::t_97bf2dd3128596 203-223
+internal/scheduler/api.go
+  s_9f9241b6b9622f::t_0f640079b5a1f0 13,36-38,45-46,49-54,191,197-198,208,215-216,241-248,319-327,347-373,414-447,469
+internal/scheduler/client.go
+  s_9f9241b6b9622f::t_b7dc33fc7ffb46 5,16-20,23,28-32
+internal/scheduler/close_test.go
+  s_9f9241b6b9622f::t_a8aaee36585ce1 1-158
+internal/scheduler/lead_test.go
+  s_9f9241b6b9622f::t_8452d8402fb2de 238-254
+internal/scheduler/ports.go
+  s_9f9241b6b9622f::t_f857be0b8dc47f 54-55,235-239,301-303
+internal/scheduler/qa.go
+  s_9f9241b6b9622f::t_26d88dcdcf727d 78-80,96
+internal/scheduler/qa_test.go
+  s_9f9241b6b9622f::t_ffa4c92d36db9e 66-74,148-149,286-288,297,299-304,309-311,324-356
+internal/scheduler/queue.go
+  s_9f9241b6b9622f::t_df037d2593c2c8 137,143-145,245-248,279,294-296,306-308,311-312,315-339,359-360,376-378,382,391-414,421-422,453,458-465
+internal/scheduler/queue_test.go
+  s_9f9241b6b9622f::t_7a17e6669585e8 5,34,36,54-57,59,61-62,64-67,71,75,79-83,87,91,94,97,100,104,107,111-112,115,119,123-125,127,131,135,138,143-144,149-150,166,190-236,530-621
+internal/scheduler/record.go
+  s_9f9241b6b9622f::t_7ba789a2712017 121-138,262,305-328,338-339,343-344,362-363,387-390,500-503
+internal/scheduler/review.go
+  s_9f9241b6b9622f::t_cf79ec0edf16e3 107-112,147,171-172,179,194-196,204,208-209
+internal/scheduler/review_test.go
+  s_9f9241b6b9622f::t_e94417d442c5b7 701-704,710,714-738,759-760
+internal/scheduler/scheduler_test.go
+  s_9f9241b6b9622f::t_378bf5937725eb 224-240,430-431,435,450-452,711,729,739
+internal/scheduler/side.go
+  s_9f9241b6b9622f::t_70cf96dd5af301 42,44,50-55
+internal/scheduler/skip_test.go
+  s_9f9241b6b9622f::t_a3c8fd5f78d1b9 69
+internal/scheduler/stats.go
+  s_9f9241b6b9622f::t_bab598ee88d7df 1-145
+internal/scheduler/stats_test.go
+  s_9f9241b6b9622f::t_2377adca9a4349 1-148
+internal/scheduler/statusline_test.go
+  s_9f9241b6b9622f::t_46dbd3cd2de5a0 1-139
+internal/scheduler/usage_test.go
+  s_9f9241b6b9622f::t_5395a26ef3933f 42
+internal/board/view_test.go
+  s_9f9241b6b9622f::t_efaaef83cfa9d9 228,235-266,314-315,327
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "b8ff48c02e89c77abd1069e393682e5b80aecfcd",
+  "prompts": {},
+  "sessions": {
+    "s_26662839693a70": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02bf683b-3672-4d56-b5a2-cb38dd99ad7b",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    },
+    "s_9f9241b6b9622f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "da579de7-0430-488d-8089-912a0a335810",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
