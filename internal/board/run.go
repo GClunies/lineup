@@ -58,11 +58,11 @@ func Toast(w io.Writer, text string) error {
 	return err
 }
 
-// Status tells the terminal how many build Tasks need the user. It writes the
-// root record of the Program Status Protocol (OSC 7501). A count above 0
-// writes a blocked record whose message names the count, and Rex marks the tab
-// while the record stands. A count of 0 clears the record. Rex drops a blocked
-// record when the Board exits.
+// Status tells the terminal how many build Tasks, QA Tasks, and Leads need the
+// user (PROD-BOARD-018). It writes the root record of the Program Status
+// Protocol (OSC 7501). A count above 0 writes a blocked record whose message
+// names the count, and Rex marks the tab while the record stands. A count of
+// 0 clears the record. Rex drops a blocked record when the Board exits.
 func Status(w io.Writer, n int) error {
 	if n <= 0 {
 		_, err := io.WriteString(w, "\x1b]7501;state=clear\x1b\\")

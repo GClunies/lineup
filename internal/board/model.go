@@ -40,11 +40,12 @@ type Options struct {
 	// reaches Done, and for the free slot hint. A build Task in Needs you gets
 	// no toast, because Status reports it. A review Task gives no alert.
 	Notify func(text string)
-	// Status reports how many build Tasks are in Needs you. It fires once at
-	// start. It fires again when the set of those Tasks changes: a Task joins
-	// or leaves the group, or a Task in it changes its Stage or its flag. Init
-	// and Update call it, so the reports keep the order of the views. It must
-	// not block. A nil Status reports nothing.
+	// Status reports how many build Tasks, QA Tasks, and Leads are in Needs
+	// you (PROD-BOARD-018). It fires once at start. It fires again when the
+	// set of those Tasks changes: a Task joins or leaves the group, or a Task
+	// in it changes its Stage or its flag. Init and Update call it, so the
+	// reports keep the order of the views. It must not block. A nil Status
+	// reports nothing.
 	Status func(n int)
 	// Open opens a URL. The default runs `open`.
 	Open func(url string) error
@@ -125,7 +126,7 @@ type Model struct {
 	client Client
 
 	board   scheduler.BoardView
-	tasks   []scheduler.TaskView // the build Tasks, in group order
+	tasks   []scheduler.TaskView // the Task rows, in group order
 	issues  []issueRow           // the Issue rows of the work view, in group order
 	sel     string               // the ID of the selected Task or Issue row, or a heading's key
 	lay     sections             // the order of the sections, and which are closed or hidden
@@ -166,7 +167,7 @@ type Model struct {
 	want       string          // the row to select once it loads, such as a new local Issue
 
 	alerted  map[string]string // Task ID to the Attention that last toasted
-	reported map[string]string // Task ID to the Attention of each build or QA Task in Needs you that the last Status report counted
+	reported map[string]string // Task ID to the Attention of each build Task, QA Task, and Lead in Needs you that the last Status report counted
 }
 
 // New builds a Model that paints from the given view.
@@ -373,7 +374,7 @@ func (m Model) current() (scheduler.TaskView, bool) {
 	return scheduler.TaskView{}, false
 }
 
-// Init reports the build Tasks that need the user, loads the Issue rows, and
+// Init reports the Tasks that need the user, loads the Issue rows, and
 // fetches them again every minute.
 func (m Model) Init() tea.Cmd {
 	m.sendStatus()
@@ -721,10 +722,10 @@ func (m Model) toasts(v scheduler.BoardView) tea.Cmd {
 	}
 }
 
-// needsYouNow maps the ID of each build Task and QA Task of v in Needs you
-// to its Attention, which holds the Stage and the flag (PROD-BOARD-018). A
-// Task that changes its reason is a new entry, even when the count stays the
-// same.
+// needsYouNow maps the ID of each build Task, QA Task, and Lead of v in
+// Needs you to its Attention, which holds the Stage and the flag
+// (PROD-BOARD-018). A Task that changes its reason is a new entry, even when
+// the count stays the same.
 func needsYouNow(v scheduler.BoardView) map[string]string {
 	now := map[string]string{}
 	for _, t := range v.Tasks {
@@ -735,8 +736,8 @@ func needsYouNow(v scheduler.BoardView) map[string]string {
 	return now
 }
 
-// sendStatus gives Status the count of the build Tasks and QA Tasks in Needs
-// you that the last report named. Init and Update call it themselves, not through a command.
+// sendStatus gives Status the count of the build Tasks, QA Tasks, and Leads
+// in Needs you that the last report named. Init and Update call it themselves, not through a command.
 // Bubbletea runs each command on its own goroutine, so two reports in a row can
 // reach the terminal in the wrong order, and the record then keeps the older
 // count.

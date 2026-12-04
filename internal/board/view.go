@@ -153,8 +153,8 @@ func (m Model) doneSinceYesterday() int {
 
 func inNeedsYou(t scheduler.TaskView) bool { return t.Group == lifecycle.GroupNeedsYou.String() }
 
-// onBoard reports whether the Board lists the Task: a build Task or a QA
-// Task, and never a review Task (PROD-BOARD-001).
+// onBoard reports whether the Board lists the Task: a build Task, a QA Task,
+// or a Lead, and never a review Task (PROD-BOARD-001).
 func onBoard(t scheduler.TaskView) bool { return t.Kind != lifecycle.KindReview }
 
 // footer is the mode's footer. A config problem adds its own line above it.
