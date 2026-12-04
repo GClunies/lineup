@@ -107,6 +107,12 @@ func (m Model) header() string {
 	if n := inGroup(m.board.OfKind(lifecycle.KindReview).Tasks, lifecycle.GroupNeedsYou); n > 0 {
 		live = append(live, fmt.Sprintf("+%d in reviews", n))
 	}
+	switch n := len(m.board.ReviewsWait); {
+	case n == 1:
+		live = append(live, "1 review waits")
+	case n > 1:
+		live = append(live, fmt.Sprintf("%d reviews wait", n))
+	}
 	live = append(live, fmt.Sprintf("%d done since yesterday", m.doneSinceYesterday()))
 	var counts []string
 	for _, t := range m.board.Thresholds {

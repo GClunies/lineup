@@ -446,6 +446,39 @@ rex.action{
 }
 
 rex.action{
+  name = "lineup_reviews_start",
+  title = "Start Waiting Reviews…",
+  description = "Start the lineup reviews that wait at the review threshold.",
+  category = "Lineup",
+  keywords = "lineup reviews start waiting wait threshold queue",
+  run = function(ctx, args)
+    local wait = board().reviews_wait or {}
+    if #wait == 0 then
+      rex.ui.pick{ title = "No review waits", items = {} }
+      return { waiting = 0 }
+    end
+    -- The question names each PR, and a yes starts exactly those (PROD-REVIEW-020).
+    local names, cmd = {}, { "reviews", "start", "--over-threshold" }
+    for _, w in ipairs(wait) do
+      names[#names + 1] = w.repo:match("[^/]+$") .. "#" .. w.number .. " " .. w.title
+      cmd[#cmd + 1] = w.url
+    end
+    local one = #wait == 1
+    local yes, reason = rex.ui.pick{
+      title = "Start " .. (one and "1 waiting review" or (#wait .. " waiting reviews")) .. " past the review threshold?",
+      items = {
+        { id = "yes", title = one and "Start it" or "Start them", subtitle = table.concat(names, " · ") },
+        { id = "leave", title = one and "Leave it waiting" or "Leave them waiting" },
+      },
+    }
+    if yes ~= "yes" then
+      return { started = false, reason = reason or "left waiting" }
+    end
+    return { started = true, out = lineup(cmd) }
+  end,
+}
+
+rex.action{
   name = "lineup_model",
   title = "Set a Task's Model…",
   description = "Pick the model of a lineup Task's next Worker.",
