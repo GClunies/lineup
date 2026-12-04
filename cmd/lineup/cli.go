@@ -23,26 +23,27 @@ import (
 
 // clientCommands are the commands that call the Scheduler. The Orchestrator uses them.
 var clientCommands = map[string]func(c scheduler.Client, args []string, out io.Writer) error{
-	"add":       cmdAdd,
-	"shape":     cmdShape,
-	"next-id":   cmdNextID,
-	"review":    cmdReview,
-	"reviews":   cmdReviews,
-	"ls":        cmdLs,
-	"ready":     cmdReady,
-	"show":      cmdShow,
-	"stats":     cmdStats,
-	"decide":    cmdDecide,
-	"steer":     cmdSteer,
-	"ask":       cmdAsk,
-	"qa":        cmdQA,
-	"set":       cmdSet,
-	"threshold": cmdThreshold,
-	"rerun":     cmdRerun,
-	"open":      cmdOpen,
-	"merge":     simple("merge"),
-	"close":     cmdClose,
-	"archive":   simple("archive"),
+	"add":        cmdAdd,
+	"shape":      cmdShape,
+	"next-id":    cmdNextID,
+	"review":     cmdReview,
+	"reviews":    cmdReviews,
+	"ls":         cmdLs,
+	"ready":      cmdReady,
+	"show":       cmdShow,
+	"stats":      cmdStats,
+	"decide":     cmdDecide,
+	"steer":      cmdSteer,
+	"ask":        cmdAsk,
+	"statusline": cmdStatusline,
+	"qa":         cmdQA,
+	"set":        cmdSet,
+	"threshold":  cmdThreshold,
+	"rerun":      cmdRerun,
+	"open":       cmdOpen,
+	"merge":      simple("merge"),
+	"close":      cmdClose,
+	"archive":    simple("archive"),
 }
 
 var errUsage = errors.New("usage")
@@ -428,6 +429,22 @@ func cmdAsk(c scheduler.Client, args []string, out io.Writer) error {
 	}
 	fs.Usage()
 	return errUsage
+}
+
+// cmdStatusline prints the status line of the Worker in this folder: its
+// Task, Stage, and Project (PROD-WORKER-017). Claude Code runs it often and
+// shows what it prints, so it waits at most 5 s, half of the refresh, and it
+// prints nothing on any error, for example outside a Worker or with no
+// Scheduler. A busy machine can slow the Scheduler's answer past 1 s.
+func cmdStatusline(c scheduler.Client, args []string, out io.Writer) error {
+	dir, _ := os.Getwd()
+	c.Timeout = 5 * time.Second
+	var line string
+	if err := c.Do(scheduler.Request{Op: "statusline", Block: os.Getenv("REX_BLOCK"), Dir: dir}, &line); err != nil || line == "" {
+		return nil
+	}
+	_, err := fmt.Fprintln(out, line)
+	return err
 }
 
 // cmdQA is the QA Worker's own command. It reports one check: wait sets the
