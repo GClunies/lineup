@@ -81,3 +81,7 @@ With `close_tab = true`, lineup keeps the worktree of a merged build Task for `k
 ## PROD-TABS-020: `lineup close` says why a worktree stays
 
 If lineup cannot remove the worktree of a Task, `lineup close <task>` prints the reason, for example `worktree kept: uncommitted changes in <path>`. The note of the Task on the Board shows the same reason. lineup tries the removal again at each poll.
+
+## PROD-TABS-021: `lineup close` with no ID closes the Task of its tab
+
+`lineup close` with no Task ID closes the Task of the tab where it runs, as `lineup close <task>` does. In a tab of no Task, it closes the Task whose worktree holds the current folder. If no Task or more than one Task matches, the command fails and asks for the Task ID. The close continues after the command's own tab closes, so the tab, the worktree, and the Task all close.

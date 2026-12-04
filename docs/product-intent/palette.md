@@ -37,3 +37,7 @@ Configure lineup… in Rex's palette opens `lineup config` in a new tab of the s
 ## PROD-PALETTE-009: The flags of a Project have their own choices
 
 `threshold` offers Start anyway, then Open the tab. `dependency closed` offers Open the tab. A Lead in Split ready offers Run the Project, then Open the tab. A Lead in Project done offers Close the Lead, then Open the tab. A Lead's question about a Worker offers Answer here, Open the tab, and Open the Worker's tab.
+
+## PROD-PALETTE-010: Close This Task closes the Task of the palette's tab
+
+Close This Task in Rex's palette asks again, then closes the Task of the tab where the user opened the palette, as `lineup close` with no Task ID does.
