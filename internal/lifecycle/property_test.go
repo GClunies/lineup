@@ -179,7 +179,7 @@ func stepFrom(t *rapid.T, b *Board, task *Task, signals *rapid.Generator[Signal]
 	s := signals.Draw(t, "signal")
 	effects, err := b.Apply(task.ID, s)
 	var na *NotAllowedError
-	if err != nil && !errors.As(err, &na) && !overThreshold(err, ThresholdQA) {
+	if err != nil && !errors.As(err, &na) {
 		t.Fatal(err)
 	}
 	return s, effects, err
@@ -262,7 +262,7 @@ func TestEveryStartedTaskEndsInDoneOrNeedsYou(t *testing.T) {
 				if step == bound {
 					t.Fatalf("%s still in %s after %d failures", id, task.Stage, bound)
 				}
-				if _, err := b.Apply(id, failure(t, task.Stage, pushes)); err != nil && !overThreshold(err, ThresholdQA) {
+				if _, err := b.Apply(id, failure(t, task.Stage, pushes)); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -431,18 +431,25 @@ func TestReviewCyclesNeverPassTheirBudget(t *testing.T) {
 	})
 }
 
-// Only the clock's qa-due starts a check by itself. A rerun and Check again
-// are the user's, so they can pass the qa threshold (PROD-QA-007).
+// Only the clock's qa-due starts a check by itself. At the qa threshold, it
+// gives the flag threshold and starts nothing. A rerun and Check again are the
+// user's, so they can pass the qa threshold (PROD-QA-007).
 func TestADueCheckNeverPassesTheQAThreshold(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
 		b, ids := randomBoard(t)
 		max := b.Thresholds[ThresholdQA]
 		for range rapid.IntRange(0, 200).Draw(t, "steps") {
 			task := anyTask(t, b, ids)
-			before := b.Count(ThresholdQA)
-			s, _, err := step(t, b, task)
-			if _, due := s.(QADue); due && err == nil && max > 0 && b.Count(ThresholdQA) > before && b.Count(ThresholdQA) > max {
-				t.Fatalf("qa-due put %d QA Tasks in Verifying, threshold %d", b.Count(ThresholdQA), max)
+			before, from, flag := b.Count(ThresholdQA), task.Stage, task.Flag
+			s, effects, _ := step(t, b, task)
+			if _, due := s.(QADue); !due || max == 0 || before < max {
+				continue
+			}
+			if b.Count(ThresholdQA) > before {
+				t.Fatalf("qa-due at qa %d/%d put %d QA Tasks in Verifying", before, max, b.Count(ThresholdQA))
+			}
+			if held := from == QAWaiting && (flag == "" || flag == ReasonThreshold); held && (task.Stage != QAWaiting || task.Flag != ReasonThreshold || effects != nil) {
+				t.Fatalf("qa-due at qa %d/%d: stage %s flag %q effects %v, want QA waiting with the flag threshold", before, max, task.Stage, task.Flag, effects)
 			}
 		}
 	})

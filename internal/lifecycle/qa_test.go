@@ -120,7 +120,9 @@ func TestAFlaggedQATaskStartsNoCheck(t *testing.T) {
 	}
 }
 
-// PROD-QA-007: the qa threshold holds a due check, and a user's rerun passes it.
+// PROD-QA-007: a check that comes due past the qa threshold waits with the
+// flag threshold and the count. A second qa-due changes nothing, and the
+// user's rerun starts the check past the threshold.
 func TestTheQAThresholdHoldsADueCheck(t *testing.T) {
 	b := NewBoard(Thresholds{ThresholdQA: 1})
 	first := b.AddQA("QA-A", policy, qaNow, qaDeadline)
@@ -128,12 +130,37 @@ func TestTheQAThresholdHoldsADueCheck(t *testing.T) {
 	if _, err := b.Apply(first.ID, QADue{}); err != nil {
 		t.Fatal(err)
 	}
-	var over *OverThresholdError
-	if _, err := b.Apply(second.ID, QADue{}); !errors.As(err, &over) || *over != (OverThresholdError{ThresholdQA, 1, 1}) || second.Stage != QAWaiting {
-		t.Fatalf("err %v stage %s, want qa 1/1 and QA waiting", err, second.Stage)
+	effects, err := b.Apply(second.ID, QADue{})
+	if err != nil || effects != nil || second.Stage != QAWaiting || second.Flag != ReasonThreshold || second.FlagDetail != "qa 1/1" || second.Group() != GroupNeedsYou {
+		t.Fatalf("effects %v err %v, task %+v, want QA waiting with the flag threshold: qa 1/1", effects, err, second)
 	}
-	if _, err := b.Apply(second.ID, Rerun{Verifying}); err != nil || second.Stage != Verifying {
-		t.Fatalf("err %v stage %s, want a rerun past the threshold", err, second.Stage)
+	held := *second
+	if effects, err := b.Apply(second.ID, QADue{}); err != nil || effects != nil || !reflect.DeepEqual(*second, held) {
+		t.Fatalf("a second qa-due changed %+v to %+v, effects %v err %v", held, *second, effects, err)
+	}
+	effects, err = b.Apply(second.ID, Rerun{Verifying})
+	if err != nil || second.Stage != Verifying || second.Flag != "" || !reflect.DeepEqual(effects, []Effect{PromptWorker{Verifying}}) {
+		t.Fatalf("the user's rerun: effects %v err %v, stage %s flag %q, want Verifying with no flag", effects, err, second.Stage, second.Flag)
+	}
+}
+
+// PROD-LIFE-014: the flag threshold stays through the Worker's own Signals,
+// and the next qa-due after the count drops starts the check and clears it.
+func TestAHeldCheckStartsWhenTheQACountDrops(t *testing.T) {
+	b := NewBoard(Thresholds{ThresholdQA: 1})
+	first := b.AddQA("QA-A", policy, qaNow, qaDeadline)
+	second := b.AddQA("QA-B", policy, qaNow, qaDeadline)
+	b.Apply(first.ID, QADue{})
+	b.Apply(second.ID, QADue{})
+	for _, s := range []Signal{WorkerStatus{State: "working"}, TabOpened{}, TabClosed{}, WorkerExited{Code: 0}} {
+		if b.Apply(second.ID, s); second.Flag != ReasonThreshold {
+			t.Fatalf("%s: flag %q, want threshold", s.Name(), second.Flag)
+		}
+	}
+	b.Apply(first.ID, QAFail{Findings: "the column is empty"})
+	effects, err := b.Apply(second.ID, QADue{})
+	if err != nil || second.Stage != Verifying || second.Flag != "" || !reflect.DeepEqual(effects, []Effect{PromptWorker{Verifying}}) {
+		t.Fatalf("effects %v err %v, stage %s flag %q, want the check started", effects, err, second.Stage, second.Flag)
 	}
 }
 

@@ -248,11 +248,13 @@ func (b *Board) Apply(id string, s Signal) ([]Effect, error) {
 		return t.finish(OutcomeMerged), nil
 
 	case QADue:
-		if t.Stage != QAWaiting || t.Flag != "" {
+		if t.Stage != QAWaiting || t.Flag != "" && t.Flag != ReasonThreshold {
 			return nil, nil
 		}
-		if err := b.check(ThresholdQA); err != nil {
-			return nil, err
+		var over *OverThresholdError
+		if errors.As(b.check(ThresholdQA), &over) {
+			t.flag(ReasonThreshold, fmt.Sprintf("qa %d/%d", over.Count, over.Threshold))
+			return nil, nil
 		}
 		return t.startAgent(Verifying), nil
 

@@ -198,6 +198,9 @@ const (
 	// ReasonPRClosed is a build Task whose PR closed without a merge. The work
 	// is the user's: they reopen the PR or close the Task.
 	ReasonPRClosed Reason = "pr closed"
+	// ReasonThreshold is a start of lineup's own that waits past a threshold,
+	// such as a QA check that came due. The user's yes starts it.
+	ReasonThreshold Reason = "threshold"
 )
 
 // reasonWorkerLost is the flag that a Record from before tab closed can carry.

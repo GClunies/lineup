@@ -44,10 +44,20 @@ var (
 	answer = choice{ID: "answer", Title: "Answer here", TakesText: true, run: func(c scheduler.Client, t scheduler.TaskView, text string, _ io.Writer) error {
 		return c.Do(scheduler.Request{Op: "steer", Task: t.ID, Text: text}, nil)
 	}}
-	fix     = choice{ID: "fix", Title: "Start a fix Task", run: startFix}
-	accept  = choice{ID: "accept", Title: "Accept the result", run: request("qa-accept")}
-	recheck = choice{ID: "recheck", Title: "Check again", run: request("qa-recheck")}
+	fix         = choice{ID: "fix", Title: "Start a fix Task", run: startFix}
+	accept      = choice{ID: "accept", Title: "Accept the result", run: request("qa-accept")}
+	recheck     = choice{ID: "recheck", Title: "Check again", run: request("qa-recheck")}
+	startAnyway = choice{ID: "start", Title: "Start anyway", run: startCheck}
 )
+
+// startCheck starts a QA check that waits at the qa threshold, past the
+// threshold, because the user said yes (PROD-QA-007).
+func startCheck(c scheduler.Client, t scheduler.TaskView, _ string, _ io.Writer) error {
+	if t.Kind != lifecycle.KindQA {
+		return fmt.Errorf("%s is a %s Task. Start anyway starts only a QA check", t.ID, t.Kind)
+	}
+	return c.Do(scheduler.Request{Op: "rerun", Task: t.ID, Stage: lifecycle.Verifying.Key()}, nil)
+}
 
 // startFix files the fix Issue of a failed QA Task and names it, because the
 // user starts it as any Issue (PROD-QA-011).
@@ -69,6 +79,7 @@ var choicesFor = map[lifecycle.Reason][]choice{
 	lifecycle.ReasonBudgetSpent: {rerun, openTab, closeTask},
 	lifecycle.ReasonPRClosed:    {closeTask, openTab},
 	lifecycle.ReasonSetupFailed: {openTab, closeTask},
+	lifecycle.ReasonThreshold:   {startAnyway, openTab},
 }
 
 // unflagged lists the choices for a Task in Needs you with no flag, by its
