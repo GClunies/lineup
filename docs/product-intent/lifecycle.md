@@ -12,7 +12,7 @@ A build Task moves through seven Stages, and each Stage has one owner. The agent
 
 ## PROD-LIFE-003: A threshold asks before a start and never blocks
 
-Four thresholds in `[thresholds]` count the work that the user holds at once. `projects` counts the started Leads, `build` the build Tasks from Working through Ready to land, `review` the started review Tasks, and `qa` the QA Tasks in Verifying. A start that the user asks for past a threshold asks once, for example `6 build Tasks, threshold 5. Start anyway?`. A yes always starts the Task, and a no adds nothing. `lineup add` fails with `over threshold: build 5/5`, and `--over-threshold` gives the yes.
+Four thresholds in `[thresholds]` count the work that the user holds at once. `projects` counts the started Leads, `build` the build Tasks from Working through Ready to land, `review` the started review Tasks, and `qa` the QA Tasks in Verifying. A start that the user asks for past a threshold asks once, also for a start of several marked rows on the Board, for example `6 build Tasks, threshold 5. Start anyway?`. A yes always starts each Task, and a no adds nothing. `lineup add` fails with `over threshold: build 5/5`, and `--over-threshold` gives the yes.
 
 ## PROD-LIFE-004: Each agent Stage leaves a fixed result
 
