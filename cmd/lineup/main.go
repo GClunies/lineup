@@ -58,10 +58,17 @@ const usage = `usage: lineup [command]
                                projects threshold it fails with over threshold, and
                                --over-threshold starts it anyway
   lineup next-id [<repo>]      print the ID of the Repo's next Local Issue, for example HOD-4
-  lineup review <PR URL>       review someone else's PR; it posts only what you decide
+  lineup review [--over-threshold] <PR URL>
+                               review someone else's PR; it posts only what you decide.
+                               Past the review threshold it fails with over threshold,
+                               and --over-threshold starts it anyway
   lineup reviews [--json]      list each review queue: its started reviews and the PRs that wait
   lineup reviews pause | resume
                                stop or restart every review queue fill
+  lineup reviews start [--over-threshold] [<PR>...]
+                               name each PR that waits at the review threshold, or each
+                               named PR that waits. Without --over-threshold it fails with
+                               over threshold, and --over-threshold starts them
   lineup ls [--json]           list the Tasks
   lineup ready                 name each Task whose PR is ready to land
   lineup show [--json] <task>

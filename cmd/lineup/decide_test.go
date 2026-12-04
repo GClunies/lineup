@@ -51,12 +51,14 @@ func decideBoard() scheduler.BoardView {
 	lostQA.Kind, lostQA.Stage, lostQA.StageKey = lifecycle.KindQA, "Verifying", "verifying"
 	waitingQA := needing("QA-ENG-3", "")
 	waitingQA.Kind, waitingQA.Stage, waitingQA.StageKey, waitingQA.Group = lifecycle.KindQA, "QA waiting", "qa_waiting", "Waiting"
+	heldQA := needing("QA-ENG-4", lifecycle.ReasonThreshold)
+	heldQA.Kind, heldQA.Stage, heldQA.StageKey, heldQA.Note = lifecycle.KindQA, "QA waiting", "qa_waiting", "threshold: qa 2/2"
 	split := needing("LEAD-1", "")
 	split.Kind, split.Stage, split.StageKey, split.Note = lifecycle.KindLead, "Split ready", "split_ready", "split ready"
 	shaping := needing("LEAD-2", "")
 	shaping.Kind, shaping.Stage, shaping.StageKey, shaping.Group = lifecycle.KindLead, "Shaping", "shaping", "Working"
 	return scheduler.BoardView{Tasks: []scheduler.TaskView{
-		failed, lostQA, waitingQA,
+		failed, lostQA, waitingQA, heldQA,
 		landing,
 		needing("ENG-2", lifecycle.ReasonTabClosed),
 		question,
@@ -118,6 +120,9 @@ func TestDecideListsTheTasksThatNeedYou(t *testing.T) {
 		// those of its reason (PROD-QA-010).
 		"QA-ENG-1": {"fix Start a fix Task", "accept Accept the result", "recheck Check again", "open Open the tab"},
 		"QA-ENG-2": {"open Restore the Worker", "close Close the Task"},
+		// A check that waits at the qa threshold starts on the user's yes
+		// (PROD-QA-007).
+		"QA-ENG-4": {"start Start anyway", "open Open the tab"},
 		// The user approves a Lead's split in its tab (PROD-PROJ-006).
 		"LEAD-1": {"open Open the tab"},
 	}
@@ -140,7 +145,7 @@ func TestDecideListsTheTasksThatNeedYou(t *testing.T) {
 			t.Errorf("%s: title %q, note %q", task.ID, task.Title, task.Note)
 		}
 	}
-	if wantIDs := []string{"ENG-1", "ENG-2", "ENG-3", "ENG-12", "ENG-4", "ENG-5", "ENG-6", "ENG-7", "ENG-8", "ENG-9", "R-1", "R-2", "R-3", "QA-ENG-1", "QA-ENG-2", "LEAD-1"}; !slices.Equal(ids, wantIDs) {
+	if wantIDs := []string{"ENG-1", "ENG-2", "ENG-3", "ENG-12", "ENG-4", "ENG-5", "ENG-6", "ENG-7", "ENG-8", "ENG-9", "R-1", "R-2", "R-3", "QA-ENG-1", "QA-ENG-2", "QA-ENG-4", "LEAD-1"}; !slices.Equal(ids, wantIDs) {
 		t.Fatalf("listed %q, want %q", ids, wantIDs)
 	}
 }
@@ -221,6 +226,7 @@ func TestDecideRunsTheChosenCommand(t *testing.T) {
 		{[]string{"QA-ENG-1", "fix"}, scheduler.Request{Op: "qa-fix", Task: "QA-ENG-1"}, "Filed ENG-99. Start it with lineup add ENG-99.\n"},
 		{[]string{"qa-eng-1", "accept"}, scheduler.Request{Op: "qa-accept", Task: "QA-ENG-1"}, ""},
 		{[]string{"QA-ENG-1", "recheck"}, scheduler.Request{Op: "qa-recheck", Task: "QA-ENG-1"}, ""},
+		{[]string{"QA-ENG-4", "start"}, scheduler.Request{Op: "rerun", Task: "QA-ENG-4", Stage: "verifying"}, ""},
 	} {
 		sched, got := fakeScheduler(t, map[string]scheduler.Response{
 			"ls": dataReply(t, decideBoard()), "open": opened,
@@ -273,6 +279,20 @@ func TestDecideRefusesWhatTheTaskCannotDo(t *testing.T) {
 		if reqs := got(); len(reqs) != c.requests {
 			t.Errorf("%q: requests %+v, want %d", c.args, reqs, c.requests)
 		}
+	}
+}
+
+// Start anyway starts a QA check. The threshold flag of another Kind starts
+// nothing, and the error names the Kind.
+func TestStartAnywayStartsOnlyAQACheck(t *testing.T) {
+	held := needing("ENG-13", lifecycle.ReasonThreshold)
+	sched, got := fakeScheduler(t, map[string]scheduler.Response{"ls": dataReply(t, scheduler.BoardView{Tasks: []scheduler.TaskView{held}})})
+	var out bytes.Buffer
+	if err := cmdDecide(sched, []string{"ENG-13", "start"}, &out); err == nil || err.Error() != "ENG-13 is a build Task. Start anyway starts only a QA check" {
+		t.Errorf("err %v, want the error that names the Kind", err)
+	}
+	if reqs := got(); len(reqs) != 1 {
+		t.Errorf("requests %+v, want ls alone", reqs)
 	}
 }
 

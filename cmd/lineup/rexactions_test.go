@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -9,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/gclunies/lineup/internal/lifecycle"
+	"github.com/gclunies/lineup/internal/scheduler"
 )
 
 func TestInstallRexActionsWritesTheLineupPath(t *testing.T) {
@@ -102,5 +104,30 @@ func TestRunAStageAgainOffersEachAgentStage(t *testing.T) {
 	}
 	if !slices.Equal(got, want) {
 		t.Fatalf("AGENT_STAGES = %q, want %q", got, want)
+	}
+}
+
+// Start Waiting Reviews… reads the reviews that wait by their names in lineup
+// ls --json, so each name that it reads must be one that ls writes
+// (PROD-PALETTE-004).
+func TestStartWaitingReviewsReadsTheNamesThatLsWrites(t *testing.T) {
+	action := regexp.MustCompile(`(?s)name = "lineup_reviews_start",.*?\n\}\n`).FindString(rexActions)
+	if !strings.Contains(action, `title = "Start Waiting Reviews…"`) || !strings.Contains(action, "board().reviews_wait") {
+		t.Fatalf("lineup.lua has no Start Waiting Reviews… action that reads reviews_wait:\n%s", action)
+	}
+	data, err := json.Marshal(scheduler.BoardView{ReviewsWait: []scheduler.WaitingReview{{Queue: "q", URL: "u", Repo: "o/r", Number: 1, Title: "t"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var v struct {
+		Wait []map[string]any `json:"reviews_wait"`
+	}
+	if err := json.Unmarshal(data, &v); err != nil || len(v.Wait) != 1 {
+		t.Fatalf("lineup ls --json wrote %s, %v", data, err)
+	}
+	for _, m := range regexp.MustCompile(`\bw\.(\w+)`).FindAllStringSubmatch(action, -1) {
+		if _, ok := v.Wait[0][m[1]]; !ok {
+			t.Errorf("Start Waiting Reviews… reads w.%s, which lineup ls --json does not write in %s", m[1], data)
+		}
 	}
 }

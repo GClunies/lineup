@@ -698,21 +698,44 @@ func TestRecoveryWithNoTabWhileReviewingFlagsTheTask(t *testing.T) {
 	}
 }
 
-// A review never counts toward the build threshold, and a review that the
-// user asked for has no queue, so it counts toward no threshold
-// (ARCH-REVIEW-002).
-func TestAReviewThatTheUserAskedForCountsTowardNoThreshold(t *testing.T) {
+// A review never counts toward the build threshold. A review that the user
+// asked for counts toward the review threshold, and past it, it starts only
+// with the user's yes (PROD-REVIEW-004).
+func TestALineupReviewPastTheReviewThresholdStartsOnlyWithAYes(t *testing.T) {
 	h := newHarness(t, filepath.Join(t.TempDir(), "state.db"), nil)
 	h.do(Request{Op: "threshold", Key: "build", N: 1})
 	h.do(Request{Op: "threshold", Key: "review", N: 1})
 	h.do(Request{Op: "add", Issue: "ENG-1"})
 	h.gh.setReview(openPR(7, "h1"))
+	h.gh.setReview(openPR(8, "h8"))
 	if res := h.review(prURL7); res.Stage != "Reviewing" {
 		t.Fatalf("review at the build threshold = %+v", res)
 	}
-	v := h.do(Request{Op: "ls"}).(BoardView)
-	if b, r := v.Threshold(lifecycle.ThresholdBuild), v.Threshold(lifecycle.ThresholdReview); b.Count != 1 || r.Count != 0 {
-		t.Fatalf("build count %d, review count %d, want only the build Task counted", b.Count, r.Count)
+	counts := func() (int, int) {
+		v := h.do(Request{Op: "ls"}).(BoardView)
+		return v.Threshold(lifecycle.ThresholdBuild).Count, v.Threshold(lifecycle.ThresholdReview).Count
+	}
+	if b, r := counts(); b != 1 || r != 1 {
+		t.Fatalf("build count %d, review count %d, want 1 and 1", b, r)
+	}
+	url8 := "https://github.com/acme/data/pull/8"
+	_, err := h.s.Handle(context.Background(), Request{Op: "review", URL: url8})
+	var over *lifecycle.OverThresholdError
+	if !errors.As(err, &over) || *over != (lifecycle.OverThresholdError{Kind: lifecycle.ThresholdReview, Count: 1, Threshold: 1}) {
+		t.Fatalf("review past the threshold: err %v, want over threshold: review 1/1", err)
+	}
+	if got := h.reviews(); !slices.Equal(got, []string{"PR-7 #7 Reviewing"}) {
+		t.Fatalf("reviews %v after the refused review, want PR-7 alone", got)
+	}
+	if res := h.do(Request{Op: "review", URL: url8, OverThreshold: true}).(ReviewResult); res.Action != ReviewAdded || res.Stage != "Reviewing" {
+		t.Fatalf("review with the user's yes = %+v", res)
+	}
+	if b, r := counts(); b != 1 || r != 2 {
+		t.Fatalf("build count %d, review count %d, want 1 and 2", b, r)
+	}
+	// An open review Task needs no yes: the review restores it or focuses it.
+	if res := h.review(url8); res.Action != ReviewOpen {
+		t.Fatalf("review of the open PR-8 = %+v, want it open", res)
 	}
 }
 

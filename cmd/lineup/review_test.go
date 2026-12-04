@@ -255,6 +255,40 @@ func TestLineupReviewStartsANewReview(t *testing.T) {
 	}
 }
 
+// lineup review sends the user's yes only with --over-threshold, before or
+// after the PR (PROD-REVIEW-004).
+func TestLineupReviewOverThresholdSendsTheYes(t *testing.T) {
+	const url = "https://github.com/umbrella/data/pull/4955"
+	for _, c := range []struct {
+		args []string
+		yes  bool
+	}{
+		{[]string{url}, false},
+		{[]string{"--over-threshold", url}, true},
+		{[]string{url, "--over-threshold"}, true},
+	} {
+		sched, got := fakeScheduler(t, map[string]scheduler.Response{"review": reviewReply(t, scheduler.ReviewAdded)})
+		if err := cmdReview(sched, c.args, io.Discard); err != nil {
+			t.Fatalf("%q: %v", c.args, err)
+		}
+		want := scheduler.Request{Op: "review", URL: url, OverThreshold: c.yes}
+		if reqs := got(); len(reqs) != 1 || !reflect.DeepEqual(reqs[0], want) {
+			t.Errorf("%q: requests %+v, want %+v", c.args, reqs, want)
+		}
+	}
+	over := &lifecycle.OverThresholdError{Kind: lifecycle.ThresholdReview, Count: 3, Threshold: 3}
+	sched, _ := fakeScheduler(t, map[string]scheduler.Response{"review": {Error: over.Error(), Over: over}})
+	var refused *lifecycle.OverThresholdError
+	if err := cmdReview(sched, []string{url}, io.Discard); !errors.As(err, &refused) || *refused != *over {
+		t.Fatalf("a review past the threshold: err %v, want %v", err, over)
+	}
+	for _, args := range [][]string{nil, {url, url}, {"--over-threshold"}, {"--bogus", url}} {
+		if err := cmdReview(sched, args, io.Discard); !errors.Is(err, errUsage) {
+			t.Errorf("lineup review %q: %v, want the usage", args, err)
+		}
+	}
+}
+
 func TestLineupReviewOfAnOpenReviewFocusesIt(t *testing.T) {
 	c, got := fakeScheduler(t, map[string]scheduler.Response{"review": reviewReply(t, scheduler.ReviewOpen), "focus": {OK: true}})
 	var out bytes.Buffer
@@ -355,6 +389,99 @@ func TestLineupShowPrintsTheChangedFiles(t *testing.T) {
 		if out.String() != tc.want {
 			t.Errorf("files %q: out = %q, want %q", tc.files, out.String(), tc.want)
 		}
+	}
+}
+
+// waitingBoard is a Board at the review threshold, where two PRs wait.
+func waitingBoard() scheduler.BoardView {
+	return scheduler.BoardView{
+		Thresholds: []scheduler.ThresholdView{{Kind: lifecycle.ThresholdBuild, Count: 2, Threshold: 5}, {Kind: lifecycle.ThresholdReview, Count: 3, Threshold: 3}},
+		ReviewsWait: []scheduler.WaitingReview{
+			{Queue: "team", URL: "https://github.com/umbrella/data/pull/4945", Repo: "umbrella/data", Number: 4945, Title: "Write the usage logs again"},
+			{Queue: "platform", URL: "https://github.com/umbrella/web/pull/12", Repo: "umbrella/web", Number: 12, Title: "Fix the map"},
+		},
+	}
+}
+
+// lineup reviews start names each PR that waits and asks once: with no
+// --over-threshold it fails with over threshold, and with it, it starts
+// exactly the PRs that it named (PROD-REVIEW-020, PROD-LIFE-003).
+func TestLineupReviewsStartNamesEachPRThatWaitsAndAsksOnce(t *testing.T) {
+	started := dataReply(t, []scheduler.TaskView{{ID: "PR-4945", Title: "data#4945 Write the usage logs again"}, {ID: "PR-12", Title: "web#12 Fix the map"}})
+	sched, got := fakeScheduler(t, map[string]scheduler.Response{"ls": dataReply(t, waitingBoard()), "reviews-start": started})
+	var out bytes.Buffer
+	err := cmdReviews(sched, []string{"start"}, &out)
+	var over *lifecycle.OverThresholdError
+	if !errors.As(err, &over) || *over != (lifecycle.OverThresholdError{Kind: lifecycle.ThresholdReview, Count: 3, Threshold: 3}) ||
+		!strings.Contains(err.Error(), "lineup reviews start --over-threshold") {
+		t.Fatalf("err %v, want over threshold: review 3/3 and the flag that gives the yes", err)
+	}
+	named := "2 reviews wait, review threshold 3:\n  data#4945 Write the usage logs again  (queue team)\n  web#12 Fix the map  (queue platform)\n"
+	if out.String() != named {
+		t.Fatalf("out %q, want %q", out.String(), named)
+	}
+	if reqs := got(); len(reqs) != 1 || reqs[0].Op != "ls" {
+		t.Fatalf("requests %+v, want ls alone", reqs)
+	}
+	out.Reset()
+	if err := cmdReviews(sched, []string{"start", "--over-threshold"}, &out); err != nil {
+		t.Fatal(err)
+	}
+	want := scheduler.Request{Op: "reviews-start", URLs: []string{"https://github.com/umbrella/data/pull/4945", "https://github.com/umbrella/web/pull/12"}}
+	if reqs := got(); len(reqs) != 3 || !reflect.DeepEqual(reqs[2], want) {
+		t.Fatalf("requests %+v, want ls then %+v", reqs, want)
+	}
+	if want := named + "Started PR-4945: data#4945 Write the usage logs again\nStarted PR-12: web#12 Fix the map\n"; out.String() != want {
+		t.Fatalf("out %q, want %q", out.String(), want)
+	}
+}
+
+func TestLineupReviewsStartStartsOnlyTheNamedPRsThatWait(t *testing.T) {
+	sched, got := fakeScheduler(t, map[string]scheduler.Response{"ls": dataReply(t, waitingBoard()),
+		"reviews-start": dataReply(t, []scheduler.TaskView{{ID: "PR-4945", Title: "data#4945 Write the usage logs again"}})})
+	var out bytes.Buffer
+	args := []string{"start", "Umbrella/Data#4945", "umbrella/infra#3", "https://github.com/umbrella/data/pull/4945/files"}
+	if err := cmdReviews(sched, args, io.Discard); err == nil || !strings.HasSuffix(err.Error(), ". lineup reviews start --over-threshold "+strings.Join(args[1:], " ")+" starts them") {
+		t.Fatalf("err %v, want the same PRs in the hint", err)
+	}
+	if err := cmdReviews(sched, append(args, "--over-threshold"), &out); err != nil {
+		t.Fatal(err)
+	}
+	want := scheduler.Request{Op: "reviews-start", URLs: []string{"https://github.com/umbrella/data/pull/4945"}}
+	if reqs := got(); len(reqs) != 3 || !reflect.DeepEqual(reqs[2], want) {
+		t.Fatalf("requests %+v, want ls then %+v", reqs, want)
+	}
+	wantOut := "umbrella/infra#3 does not wait.\n1 review waits, review threshold 3:\n  data#4945 Write the usage logs again  (queue team)\n" +
+		"Started PR-4945: data#4945 Write the usage logs again\n"
+	if out.String() != wantOut {
+		t.Fatalf("out %q, want %q", out.String(), wantOut)
+	}
+}
+
+func TestLineupReviewsStartWithNoPRThatWaitsStartsNothing(t *testing.T) {
+	sched, got := fakeScheduler(t, map[string]scheduler.Response{"ls": dataReply(t, scheduler.BoardView{})})
+	for _, args := range [][]string{{"start"}, {"start", "--over-threshold"}} {
+		var out bytes.Buffer
+		if err := cmdReviews(sched, args, &out); err != nil || out.String() != "No review waits.\n" {
+			t.Errorf("lineup reviews %q: out %q err %v, want No review waits.", args, out.String(), err)
+		}
+	}
+	for _, r := range got() {
+		if r.Op != "ls" {
+			t.Fatalf("a start with nothing waiting sent %+v", r)
+		}
+	}
+	for _, args := range [][]string{{"--json", "start"}, {"start", "--bogus"}} {
+		if err := cmdReviews(sched, args, io.Discard); !errors.Is(err, errUsage) {
+			t.Errorf("lineup reviews %q: %v, want the usage", args, err)
+		}
+	}
+	before := len(got())
+	if err := cmdReviews(sched, []string{"start", "not a PR"}, io.Discard); err == nil || !strings.Contains(err.Error(), "not a GitHub PR URL") {
+		t.Errorf("a bad PR: %v", err)
+	}
+	if len(got()) != before {
+		t.Error("a bad PR sent a request")
 	}
 }
 

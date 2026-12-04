@@ -104,10 +104,12 @@ type ReviewResult struct {
 	Action ReviewAction `json:"action"`
 }
 
-// review adds and starts a review Task with no queue for the PR at url. If an
-// open review Task has the PR, it adds nothing. It restores that Task's Worker
-// if it closed in Review ready, and runs it again if it stopped for good.
-func (s *Scheduler) review(ctx context.Context, url string) (ReviewResult, error) {
+// review adds and starts a review Task with no queue for the PR at url. At the
+// review threshold, it adds nothing unless yes is the user's yes
+// (PROD-REVIEW-004). If an open review Task has the PR, it adds nothing. It
+// restores that Task's Worker if it closed in Review ready, and runs it again
+// if it stopped for good, whatever the threshold says.
+func (s *Scheduler) review(ctx context.Context, url string, yes bool) (ReviewResult, error) {
 	key, err := ParseReviewKey(url)
 	if err != nil {
 		return ReviewResult{}, err
@@ -142,7 +144,7 @@ func (s *Scheduler) review(ctx context.Context, url string) (ReviewResult, error
 		}
 		r, err := s.addReview(reviewAdd{
 			PR:    ReviewPR{Repo: pr.Repo, Number: pr.Number, URL: pr.URL, Head: pr.Head, Base: pr.Base},
-			Title: pr.Title, Repo: repo, Policy: policy,
+			Title: pr.Title, Repo: repo, Policy: policy, Yes: yes,
 		})
 		if err != nil {
 			return err
@@ -166,13 +168,15 @@ func (s *Scheduler) reviewRepo(slug string) (string, lifecycle.Policy, error) {
 }
 
 // reviewAdd is a review Task to put on the Board. Queue is "" for a review
-// that the user asked for.
+// that the user asked for. Yes is the user's yes to a start past the review
+// threshold.
 type reviewAdd struct {
 	PR     ReviewPR
 	Title  string // the PR's title
 	Repo   string
 	Policy lifecycle.Policy
 	Queue  string
+	Yes    bool
 }
 
 // reviewID names a review Task after its PR number. The caller has found no
@@ -187,8 +191,9 @@ func (s *Scheduler) reviewID(pr ReviewPR) string {
 	return id
 }
 
-// addReview puts a review Task on the Board and starts it. A queue's add at
-// the review threshold is refused (ARCH-REVIEW-002). Only the loop calls it.
+// addReview puts a review Task on the Board and starts it. An add at the
+// review threshold with no yes is refused (ARCH-REVIEW-002). Only the loop
+// calls it.
 func (s *Scheduler) addReview(a reviewAdd) (*Record, error) {
 	_, name, _ := strings.Cut(a.PR.Repo, "/")
 	r := &Record{
@@ -196,10 +201,12 @@ func (s *Scheduler) addReview(a reviewAdd) (*Record, error) {
 		Review: &a.PR, CreatedAt: s.now(), StageSince: s.now(),
 	}
 	r.ID = s.reviewID(a.PR)
-	t, effects, err := s.board.AddReview(r.ID, a.Queue, a.Policy)
+	t, effects, err := s.board.AddReview(r.ID, a.Queue, a.Policy, a.Yes)
 	if err != nil {
 		return nil, err
 	}
+	// A PR with a review Task waits no more.
+	s.waiting = slices.DeleteFunc(s.waiting, func(w fillAdd) bool { return a.PR.is(ReviewKey{w.PR.Repo, w.PR.Number}) })
 	r.RepoLabel = repoLabel(r.Repo, s.repos())
 	r.Task = *t
 	s.board.Tasks[r.ID] = &r.Task

@@ -78,7 +78,7 @@ func TestEveryStageAndFlagHasAStatusOfAtMostTwoWords(t *testing.T) {
 		lifecycle.ReasonError: "error", lifecycle.ReasonSetupFailed: "setup failed", lifecycle.ReasonStopped: "stopped",
 		lifecycle.ReasonBudgetSpent: "budget spent", lifecycle.ReasonTabClosed: "tab closed", lifecycle.ReasonWorkerSilent: "worker silent",
 		lifecycle.ReasonDraft: "draft", lifecycle.ReasonNoBotReview: "bot late", lifecycle.ReasonDrafts: "drafts",
-		lifecycle.ReasonPRClosed: "PR closed", "worker lost": "worker lost",
+		lifecycle.ReasonPRClosed: "PR closed", lifecycle.ReasonThreshold: "threshold", "worker lost": "worker lost",
 	}
 	check := func(name string, task scheduler.TaskView, want string) {
 		got := statusOf(t, task)
@@ -207,8 +207,6 @@ func TestAStatusIsAWordWithAndWithoutColor(t *testing.T) {
 	before := lipgloss.ColorProfile()
 	t.Cleanup(func() { lipgloss.SetColorProfile(before) })
 	words := map[string]string{"AH-63": "stopped", "AH-64": "working", "ENG-900": "up next", "ENG-901": "blocked"}
-	const pink = "38;2;243;163;181"
-	sgr := regexp.MustCompile(`\x1b\[([0-9;]*)m`)
 	for _, p := range []termenv.Profile{termenv.Ascii, termenv.TrueColor} {
 		lipgloss.SetColorProfile(p)
 		raw := blockedBoard().View()
@@ -225,14 +223,42 @@ func TestAStatusIsAWordWithAndWithoutColor(t *testing.T) {
 			if p == termenv.Ascii {
 				continue
 			}
-			last := ""
-			if codes := sgr.FindAllStringSubmatch(l[:at], -1); len(codes) > 0 {
-				last = codes[len(codes)-1][1]
-			}
-			if alert := id == "AH-63" || id == "ENG-901"; strings.Contains(last, pink) != alert {
+			if alert, last := id == "AH-63" || id == "ENG-901", lastSGR(l[:at]); strings.Contains(last, pinkSGR) != alert {
 				t.Errorf("the %s row shows %q in %q, want pink %v", id, word, last, alert)
 			}
 		}
+	}
+}
+
+// pinkSGR is the true color code of pink.
+const pinkSGR = "38;2;243;163;181"
+
+// lastSGR is the parameters of the last escape code in s, the style of what
+// comes after s.
+func lastSGR(s string) string {
+	codes := regexp.MustCompile(`\x1b\[([0-9;]*)m`).FindAllStringSubmatch(s, -1)
+	if len(codes) == 0 {
+		return ""
+	}
+	return codes[len(codes)-1][1]
+}
+
+// A QA check that waits at the qa threshold needs the user, so its row
+// shows threshold in pink (PROD-QA-007).
+func TestAHeldQACheckShowsThresholdInPink(t *testing.T) {
+	before := lipgloss.ColorProfile()
+	t.Cleanup(func() { lipgloss.SetColorProfile(before) })
+	lipgloss.SetColorProfile(termenv.TrueColor)
+	held := scheduler.TaskView{ID: "QA-ENG-1", Kind: lifecycle.KindQA, Title: "Check billing", Stage: lifecycle.QAWaiting.String(),
+		StageKey: lifecycle.QAWaiting.Key(), Group: lifecycle.GroupNeedsYou.String(), Flag: string(lifecycle.ReasonThreshold), FlagDetail: "qa 2/2", Note: "threshold: qa 2/2"}
+	working := scheduler.TaskView{ID: "AH-64", Title: "Fix the map", Stage: lifecycle.Working.String(), StageKey: lifecycle.Working.Key(), Group: lifecycle.GroupWorking.String()}
+	m := newModel(&fakeClient{}, scheduler.BoardView{Thresholds: builds(0, 5), Tasks: []scheduler.TaskView{held, working}})
+	m.width, m.sel = 100, "AH-64"
+	m.layout()
+	l := lineOf(t, openAll(m).View(), "QA-ENG-1")
+	at := strings.Index(l, "threshold")
+	if at < 0 || !strings.Contains(lastSGR(l[:at]), pinkSGR) {
+		t.Fatalf("the held row %q does not show threshold in pink", l)
 	}
 }
 

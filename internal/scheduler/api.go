@@ -33,14 +33,17 @@ type Request struct {
 	Key   string `json:"key,omitempty"`
 	Value string `json:"value,omitempty"`
 	N     int    `json:"n,omitempty"`
-	// OverThreshold is the user's yes to an add past the build threshold, or
-	// to a shape past the projects threshold (PROD-LIFE-003).
+	// OverThreshold is the user's yes to an add past the build threshold, to a
+	// shape past the projects threshold, or to a review past the review
+	// threshold (PROD-LIFE-003).
 	OverThreshold bool `json:"over_threshold,omitempty"`
 	// Set is the configuration that an add overrides for its Task, as lineup
 	// set does, for example skill=pr-explain.
 	Set map[string]string `json:"set,omitempty"`
 	// URL is the PR that a review op names.
 	URL string `json:"url,omitempty"`
+	// URLs are the PRs that reviews-start starts.
+	URLs []string `json:"urls,omitempty"`
 	// Usage asks ls for each Task's usage.
 	Usage bool `json:"usage,omitempty"`
 	// Stats is what a stats op counts.
@@ -200,13 +203,15 @@ func (s *Scheduler) Handle(ctx context.Context, req Request) (any, error) {
 	case "next-id":
 		return s.nextIssueID(req.Repo)
 	case "review":
-		return s.review(ctx, req.URL)
+		return s.review(ctx, req.URL, req.OverThreshold)
 	case "reviews":
 		return s.reviews(ctx)
 	case "poll":
 		// The poll outlives the request, so it runs on the Scheduler's context.
 		s.call(func() { go s.poll(s.ctx, nil) })
 		return nil, nil
+	case "reviews-start":
+		return s.startWaiting(req.URLs)
 	case "reviews-skip":
 		return s.skip(ctx, req.URL)
 	case "reviews-unskip":

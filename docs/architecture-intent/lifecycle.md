@@ -26,7 +26,7 @@ Not: An ad hoc Task with `skill=pr-review`, which never learns the PR that it re
 
 ## ARCH-LIFE-005: Each threshold has one count, and the reducer checks it at each add
 
-The reducer counts each kind of work from the Tasks on the Board. `projects` counts the started Leads, `build` the started build Tasks, `review` the started review Tasks that a queue added, and `qa` the QA Tasks in Verifying. An add of a Lead or a build Task at its threshold fails unless the user said yes. A queue add at the `review` threshold and a `qa-due` at the `qa` threshold fail. A review that `lineup review` adds has no queue and does not count. A refused add leaves the Board as it was.
+The reducer counts each kind of work from the Tasks on the Board. `projects` counts the started Leads, `build` the started build Tasks, `review` the started review Tasks, and `qa` the QA Tasks in Verifying. An add of a Lead, a build Task, or a review Task at its threshold fails unless the user said yes. A refused add leaves the Board as it was. A `qa-due` at the `qa` threshold starts no check, and it gives the flag `threshold` with the count, for example `qa 2/2`.
 
 ## ARCH-LIFE-006: A pending prompt suspends the contract check
 
@@ -46,7 +46,7 @@ Because: `pr-review` posts the review in a late step, and a Done in between clos
 
 ## ARCH-LIFE-009: The reducer holds its invariants under random Signals
 
-These invariants hold for every sequence of Signals. The started Leads and build Tasks never pass their threshold without the user's yes. Each started Task ends in Done or in Needs you. No Task is in Ready to land while its Standing has a gap. An optional check never starts CI debug. A second `pr-seen` with the same facts changes nothing. Review cycles never pass their budget. Each Kind stays in its own Stages. Only build Tasks change the `build` count, and no fill or due check passes its threshold. Review Tasks get no Effect that writes outside lineup.
+These invariants hold for every sequence of Signals. Started Leads, build Tasks, and review Tasks pass their threshold only with the user's yes, and no due check passes the `qa` threshold. Each started Task ends in Done or Needs you. No Task is in Ready to land while its Standing has a gap. An optional check never starts CI debug. A second `pr-seen` with the same facts changes nothing. Review cycles never pass their budget. Each Kind stays in its own Stages. Only build Tasks change the `build` count. Review Tasks get no Effect that writes outside lineup.
 
 ## ARCH-LIFE-010: Review cycles and Responding rounds are separate budgets
 

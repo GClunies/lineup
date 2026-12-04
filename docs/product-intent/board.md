@@ -24,7 +24,7 @@ The `[board]` table in the config sets the layout of the groups `needs_you`, `fo
 
 ## PROD-BOARD-006: Each row shows one status word
 
-Each row shows one status word in its own column after the title, and that column never drops. A Task in Needs you with a flag shows its reason: `question`, `permission`, `auth`, `error`, `setup failed`, `stopped`, `budget spent`, `tab closed`, `worker silent`, `draft`, `drafts`, `PR closed`, or `bot late`. A Task in Follow-up shows its short Tracker state. Any other Task shows its Stage: `working`, `CI running`, `CI debug`, `in review`, `responding`, `ready`, `QA waiting`, `verifying`, `QA failed`, or `done`. An Issue row shows `blocked`, `unblocked`, `up next`, `backlog`, or `team`. A flagged Task and a blocked Issue show the word in pink, and the word reads the same with `NO_COLOR=1`.
+Each row shows one status word in its own column after the title, and that column never drops. A Task in Needs you with a flag shows its reason: `question`, `permission`, `auth`, `error`, `setup failed`, `stopped`, `budget spent`, `tab closed`, `worker silent`, `draft`, `drafts`, `PR closed`, `bot late`, or `threshold`. A Task in Follow-up shows its short Tracker state. Any other Task shows its Stage: `working`, `CI running`, `CI debug`, `in review`, `responding`, `ready`, `QA waiting`, `verifying`, `QA failed`, or `done`. An Issue row shows `blocked`, `unblocked`, `up next`, `backlog`, or `team`. A flagged Task and a blocked Issue show the word in pink, and the word reads the same with `NO_COLOR=1`.
 
 ## PROD-BOARD-007: The strip shows the selected row in full
 
@@ -36,7 +36,7 @@ The note of a build Task with a PR starts with the PR number and the first revie
 
 ## PROD-BOARD-009: The header shows the alerts and the live state
 
-The header shows `lineup` and its alerts in pink at the left: `reviews paused` while the review queues are paused, and the offline alert. At the right, it joins the live state with ` · `. `● N working` counts the Tasks in Working. `+R in reviews` counts the review Tasks in Needs you, and shows only when R is above 0. `D done since yesterday` counts the Tasks that reached Done since 00:00 yesterday, archived Tasks included. Threshold counts such as `build 4/5` come last, pink past the threshold. A narrow header drops live items from the start, always keeps the threshold counts, and then cuts with `…`.
+The header shows `lineup` and its pink alerts at the left: `reviews paused` while reviews are paused, and the offline alert. At the right, it joins the live state with ` · `. `● N working` counts the Tasks in Working. `+R in reviews` counts the review Tasks in Needs you, and `W reviews wait` the PRs that wait at the `review` threshold. Each shows only above 0. `D done since yesterday` counts the Tasks that reached Done since 00:00 yesterday, archived Tasks included. Threshold counts such as `build 4/5` come last, pink past the threshold. A narrow header drops live items from the start, keeps the threshold counts, then cuts with `…`.
 
 ## PROD-BOARD-010: A band marks the selected row
 

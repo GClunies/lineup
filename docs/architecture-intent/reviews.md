@@ -11,10 +11,10 @@ Not: a review queue outside the Scheduler, which builds tabs, Workers, recovery,
 
 ## ARCH-REVIEW-002: One shared count caps the started reviews
 
-The `review` threshold caps the started review Tasks that the queues added, across all queues. A queue has no count of its own. The fill plan and the reducer both check the count, so no fill can pass it. A review that the user starts with `lineup review` has no queue and never counts.
+The `review` threshold caps every started review Task, from all queues and from `lineup review`. A queue has no count of its own. The fill plan and the reducer both check the count, so no fill can pass it. The fill plan keeps the PRs that the count holds back, and the Board view lists them as reviews that wait. Only the user's yes starts a review past the count, through `lineup review` or `lineup reviews start`. The list lives only in the Scheduler's memory. Each fill replaces it, and a pause empties it.
 
 Because: the user reviews a limited number of PRs at once, and with a count for each queue, the user must add up the counts.
-Not: a count for each queue; a start of a teammate's PR past the shared count.
+Not: a count for each queue; a start past the shared count without the user's yes; a Store table for the PRs that wait, because the next fill builds the list again.
 
 ## ARCH-REVIEW-003: A fill ranks, adds, and starts in one loop call
 

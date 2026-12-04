@@ -253,7 +253,8 @@ func permits(t *testing.T, settings, cmd string) (allow, deny bool) {
 func TestAgentSettingsUnionAllowsEveryLineupCommand(t *testing.T) {
 	cmds := []string{
 		"lineup add ENG-1", "lineup add --over-threshold ENG-1", "lineup shape --over-threshold Payments", "lineup threshold build 6", "lineup merge ENG-1",
-		"lineup review https://github.com/o/r/pull/1", "lineup reviews --json", "lineup steer R-1 hi",
+		"lineup review https://github.com/o/r/pull/1", "lineup review --over-threshold https://github.com/o/r/pull/1", "lineup reviews --json",
+		"lineup reviews start --over-threshold https://github.com/o/r/pull/1", "lineup steer R-1 hi",
 		"linear issue update ENG-1", "linear issue relation add ENG-1 blocks ENG-2", "gh issue edit 12",
 		"gh pr view 1", "gh search prs --review-requested @me",
 		"gh pr list --repo o/r --state open", "gh pr diff 34 --repo o/r --name-only", "linear issue relation add ENG-13 related ENG-12",

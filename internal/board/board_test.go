@@ -930,6 +930,33 @@ func TestTheHeaderShowsTheLiveStateAtTheRight(t *testing.T) {
 	}
 }
 
+// The header counts the reviews that wait at the review threshold, after the
+// review Tasks that need the user. A narrow header drops it as it drops the
+// other live items (PROD-BOARD-009, PROD-REVIEW-020).
+func TestTheHeaderCountsTheReviewsThatWait(t *testing.T) {
+	gap := func(n int) string { return strings.Repeat(" ", n) }
+	wait := scheduler.WaitingReview{Queue: "team", URL: "https://github.com/acme/data/pull/9", Repo: "acme/data", Number: 9, Title: "Fix the legend"}
+	for _, c := range []struct {
+		waiting, width int
+		want           string
+	}{
+		{2, 104, " lineup" + gap(2) + "● 2 working · +3 in reviews · 2 reviews wait · 4 done since yesterday · build 6/12 · review 4/3"},
+		{2, 74, " lineup" + gap(2) + "2 reviews wait · 4 done since yesterday · build 6/12 · review 4/3"},
+		{2, 73, " lineup" + gap(18) + "4 done since yesterday · build 6/12 · review 4/3"},
+		{1, 104, " lineup" + gap(2) + "● 2 working · +3 in reviews · 1 review waits · 4 done since yesterday · build 6/12 · review 4/3"},
+		{0, 104, " lineup" + gap(19) + "● 2 working · +3 in reviews · 4 done since yesterday · build 6/12 · review 4/3"},
+	} {
+		m := headerBoard()
+		m.width = c.width
+		for range c.waiting {
+			m.board.ReviewsWait = append(m.board.ReviewsWait, wait)
+		}
+		if got := ansi.Strip(m.header()); got != c.want {
+			t.Errorf("%d waiting at %d columns: the header is\n%q, want\n%q", c.waiting, c.width, got, c.want)
+		}
+	}
+}
+
 func TestTheHeaderCountsTheTasksDoneSinceMidnightYesterday(t *testing.T) {
 	m := headerBoard()
 	if h := ansi.Strip(m.header()); !strings.Contains(h, " 4 done since yesterday ") {

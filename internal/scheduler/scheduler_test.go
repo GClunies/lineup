@@ -427,10 +427,12 @@ type fakeGitHub struct {
 	polled  []PRKey
 	reviews map[ReviewKey]ReviewSnapshot
 	// found is each queue search's rows, by queue name. searches logs each
-	// SearchPRs call, and a search waits for hold while hold is set.
+	// SearchPRs call, and a search waits for hold while hold is set. A search
+	// fails with searchErr while it is set.
 	found       map[string][]github.PullRequest
 	searches    [][]github.Search
 	hold        chan struct{}
+	searchErr   error
 	members     map[string][]string
 	memberCalls int
 }
@@ -445,6 +447,9 @@ func (g *fakeGitHub) SearchPRs(_ context.Context, ss []github.Search) (map[strin
 	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
+	if g.searchErr != nil {
+		return nil, g.searchErr
+	}
 	out := map[string][]github.PullRequest{}
 	for _, s := range ss {
 		out[s.Key] = slices.Clone(g.found[s.Key])
