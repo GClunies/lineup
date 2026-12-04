@@ -1,0 +1,22 @@
+internal/scheduler/ports.go
+  s_006a32cec29c0e::t_aba7b1a80aa759 293-295
+cmd/lineup/wire.go
+  s_006a32cec29c0e::t_2cb26466cd5d3c 666-671
+  s_006a32cec29c0e::t_937de32fb6da54 619
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "1238134aff3f8325e95c97e21a8d7f93419e4aa6",
+  "prompts": {},
+  "sessions": {
+    "s_006a32cec29c0e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "7993869a-86ad-43bb-8ae7-7c5a1ae308f4",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}

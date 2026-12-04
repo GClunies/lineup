@@ -1,0 +1,29 @@
+docs/architecture-intent/harness.md
+  s_006a32cec29c0e::t_ba817ec9ed508f 64-70
+internal/harness/claude/claude.go
+  s_006a32cec29c0e::t_51fdbd8e2f6845 221-222
+  s_006a32cec29c0e::t_333b713469d379 266-270
+  s_006a32cec29c0e::t_b89a605a67b047 240
+internal/scheduler/api.go
+  s_006a32cec29c0e::t_3f68468ce895fd 301
+cmd/lineup/review_test.go
+  s_006a32cec29c0e::t_a99eedf10150f1 189
+internal/harness/claude/claude_test.go
+  s_006a32cec29c0e::t_618a6a3bb6526c 181,318,329,362,367,611,675-706
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "e7f4b5659cd173c242100956bf53925549e2a14c",
+  "prompts": {},
+  "sessions": {
+    "s_006a32cec29c0e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "7993869a-86ad-43bb-8ae7-7c5a1ae308f4",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
