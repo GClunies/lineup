@@ -1,0 +1,22 @@
+internal/brief/brief.go
+  s_9f9241b6b9622f::t_29a213e1cfd8c9 4-5,8-12,41-84
+internal/brief/brief_test.go
+  s_9f9241b6b9622f::t_4a2fad08599382 64-66
+  s_9f9241b6b9622f::t_dc9bade2b912b3 41-63,67-85
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "2320775a89b7324026d13e02504f7882dd62062f",
+  "prompts": {},
+  "sessions": {
+    "s_9f9241b6b9622f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "da579de7-0430-488d-8089-912a0a335810",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
