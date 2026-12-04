@@ -7,6 +7,7 @@ internal/scheduler/api.go
   s_006a32cec29c0e::t_124489db77df7a 48-50
   s_006a32cec29c0e::t_53dbf79c269b4f 305
   s_006a32cec29c0e::t_040e04757a0b4d 332-358
+  s_40e8db1970ff01::t_06145f31dfb135 13
 internal/scheduler/statusline_test.go
   s_006a32cec29c0e::t_07d1dc5590071c 1-54,56-139
   s_006a32cec29c0e::t_8cfa82b61071d8 55
@@ -25,6 +26,22 @@ docs/architecture-intent/harness.md
       "agent_id": {
         "tool": "claude",
         "id": "7993869a-86ad-43bb-8ae7-7c5a1ae308f4",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    },
+    "s_309045f8a9140f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "54bd2c28-882a-4d29-8b3d-eb2488acab3f",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    },
+    "s_40e8db1970ff01": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4af15b0f-517b-4ed5-947e-bb3e6ec2d415",
         "model": "unknown"
       },
       "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
