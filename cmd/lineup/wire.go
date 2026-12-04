@@ -115,6 +115,10 @@ func (p rexPort) Panes(ctx context.Context, session, window string) ([]scheduler
 	return out, nil
 }
 
+func (p rexPort) WindowOf(ctx context.Context, block string) (string, error) {
+	return p.c.WindowOf(ctx, block)
+}
+
 func (p rexPort) ProgramStatus(ctx context.Context, session, block string) (scheduler.Status, error) {
 	rs, err := p.c.ProgramStatus(ctx, session, block)
 	if err != nil {

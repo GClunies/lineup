@@ -4,7 +4,7 @@ This file states how lineup uses Rex sessions, tabs, status records, and the pal
 
 ## ARCH-REX-001: Every block call names its session
 
-Each Rex call from lineup that names a block or a window passes `-s <session>`. This holds for the Scheduler, the Hub setup, and recovery.
+Each Rex call from lineup that names a block or a window passes `-s <session>`. This holds for the Scheduler, the Hub setup, and recovery. A call that knows only a block passes that block's ID as `-s`, and Rex scopes the call to the block's session.
 
 Because: without `-s`, Rex resolves a block only inside the caller's own session and returns `block target ... not found`.
 

@@ -221,6 +221,23 @@ func (f *fakeRex) Panes(_ context.Context, _, window string) ([]Pane, error) {
 	return out, nil
 }
 
+// WindowOf finds the tab of an open block. Rex finds no other block.
+func (f *fakeRex) WindowOf(_ context.Context, block string) (string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, t := range f.tabs {
+		if t.BlockID == block && !t.closed {
+			return t.WindowID, nil
+		}
+	}
+	for _, s := range f.splits {
+		if s.BlockID == block && !s.closed {
+			return s.window, nil
+		}
+	}
+	return "", fmt.Errorf("block target %q not found", block)
+}
+
 func (f *fakeRex) CloseWindow(_ context.Context, _, window string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()

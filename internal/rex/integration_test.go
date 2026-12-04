@@ -200,6 +200,27 @@ func TestAWindowOutlivesItsAnchorWhileASplitRuns(t *testing.T) {
 	}
 }
 
+func TestWindowOfFindsTheTabOfEachBlock(t *testing.T) {
+	c, sess := newTestSession(t)
+	ctx := context.Background()
+	w, err := c.NewWindow(ctx, sess, "anchor", "", nil, []string{"sleep", "30"}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	split, err := c.Split(ctx, sess, w.BlockID, "", []string{"sleep", "30"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, b := range []string{w.BlockID, split} {
+		if got, err := c.WindowOf(ctx, b); err != nil || got != w.WindowID {
+			t.Errorf("WindowOf(%s) = %q, %v, want %s", b, got, err, w.WindowID)
+		}
+	}
+	if _, err := c.WindowOf(ctx, "block:00000000-0000-7000-8000-000000000000"); !IsNotFound(err) {
+		t.Errorf("WindowOf of a missing block: err %v, want a missing target", err)
+	}
+}
+
 func TestANewBlockTakesThePlaceOfAKeptBlock(t *testing.T) {
 	c, sess := newTestSession(t)
 	ctx := context.Background()
