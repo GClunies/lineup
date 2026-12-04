@@ -61,3 +61,10 @@ Each run step of a Lead in Running sends `run-seen` with the facts of its Projec
 
 Because: A restart loses a wait that no new edge repeats, so each step measures the facts again.
 Not: Edge Signals for each merge and each close, which a restart misses.
+
+## ARCH-LIFE-012: A run step starts Issues only through the add path
+
+At each poll, the Scheduler queues one run step on the lane of each Lead in Running, so the steps of one Lead never overlap. The step reads the Project from the Tracker in the lane, and it plans from the Project and the Records in the loop. It then starts each ready Issue through the add path, so the reducer checks the build threshold, and a Lead that left Running starts nothing more. Last it sends `run-seen`.
+
+Because: A second path of starts would skip the threshold check and the other checks of an add.
+Not: A list of the Issues to start on the Record, which the user's edits in the Tracker make stale.

@@ -185,9 +185,11 @@ func (s *Scheduler) Handle(ctx context.Context, req Request) (any, error) {
 	case "show":
 		return s.show(ctx, req.Task)
 	case "add":
-		return s.add(ctx, req)
+		return s.add(ctx, req, "")
 	case "shape":
 		return s.shape(ctx, req)
+	case "run", "run-stop":
+		return s.run(ctx, req)
 	case "next-id":
 		return s.nextIssueID(req.Repo)
 	case "review":
@@ -419,7 +421,11 @@ func (s *Scheduler) toWorker(ctx context.Context, req Request) (any, error) {
 
 var notSlug = regexp.MustCompile(`[^a-z0-9]+`)
 
-func (s *Scheduler) add(ctx context.Context, req Request) (TaskView, error) {
+// add starts the Task of req. lead is the Lead whose run starts it, or "".
+// A start of a run fails with errRunStopped once the Lead left Running, and
+// with errStarted for an Issue that has a Task, so the stop and the check
+// happen in the loop with the add.
+func (s *Scheduler) add(ctx context.Context, req Request, lead string) (TaskView, error) {
 	r := &Record{Text: strings.TrimSpace(req.Text), CreatedAt: s.now(), StageSince: s.now()}
 	var err error
 	if req.Repo != "" {
@@ -492,6 +498,14 @@ func (s *Scheduler) add(ctx context.Context, req Request) (TaskView, error) {
 				r.Branch = "lineup/" + strings.ToLower(r.ID) + "-" + slug
 			}
 		}
+		if lead != "" {
+			if l, ok := s.recs[lead]; !ok || l.Stage != lifecycle.Running {
+				return errRunStopped
+			}
+			if _, ok := s.find(r.ID); ok {
+				return errStarted
+			}
+		}
 		if old, ok := s.find(r.ID); ok {
 			if r.Issue != nil && (old.Issue == nil || old.Issue.Tracker() != r.Issue.Tracker()) {
 				return fmt.Errorf("%s is already the ID of another Task: give the %s Issue another ID", r.ID, r.Issue.Tracker())
@@ -518,6 +532,7 @@ func (s *Scheduler) add(ctx context.Context, req Request) (TaskView, error) {
 		r.Task = *t
 		s.board.Tasks[r.ID] = &r.Task
 		r.Overrides = maps.Clone(req.Set)
+		r.Lead = lead
 		s.recs[r.ID] = r
 		s.transition(r, store.Event{Signal: "add", Detail: overrides(req.Set)}, effects)
 		v = r.view()

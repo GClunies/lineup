@@ -98,6 +98,8 @@ type Scheduler struct {
 	sideChecks map[string]bool
 	// fixing holds each QA Task whose fix Issue the Tracker files now.
 	fixing map[string]bool
+	// runSteps holds each Lead whose run step waits on its lane.
+	runSteps map[string]bool
 }
 
 type orphan struct {
@@ -117,6 +119,7 @@ func New(d Deps) (*Scheduler, error) {
 		recs: map[string]*Record{}, lanes: map[string]chan func(context.Context){},
 		watchers: map[chan BoardView]struct{}{}, orphans: map[string][]orphan{},
 		repoLocks: map[string]*sync.Mutex{}, sideChecks: map[string]bool{}, fixing: map[string]bool{},
+		runSteps: map[string]bool{},
 	}
 	paused, err := d.Store.Setting(pausedKey)
 	if err != nil {
@@ -202,6 +205,7 @@ func (s *Scheduler) Run(ctx context.Context, events <-chan RexEvent) error {
 			s.tidy()
 			s.clockQA()
 			s.checkSides()
+			s.runProjects()
 			go s.poll(ctx, nil)
 		}
 	}
@@ -416,6 +420,13 @@ func (s *Scheduler) exec(ctx context.Context, id string, e lifecycle.Effect) {
 		s.cleanup(ctx, r)
 	case lifecycle.StartQA:
 		s.startQA(ctx, r)
+	case lifecycle.CompleteProject:
+		if r.Project == nil {
+			return
+		}
+		if err := s.d.Tracker.CompleteProject(ctx, *r.Project); err != nil {
+			s.d.Log.Error("complete the Project", "task", id, "project", r.Project.ID, "err", err)
+		}
 	case lifecycle.TrackerStatus:
 		if r.Issue == nil || s.d.Tracker == nil {
 			return
@@ -1011,7 +1022,7 @@ func (s *Scheduler) recover(ctx context.Context) {
 			}
 			continue
 		}
-		if !r.Stage.Started() || r.SessionID == "" && r.Job == JobNone && !r.Stage.Agent() {
+		if !r.Stage.Started() || r.SessionID == "" && r.Job == JobNone && !r.Stage.NeedsWorker() {
 			continue
 		}
 		blocks, ok := blocksOf(r)
@@ -1042,7 +1053,8 @@ func (s *Scheduler) recover(ctx context.Context) {
 		job := r.Job
 		s.forgetTab(r)
 		s.save(r)
-		if r.Flag != "" && !r.Flag.Transient() {
+		// A lost tab replaces a run flag too.
+		if r.Flag != "" && !r.Flag.Transient() && !r.Flag.OfRun() {
 			continue
 		}
 		// A Task with no worktree has had no Worker yet. A Lead never has a
@@ -1057,7 +1069,7 @@ func (s *Scheduler) recover(ctx context.Context) {
 			s.pend(r, stage)
 			s.save(r)
 			s.enqueue(id, func(ctx context.Context) { s.deliver(ctx, id) })
-		case r.Stage.Agent():
+		case r.Stage.NeedsWorker():
 			s.d.Log.Info("recover worker", "task", r.ID, "stage", r.Stage.String())
 			s.lostPrompt(r)
 			s.apply(r, lifecycle.TabClosed{Waits: r.Pending != nil}, "recovered at start")

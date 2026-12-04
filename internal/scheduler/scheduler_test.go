@@ -767,12 +767,18 @@ type fixCall struct {
 	repo, title, about string
 }
 
+// Lookup gives each Issue the branch ada/eng-1-billing, except that an
+// Issue of the fake Project gets its own, such as ada/eng-7.
 func (t *fakeTracker) Lookup(_ context.Context, kind, id string) (Issue, error) {
 	t.mu.Lock()
 	t.kinds = append(t.kinds, kind)
 	title := cmp.Or(t.title, "Add billing model")
+	branch := "ada/eng-1-billing"
+	if slices.ContainsFunc(t.issues, func(is ProjectIssue) bool { return is.Identifier == id }) {
+		branch = "ada/" + strings.ToLower(id)
+	}
 	t.mu.Unlock()
-	return Issue{Kind: kind, Identifier: id, Title: title, BranchName: "ada/eng-1-billing", TeamKey: "ENG"}, nil
+	return Issue{Kind: kind, Identifier: id, Title: title, BranchName: branch, TeamKey: "ENG"}, nil
 }
 func (t *fakeTracker) Begin(context.Context, Issue) error { return nil }
 

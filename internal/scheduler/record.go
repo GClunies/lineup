@@ -56,6 +56,11 @@ type Record struct {
 	// Lead has them.
 	Project   *Project `json:"project,omitempty"`
 	LeadRepos []string `json:"lead_repos,omitempty"`
+	// Lead is the Lead whose run started a build Task (PROD-PROJ-009).
+	Lead string `json:"lead,omitempty"`
+	// Waits is the Issue that waits at the build threshold in a Lead's run,
+	// which Start anyway starts (PROD-LIFE-022).
+	Waits string `json:"waits,omitempty"`
 	// Conversation is the ID of the Task's Claude conversation. The Task's
 	// first Worker starts it, and every later Worker resumes it.
 	Conversation string `json:"conversation,omitempty"`
@@ -379,6 +384,11 @@ func (v BoardView) OfKind(k lifecycle.Kind) BoardView {
 // that had one and has no tab now waits for the user, so no prompt opens a tab.
 func (r *Record) hadWorker() bool { return r.WorkerStage != nil }
 
+// mergedBuild reports whether the Record is a build Task that ended merged.
+func (r *Record) mergedBuild() bool {
+	return r.Kind == lifecycle.KindBuild && r.Stage == lifecycle.Done && r.Outcome == lifecycle.OutcomeMerged
+}
+
 // keptSetupTab reports whether the Task's tab is its setup tab, which Rex keeps
 // after worktrunk exits.
 func (r *Record) keptSetupTab() bool { return r.Job == JobExited && !r.hadWorker() && r.BlockID != "" }
@@ -514,6 +524,10 @@ func (r *Record) note(pr int) string {
 		lead = append(lead, "shaping")
 	case lifecycle.SplitReady:
 		lead = append(lead, "split ready")
+	case lifecycle.Running:
+		lead = append(lead, "running")
+	case lifecycle.ProjectDone:
+		lead = append(lead, "project done")
 	case lifecycle.ReviewReady:
 		lead = append(lead, "review ready")
 		if r.ReviewedHead != "" && r.LatestHead != "" && r.LatestHead != r.ReviewedHead {

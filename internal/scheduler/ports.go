@@ -210,6 +210,11 @@ type WorkerSpec struct {
 	// checkouts of its other Repos, which the Lead reads (PROD-PROJ-017).
 	Project *Project
 	Repos   []string
+	// Brief is the Brief of the Project whose run started a build Task, for
+	// its Working prompt (PROD-PROJ-009). Results are the lines of a Lead's
+	// summary in Project done (PROD-PROJ-014).
+	Brief   string
+	Results []string
 }
 
 type Harness interface {
