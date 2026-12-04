@@ -733,7 +733,8 @@ func TestFindingsForANewerHeadMeetTheContract(t *testing.T) {
 	}
 }
 
-var sidePR7 = []string{"sh", "-c", `for a in "$HOME/Applications/RexWeb.app" /Applications/RexWeb.app; do p=$a/Contents/Resources/rexweb-pane; [ -x "$p" ] && exec "$p" "$1"; done; GH_TOKEN=$(gh auth token) exec hunk gh pr "$1"`, "side", prURL7}
+// sidePR7 is the side pane of a review of PR 7 in the session session:reviews.
+var sidePR7 = []string{"env", "REX_SESSION=session:reviews", "sh", "-c", `for a in "$HOME/Applications/RexWeb.app" /Applications/RexWeb.app; do p=$a/Contents/Resources/rexweb-pane; [ -x "$p" ] && exec "$p" "$1"; done; GH_TOKEN=$(gh auth token) exec hunk gh pr "$1"`, "side", prURL7}
 
 // waitSplit waits until Split has opened n blocks in all, and returns the last.
 func (h *harness) waitSplit(n int) split {

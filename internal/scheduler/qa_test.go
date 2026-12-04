@@ -136,8 +136,8 @@ func TestAMergeWithQAOnAddsOneQATask(t *testing.T) {
 		}
 		return i >= 0
 	})
-	if pane.cwd != "/repos/acme/data.qa-pr-42" || !slices.Equal(pane.argv, reviewSide("https://github.com/acme/data/pull/42")) {
-		t.Fatalf("side pane = %+v, want the PR in the QA worktree", pane)
+	if pane.cwd != "/repos/acme/data.qa-pr-42" || !slices.Equal(pane.argv[:2], []string{"env", "REX_SESSION=session:qa"}) || pane.argv[len(pane.argv)-1] != "https://github.com/acme/data/pull/42" {
+		t.Fatalf("side pane = %+v, want the PR in the QA worktree, with the QA session in REX_SESSION", pane)
 	}
 
 	// A restart that sees the merge again runs the Effect again.
