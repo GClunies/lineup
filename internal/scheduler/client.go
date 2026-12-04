@@ -2,6 +2,7 @@ package scheduler
 
 import (
 	"bufio"
+	"cmp"
 	"encoding/json"
 	"errors"
 	"net"
@@ -12,14 +13,23 @@ import (
 var ErrNotRunning = errors.New("the Scheduler is not running: run `lineup restart`")
 
 // Client calls the Scheduler over its Unix socket.
-type Client struct{ Path string }
+type Client struct {
+	Path string
+	// Timeout, when not zero, bounds the dial and then the rest of each call.
+	Timeout time.Duration
+}
 
 func (c Client) Do(req Request, out any) error {
-	conn, err := net.DialTimeout("unix", c.Path, 2*time.Second)
+	conn, err := net.DialTimeout("unix", c.Path, cmp.Or(c.Timeout, 2*time.Second))
 	if err != nil {
 		return ErrNotRunning
 	}
 	defer conn.Close()
+	if c.Timeout > 0 {
+		if err := conn.SetDeadline(time.Now().Add(c.Timeout)); err != nil {
+			return err
+		}
+	}
 	if err := json.NewEncoder(conn).Encode(req); err != nil {
 		return err
 	}

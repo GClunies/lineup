@@ -10,6 +10,7 @@ import (
 	"maps"
 	"net"
 	"os"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strconv"
@@ -44,6 +45,9 @@ type Request struct {
 	Usage bool `json:"usage,omitempty"`
 	// Stats is what a stats op counts.
 	Stats *StatsQuery `json:"stats,omitempty"`
+	// Block and Dir are the Rex block and the folder of a statusline call.
+	Block string `json:"block,omitempty"`
+	Dir   string `json:"dir,omitempty"`
 }
 
 type Response struct {
@@ -297,6 +301,15 @@ func (s *Scheduler) Handle(ctx context.Context, req Request) (any, error) {
 		return s.open(req.Task)
 	case "steer", "focus", "capture":
 		return s.toWorker(ctx, req)
+	case "statusline":
+		// Claude Code runs it often, so it reads only the Records (PROD-WORKER-017).
+		var line string
+		s.call(func() {
+			if r := s.workerAt(req.Block, req.Dir); r != nil {
+				line = r.statusLine()
+			}
+		})
+		return line, nil
 	}
 	return nil, fmt.Errorf("unknown op %q", req.Op)
 }
@@ -314,6 +327,33 @@ func (s *Scheduler) find(id string) (*Record, bool) {
 		}
 	}
 	return nil, false
+}
+
+// workerAt is the Task whose Worker block is block, else the newest Task
+// whose worktree holds dir, or nil. Only the loop calls it.
+func (s *Scheduler) workerAt(block, dir string) *Record {
+	if block != "" {
+		for _, r := range s.recs {
+			if r.BlockID == block {
+				return r
+			}
+		}
+	}
+	dir = filepath.Clean(dir)
+	var found *Record
+	for _, r := range s.recs {
+		if r.Worktree == "" {
+			continue
+		}
+		wt := filepath.Clean(r.Worktree)
+		if dir != wt && !strings.HasPrefix(dir, wt+string(filepath.Separator)) {
+			continue
+		}
+		if found == nil || r.CreatedAt.After(found.CreatedAt) {
+			found = r
+		}
+	}
+	return found
 }
 
 func (s *Scheduler) with(id string, f func(r *Record) error) error {
