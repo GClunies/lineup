@@ -148,14 +148,12 @@ func (b *Board) Add(id string, p Policy, yes bool) (*Task, []Effect, error) {
 }
 
 // AddReview puts a review Task on the Board and starts it in Reviewing. queue
-// is "" for a review that the user asked for, which never counts. The review
-// threshold refuses a queue's Task, and the Board then holds nothing new
-// (ARCH-REVIEW-002).
-func (b *Board) AddReview(id, queue string, p Policy) (*Task, []Effect, error) {
-	if queue != "" {
-		if err := b.check(ThresholdReview); err != nil {
-			return nil, nil, err
-		}
+// is "" for a review that the user asked for. At the review threshold, it
+// refuses the Task unless yes is the user's yes, and the Board then holds
+// nothing new. A queue's fill never has a yes (ARCH-REVIEW-002).
+func (b *Board) AddReview(id, queue string, p Policy, yes bool) (*Task, []Effect, error) {
+	if err := b.check(ThresholdReview); err != nil && !yes {
+		return nil, nil, err
 	}
 	t := newTask(id, KindReview, p)
 	t.Queue = queue

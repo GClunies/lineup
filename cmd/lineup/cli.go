@@ -174,15 +174,21 @@ func looksLikeIssue(s string, prefixes []string) bool {
 // linearID is the form of a Linear ID, <TEAM>-<n>, in any case.
 var linearID = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9]*-[1-9][0-9]*$`)
 
-// cmdReview adds and starts a review Task for the PR. If the PR has an open
-// review Task, it adds nothing. It runs that Task again if it stopped for
-// good, and otherwise focuses its tab.
+// cmdReview adds and starts a review Task for the PR. Past the review
+// threshold, it adds nothing unless --over-threshold gives the user's yes
+// (PROD-REVIEW-004). If the PR has an open review Task, it adds nothing. It
+// runs that Task again if it stopped for good, and otherwise focuses its tab.
+// The flag can come before or after the PR.
 func cmdReview(c scheduler.Client, args []string, out io.Writer) error {
-	if len(args) != 1 {
-		return fmt.Errorf("%w: lineup review <PR URL>", errUsage)
+	req := scheduler.Request{Op: "review"}
+	fs, err := parse("review", "[--over-threshold] <PR URL>", args, func(fs *flag.FlagSet) {
+		fs.BoolVar(&req.OverThreshold, "over-threshold", false, "start past the review threshold; only with the user's yes")
+	})
+	if req.URL, err = positional(fs, err); err != nil {
+		return err
 	}
 	var res scheduler.ReviewResult
-	if err := c.Do(scheduler.Request{Op: "review", URL: args[0]}, &res); err != nil {
+	if err := c.Do(req, &res); err != nil {
 		return err
 	}
 	switch res.Action {

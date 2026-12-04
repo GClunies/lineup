@@ -255,6 +255,40 @@ func TestLineupReviewStartsANewReview(t *testing.T) {
 	}
 }
 
+// lineup review sends the user's yes only with --over-threshold, before or
+// after the PR (PROD-REVIEW-004).
+func TestLineupReviewOverThresholdSendsTheYes(t *testing.T) {
+	const url = "https://github.com/umbrella/data/pull/4955"
+	for _, c := range []struct {
+		args []string
+		yes  bool
+	}{
+		{[]string{url}, false},
+		{[]string{"--over-threshold", url}, true},
+		{[]string{url, "--over-threshold"}, true},
+	} {
+		sched, got := fakeScheduler(t, map[string]scheduler.Response{"review": reviewReply(t, scheduler.ReviewAdded)})
+		if err := cmdReview(sched, c.args, io.Discard); err != nil {
+			t.Fatalf("%q: %v", c.args, err)
+		}
+		want := scheduler.Request{Op: "review", URL: url, OverThreshold: c.yes}
+		if reqs := got(); len(reqs) != 1 || !reflect.DeepEqual(reqs[0], want) {
+			t.Errorf("%q: requests %+v, want %+v", c.args, reqs, want)
+		}
+	}
+	over := &lifecycle.OverThresholdError{Kind: lifecycle.ThresholdReview, Count: 3, Threshold: 3}
+	sched, _ := fakeScheduler(t, map[string]scheduler.Response{"review": {Error: over.Error(), Over: over}})
+	var refused *lifecycle.OverThresholdError
+	if err := cmdReview(sched, []string{url}, io.Discard); !errors.As(err, &refused) || *refused != *over {
+		t.Fatalf("a review past the threshold: err %v, want %v", err, over)
+	}
+	for _, args := range [][]string{nil, {url, url}, {"--over-threshold"}, {"--bogus", url}} {
+		if err := cmdReview(sched, args, io.Discard); !errors.Is(err, errUsage) {
+			t.Errorf("lineup review %q: %v, want the usage", args, err)
+		}
+	}
+}
+
 func TestLineupReviewOfAnOpenReviewFocusesIt(t *testing.T) {
 	c, got := fakeScheduler(t, map[string]scheduler.Response{"review": reviewReply(t, scheduler.ReviewOpen), "focus": {OK: true}})
 	var out bytes.Buffer

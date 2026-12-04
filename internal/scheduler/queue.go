@@ -239,10 +239,10 @@ func (s *Scheduler) unskip(url string) (SkipResult, error) {
 }
 
 // ReviewsView is the review queues as `lineup reviews` shows them. Threshold
-// is the review threshold, or 0 for none. Started counts the started review
-// Tasks that the queues added (ARCH-REVIEW-002). Skips are the PRs that the user holds out of every
-// queue, oldest first. Unmapped says why the PRs of some repositories never
-// start.
+// is the review threshold, or 0 for none. Started counts every started review
+// Task, from the queues and from `lineup review` (ARCH-REVIEW-002). Skips are
+// the PRs that the user holds out of every queue, oldest first. Unmapped says
+// why the PRs of some repositories never start.
 type ReviewsView struct {
 	Paused    bool          `json:"paused"`
 	Threshold int           `json:"threshold,omitempty"`
@@ -273,7 +273,7 @@ func (s *Scheduler) reviews(ctx context.Context) (ReviewsView, error) {
 		v.Skips = append(v.Skips, in.Skips...)
 		ranked := planFill(in).Ranked
 		v.Paused = in.Paused
-		v.Threshold, v.Started = in.Threshold, queueStarted(in.Records)
+		v.Threshold, v.Started = in.Threshold, reviewsStarted(in.Records)
 		for _, q := range s.d.Queues {
 			qv := QueueView{Name: q.Name, Started: []TaskView{}, Ranked: []github.Candidate{}}
 			qv.Ranked = append(qv.Ranked, ranked[q.Name]...)
@@ -288,9 +288,9 @@ func (s *Scheduler) reviews(ctx context.Context) (ReviewsView, error) {
 	return v, nil
 }
 
-// queueStarted is the review count: the started review Tasks that a queue
-// added. A review that the user asked for has no queue.
-func queueStarted(records []*Record) int {
+// reviewsStarted is the review count: every started review Task, also one
+// that the user asked for.
+func reviewsStarted(records []*Record) int {
 	n := 0
 	for _, r := range records {
 		if lifecycle.ThresholdReview.Counts(&r.Task) {
@@ -332,8 +332,8 @@ type queueRepo struct {
 // fillInput is everything that one fill decides from.
 type fillInput struct {
 	Paused bool
-	// Threshold is the review threshold: how many review Tasks that the
-	// queues added can be started at one time, or 0 for none.
+	// Threshold is the review threshold: how many review Tasks can be started
+	// at one time before a fill starts no more, or 0 for none.
 	Threshold int
 	// Queues are the configured queues, in config order.
 	Queues []Queue
@@ -399,7 +399,7 @@ func planFill(in fillInput) fillPlan {
 	}
 	free := math.MaxInt
 	if in.Threshold > 0 {
-		free = in.Threshold - queueStarted(in.Records)
+		free = in.Threshold - reviewsStarted(in.Records)
 	}
 	busy := map[string]bool{}
 	for _, q := range in.Queues {

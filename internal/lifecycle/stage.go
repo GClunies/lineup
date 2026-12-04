@@ -144,7 +144,7 @@ func (s Stage) Owner() Owner { return stages[s].owner }
 func (s Stage) Agent() bool { return stages[s].owner == OwnerAgent }
 
 // Started reports whether a Task in the Stage has started: a started build
-// Task counts toward the build threshold, and a started queue review toward
+// Task counts toward the build threshold, and a started review Task toward
 // the review threshold.
 func (s Stage) Started() bool { return s != Done }
 

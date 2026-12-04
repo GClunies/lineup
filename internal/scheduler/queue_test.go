@@ -100,10 +100,10 @@ func TestPlanFill(t *testing.T) {
 			fillInput{Queues: two, Threshold: 2, Records: []*Record{reviewRec("R-1", "q1", "/repos/a", lifecycle.Reviewing, a1)},
 				Found: map[string][]github.PullRequest{"q1": {b3}, "q2": {c4}}},
 			[]string{"q1 acme/b#3 in /repos/b"}},
-		{"a review that the user asked for does not count",
+		{"a review that the user asked for counts",
 			fillInput{Queues: two, Threshold: 1, Records: []*Record{reviewRec("R-1", "", "/repos/a", lifecycle.Reviewing, a1)},
 				Found: map[string][]github.PullRequest{"q1": {b3}}},
-			[]string{"q1 acme/b#3 in /repos/b"}},
+			nil},
 		{"a full threshold leaves a new queue-1 PR waiting",
 			fillInput{Queues: two, Threshold: 2, Records: []*Record{reviewRec("R-1", "q2", "/repos/a", lifecycle.Reviewing, a1), reviewRec("R-2", "q2", "/repos/b", lifecycle.Reviewing, b3)},
 				Found: map[string][]github.PullRequest{"q1": {c4}, "q2": {x9}}},
@@ -112,8 +112,8 @@ func TestPlanFill(t *testing.T) {
 			fillInput{Queues: two, Threshold: 2, Records: []*Record{reviewRec("R-1", "q2", "/repos/a", lifecycle.Reviewing, a1), reviewRec("R-2", "q2", "/repos/b", lifecycle.Done, b3)},
 				Found: map[string][]github.PullRequest{"q1": {c4}, "q2": {queuePR("acme/b", 7, 99)}}},
 			[]string{"q1 acme/c#4 in /repos/c"}},
-		{"a review that the user asked for keeps its PR out and does not count",
-			fillInput{Queues: q, Threshold: 1, Records: []*Record{reviewRec("R-1", "", "/repos/a", lifecycle.Reviewing, a1)},
+		{"a review that the user asked for keeps its PR out",
+			fillInput{Queues: q, Threshold: 2, Records: []*Record{reviewRec("R-1", "", "/repos/a", lifecycle.Reviewing, a1)},
 				Found: map[string][]github.PullRequest{"q": {a1, b3}}},
 			[]string{"q acme/b#3 in /repos/b"}},
 		{"a Done review at the PR's head keeps it out",
@@ -137,8 +137,8 @@ func TestPlanFill(t *testing.T) {
 	}
 }
 
-// No fill passes the review threshold, and a review that the user asked for
-// takes none of it (ARCH-REVIEW-002).
+// No fill passes the review threshold, which counts the reviews that the user
+// asked for too (ARCH-REVIEW-002).
 func TestPropertyAFillNeverPassesTheReviewThreshold(t *testing.T) {
 	pool := []github.PullRequest{queuePR("acme/a", 1, 30), queuePR("acme/b", 2, 20), queuePR("acme/c", 3, 10), queuePR("acme/d", 4, 5)}
 	repos := map[string]queueRepo{"acme/a": {Repo: "/repos/a"}, "acme/b": {Repo: "/repos/b"}, "acme/c": {Repo: "/repos/c"}, "acme/d": {Repo: "/repos/d"}}
@@ -154,7 +154,7 @@ func TestPropertyAFillNeverPassesTheReviewThreshold(t *testing.T) {
 			pr := queuePR("acme/z", 100+i, 1)
 			in.Records = append(in.Records, reviewRec(fmt.Sprintf("R-%d", i), queue, "/repos/z", rapid.SampledFrom(stages).Draw(t, "stage"), pr))
 		}
-		before := queueStarted(in.Records)
+		before := reviewsStarted(in.Records)
 		if adds := len(planFill(in).Add); adds > 0 && before+adds > in.Threshold {
 			t.Fatalf("%d started and %d adds, past the threshold %d", before, adds, in.Threshold)
 		}
