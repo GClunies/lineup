@@ -1,0 +1,25 @@
+internal/lifecycle/board.go
+  s_9f9241b6b9622f::t_710a82047ac803 471-473,475,491,514
+docs/architecture-intent/lifecycle.md
+  s_9f9241b6b9622f::t_45a0a76baed870 60
+internal/lifecycle/stage.go
+  s_9f9241b6b9622f::t_b15fc9167e76b9 220,222
+internal/lifecycle/lead_test.go
+  s_9f9241b6b9622f::t_00fe42679ceb43 251-252,255-256,261-264,268-271
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "09507d6a721a3eb995b084335ce5a70cc390acf7",
+  "prompts": {},
+  "sessions": {
+    "s_9f9241b6b9622f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "da579de7-0430-488d-8089-912a0a335810",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
