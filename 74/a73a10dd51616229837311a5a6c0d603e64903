@@ -1,0 +1,51 @@
+internal/board/view_test.go
+  s_9b23e65d5527b2::t_eb28e383f1319e 299
+  s_9b23e65d5527b2::t_42f8438a880c82 286-287
+internal/board/mouse.go
+  s_9b23e65d5527b2::t_7c1ff4a7918332 179,186-187
+internal/board/view.go
+  s_9b23e65d5527b2::t_9af708b409e9ca 675
+  s_9b23e65d5527b2::t_8da7d748dd75da 537-538,540-542
+  s_9b23e65d5527b2::t_604edb43ebebbd 618
+  s_9b23e65d5527b2::t_89a566fea77030 772-773
+  s_9b23e65d5527b2::t_3b04501f5be7e1 350-356,663
+  s_9b23e65d5527b2::t_3292159b13efbe 322-324
+  s_9b23e65d5527b2::t_69e0b65cbb3628 653,656,660-662
+internal/board/start.go
+  s_9b23e65d5527b2::t_6a6a1c1b7360a5 16-19
+  s_9b23e65d5527b2::t_653235195b16d5 176-185
+internal/board/issuekind.go
+  s_9b23e65d5527b2::t_a29653e6d2c798 41
+  s_9b23e65d5527b2::t_a8a86b82dbd063 45
+  s_9b23e65d5527b2::t_549640f229494f 37
+internal/board/model.go
+  s_9b23e65d5527b2::t_67a1e14f259f5c 517-518,520-522
+  s_9b23e65d5527b2::t_715e7e21a030a6 601-607
+  s_9b23e65d5527b2::t_3d71fbd750a936 163
+  s_9b23e65d5527b2::t_3fd539eef54a50 184
+  s_9b23e65d5527b2::t_be6162f95c3318 485-486,489-491
+  s_9b23e65d5527b2::t_6a54a6e4f7897c 162
+internal/board/board_test.go
+  s_9b23e65d5527b2::t_1906664318edd5 147-148
+internal/board/github.go
+  s_9b23e65d5527b2::t_5920653cb039ee 62-63,65-67
+  s_9b23e65d5527b2::t_b8f1387b2416b2 4
+internal/board/mark_test.go
+  s_9b23e65d5527b2::t_200170525efe61 1-113
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "74a73a10dd51616229837311a5a6c0d603e64903",
+  "prompts": {},
+  "sessions": {
+    "s_9b23e65d5527b2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "5c2b50c9-b9a5-44c7-9751-6468f47d99f5",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
