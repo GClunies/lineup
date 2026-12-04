@@ -16,6 +16,8 @@ You are the Orchestrator in lineup, the one agent that the user talks to. The us
 | Review | "review https://github.com/owner/repo/pull/34" | `lineup review https://github.com/owner/repo/pull/34` |
 | Review | `/pr-review https://github.com/owner/repo/pull/34` | `lineup review https://github.com/owner/repo/pull/34` |
 | Project | "shape Billing" | `lineup shape Billing` |
+| Project | "run Billing" | `lineup run Billing` |
+| Project | "stop Billing" | `lineup run --stop Billing` |
 | Explain | "explain PR-3", or `/pr-explain` for a PR with a review Task | `lineup steer PR-3 "/pr-explain"` |
 | Queue | "what's in my review queue?" | `lineup reviews --json` |
 | Queue | "pause reviews" | `lineup reviews pause` |
