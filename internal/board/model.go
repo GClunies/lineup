@@ -104,8 +104,9 @@ type (
 		label, task string
 		note        string // follows "ok" in the status line
 		err         error
-		// add is the add of a start, which the threshold question sends again.
-		add scheduler.Request
+		// start is the launch of a start, which the threshold question sends
+		// again.
+		start launch
 	}
 	captureMsg struct {
 		gen  int
@@ -134,8 +135,8 @@ type Model struct {
 	statusE bool
 
 	mode          mode
-	pendingTask   string            // Task the current prompt is about
-	pendingAdd    scheduler.Request // the add of the start that the threshold question is about
+	pendingTask   string // Task the current prompt is about
+	pending       launch // the start that the threshold question is about
 	pendingOver   *lifecycle.OverThresholdError
 	pendingOp     string // close or archive, for the y/n prompt
 	pendingAsk    string
@@ -159,7 +160,7 @@ type Model struct {
 	box        captureBox
 	dests      destinations
 	st         starter
-	pick       issueRow // the Issue row that the skill, Repo, or status list is about
+	pick       issueRow // the Issue row that the skill picker or the status list is about
 	sl         statusList
 	filter     textinput.Model // the work view's filter
 	unfiltered string          // the selection when the filter opened
@@ -603,17 +604,20 @@ func (m Model) issueKey(r issueRow, k string) (tea.Model, tea.Cmd) {
 }
 
 // thresholdKey answers the question of a start past a threshold. y sends the
-// start's add again with the yes, and any other key starts nothing
-// (PROD-LIFE-003).
+// start again with the yes, and any other key starts nothing (PROD-LIFE-003).
+// A Repo picker that the question cut off opens again.
 func (m Model) thresholdKey(k string) (tea.Model, tea.Cmd) {
-	add := m.pendingAdd
 	m.mode = modeNormal
+	var cmd tea.Cmd
 	if k == "y" {
-		add.OverThreshold = true
-		return m, m.add(add)
+		l := m.pending
+		l.add.OverThreshold = true
+		cmd = m.startTask(l)
+	} else {
+		m.setStatus("start cancelled", false)
 	}
-	m.setStatus("start cancelled", false)
-	return m, nil
+	m, open := m.queueRepo()
+	return m, tea.Batch(cmd, open)
 }
 
 func (m Model) afterOp(msg opMsg) (tea.Model, tea.Cmd) {
@@ -632,7 +636,7 @@ func (m Model) afterOp(msg opMsg) (tea.Model, tea.Cmd) {
 			return m, m.loadMine()
 		}
 	case msg.label == "start" && errors.As(msg.err, &m.pendingOver):
-		m.mode, m.pendingAdd = modeThreshold, msg.add
+		m.mode, m.pending = modeThreshold, msg.start
 		return m.withPromptMenu(), nil
 	default:
 		m.setStatus(what+": "+msg.err.Error(), true)

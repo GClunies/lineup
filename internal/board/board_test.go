@@ -26,8 +26,10 @@ import (
 var epoch = time.Date(2026, 10, 27, 12, 0, 0, 0, time.UTC)
 
 type fakeClient struct {
-	mu      sync.Mutex
-	calls   []scheduler.Request
+	mu    sync.Mutex
+	calls []scheduler.Request
+	// errs is the error of the next call of an op, by the op, or by the op
+	// and the Issue, as in "add ENG-9".
 	errs    map[string]error
 	capture string
 	review  scheduler.ReviewResult // the answer to each review op
@@ -38,9 +40,11 @@ func (f *fakeClient) Do(req scheduler.Request, out any) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.calls = append(f.calls, req)
-	if err := f.errs[req.Op]; err != nil {
-		delete(f.errs, req.Op)
-		return err
+	for _, k := range []string{req.Op + " " + req.Issue, req.Op} {
+		if err := f.errs[k]; err != nil {
+			delete(f.errs, k)
+			return err
+		}
 	}
 	switch req.Op {
 	case "capture":
