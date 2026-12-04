@@ -42,6 +42,8 @@ type Request struct {
 	Set map[string]string `json:"set,omitempty"`
 	// URL is the PR that a review op names.
 	URL string `json:"url,omitempty"`
+	// URLs are the PRs that reviews-start starts.
+	URLs []string `json:"urls,omitempty"`
 	// Usage asks ls for each Task's usage.
 	Usage bool `json:"usage,omitempty"`
 	// Stats is what a stats op counts.
@@ -207,6 +209,8 @@ func (s *Scheduler) Handle(ctx context.Context, req Request) (any, error) {
 		// The poll outlives the request, so it runs on the Scheduler's context.
 		s.call(func() { go s.poll(s.ctx, nil) })
 		return nil, nil
+	case "reviews-start":
+		return s.startWaiting(req.URLs)
 	case "reviews-skip":
 		return s.skip(ctx, req.URL)
 	case "reviews-unskip":

@@ -134,12 +134,15 @@ func (s *Scheduler) fillInput(rows queueRows) fillInput {
 }
 
 // pauseReviews stops or restarts every queue fill. A pause stops no review
-// that started.
+// that started, and no PR waits while the fills are paused.
 func (s *Scheduler) pauseReviews(paused bool) error {
 	var err error
 	s.call(func() {
 		if err = s.d.Store.SetSetting(pausedKey, strconv.FormatBool(paused)); err == nil {
 			s.paused = paused
+			if paused {
+				s.waiting = nil
+			}
 			s.publish()
 		}
 	})
@@ -300,19 +303,40 @@ func reviewsStarted(records []*Record) int {
 	return n
 }
 
-// applyFill adds what the plan names, and each add starts its Task. Only the
-// loop calls it.
+// applyFill adds what the plan names, and each add starts its Task. Then the
+// plan's PRs that wait replace the ones of the last fill. Only the loop calls
+// it.
 func (s *Scheduler) applyFill(p fillPlan) {
 	for _, a := range p.Add {
-		pr := a.PR
-		_, err := s.addReview(reviewAdd{
-			PR:    ReviewPR{Repo: pr.Repo, Number: pr.Number, URL: pr.URL, Head: pr.Head, Base: pr.Base},
-			Title: pr.Title, Repo: a.Repo.Repo, Policy: a.Repo.Policy, Queue: a.Queue,
-		})
-		if err != nil {
-			s.d.Log.Error("review queue add", "queue", a.Queue, "pr", pr.URL, "err", err)
+		if _, err := s.addReview(a.review(false)); err != nil {
+			s.d.Log.Error("review queue add", "queue", a.Queue, "pr", a.PR.URL, "err", err)
 		}
 	}
+	if !slices.EqualFunc(s.waiting, p.Wait, func(a, b fillAdd) bool { return a.view() == b.view() }) {
+		s.waiting = p.Wait
+		s.publish()
+	}
+}
+
+// startWaiting starts each review that waits and that urls names, past the
+// review threshold, because the user said yes (PROD-REVIEW-020). A URL that
+// does not wait starts nothing.
+func (s *Scheduler) startWaiting(urls []string) ([]TaskView, error) {
+	started := []TaskView{}
+	err := s.withLoop(func() error {
+		for _, a := range slices.Clone(s.waiting) {
+			if !slices.ContainsFunc(urls, func(u string) bool { return strings.EqualFold(u, a.PR.URL) }) {
+				continue
+			}
+			r, err := s.addReview(a.review(true))
+			if err != nil {
+				return err
+			}
+			started = append(started, r.view())
+		}
+		return nil
+	})
+	return started, err
 }
 
 // Queue is a [[review.queues]] entry and the filter of its search. The review
@@ -349,11 +373,13 @@ type fillInput struct {
 }
 
 // fillPlan is what one fill does: it adds and starts a review Task for each
-// PR in Add. Ranked is each queue's candidates that have a Repo, in rank
-// order.
+// PR in Add. Wait holds the PRs that the review threshold holds back, first to
+// start first (PROD-REVIEW-007). Ranked is each queue's candidates that have
+// a Repo, in rank order.
 type fillPlan struct {
 	Ranked map[string][]github.Candidate
 	Add    []fillAdd
+	Wait   []fillAdd
 }
 
 type fillAdd struct {
@@ -362,13 +388,38 @@ type fillAdd struct {
 	Repo  queueRepo
 }
 
+// review is the review Task that starts the PR. yes is the user's yes to a
+// start past the review threshold.
+func (a fillAdd) review(yes bool) reviewAdd {
+	pr := a.PR
+	return reviewAdd{
+		PR:    ReviewPR{Repo: pr.Repo, Number: pr.Number, URL: pr.URL, Head: pr.Head, Base: pr.Base},
+		Title: pr.Title, Repo: a.Repo.Repo, Policy: a.Repo.Policy, Queue: a.Queue, Yes: yes,
+	}
+}
+
+// WaitingReview is a PR that a fill past the review threshold left waiting
+// for the user's yes (PROD-REVIEW-020).
+type WaitingReview struct {
+	Queue  string `json:"queue"`
+	URL    string `json:"url"`
+	Repo   string `json:"repo"` // owner/name as GitHub spells it
+	Number int    `json:"number"`
+	Title  string `json:"title"`
+}
+
+func (a fillAdd) view() WaitingReview {
+	return WaitingReview{Queue: a.Queue, URL: a.PR.URL, Repo: a.PR.Repo, Number: a.PR.Number, Title: a.PR.Title}
+}
+
 // planFill decides what one fill starts. The first queue in config order
 // owns a PR that several queues find, so a later queue never ranks it. Each
 // queue starts its top-ranked candidates, until the review count reaches the
 // threshold (ARCH-REVIEW-002). Past it the PRs wait, and the next fill gives
 // the first free start to the first queue that has a candidate
 // (PROD-REVIEW-007). A fill starts at most one review in each Repo, because
-// each start fetches into the Repo's main checkout.
+// each start fetches into the Repo's main checkout. A PR that only a busy
+// Repo holds back does not wait, because the next fill starts it.
 func planFill(in fillInput) fillPlan {
 	holds := github.Holds{Skips: in.Skips}
 	for _, r := range in.Records {
@@ -404,16 +455,15 @@ func planFill(in fillInput) fillPlan {
 	busy := map[string]bool{}
 	for _, q := range in.Queues {
 		for _, c := range p.Ranked[q.Name] {
-			if free <= 0 {
-				break
+			a := fillAdd{Queue: q.Name, PR: c.PR, Repo: in.Repos[strings.ToLower(c.PR.Repo)]}
+			switch {
+			case free <= 0:
+				p.Wait = append(p.Wait, a)
+			case !busy[a.Repo.Repo]:
+				p.Add = append(p.Add, a)
+				busy[a.Repo.Repo] = true
+				free--
 			}
-			repo := in.Repos[strings.ToLower(c.PR.Repo)]
-			if busy[repo.Repo] {
-				continue
-			}
-			p.Add = append(p.Add, fillAdd{Queue: q.Name, PR: c.PR, Repo: repo})
-			busy[repo.Repo] = true
-			free--
 		}
 	}
 	return p

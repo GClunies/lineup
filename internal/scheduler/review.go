@@ -205,6 +205,8 @@ func (s *Scheduler) addReview(a reviewAdd) (*Record, error) {
 	if err != nil {
 		return nil, err
 	}
+	// A PR with a review Task waits no more.
+	s.waiting = slices.DeleteFunc(s.waiting, func(w fillAdd) bool { return a.PR.is(ReviewKey{w.PR.Repo, w.PR.Number}) })
 	r.RepoLabel = repoLabel(r.Repo, s.repos())
 	r.Task = *t
 	s.board.Tasks[r.ID] = &r.Task

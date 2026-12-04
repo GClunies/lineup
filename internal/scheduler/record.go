@@ -378,7 +378,10 @@ type BoardView struct {
 	ReviewsPaused bool `json:"reviews_paused,omitempty"`
 	// Skips are the PRs that the user holds out of every review queue.
 	Skips []github.Skip `json:"skips,omitempty"`
-	Tasks []TaskView    `json:"tasks"`
+	// ReviewsWait are the PRs that a fill past the review threshold left
+	// waiting, first to start first (PROD-REVIEW-020).
+	ReviewsWait []WaitingReview `json:"reviews_wait,omitempty"`
+	Tasks       []TaskView      `json:"tasks"`
 	// Done is the time that each Task reached Done in the last 48 hours,
 	// archived Tasks included, so that the header counts the Tasks done since
 	// yesterday.
