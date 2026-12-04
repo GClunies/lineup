@@ -1,0 +1,23 @@
+docs/product-intent/lifecycle.md
+  s_9b23e65d5527b2::t_157aec8c236767 15
+docs/product-intent/board.md
+  s_9b23e65d5527b2::t_c2d6b2cf522f77 132-135
+  s_9b23e65d5527b2::t_65fb05c948f272 124-131
+  s_9b23e65d5527b2::t_bad1f3f8a5598e 67
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "8048cb3566db0d8fabc85c240dde72f5e7f41622",
+  "prompts": {},
+  "sessions": {
+    "s_9b23e65d5527b2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "5c2b50c9-b9a5-44c7-9751-6468f47d99f5",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
