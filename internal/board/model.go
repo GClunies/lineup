@@ -3,7 +3,6 @@
 package board
 
 import (
-	"cmp"
 	"errors"
 	"fmt"
 	"maps"
@@ -160,7 +159,8 @@ type Model struct {
 	box        captureBox
 	dests      destinations
 	st         starter
-	pick       issueRow // the Issue row that the skill picker or the status list is about
+	pick       issueRow        // the Issue row that the skill picker or the status list is about
+	marked     map[string]bool // the IDs of the marked Issue rows (PROD-BOARD-031)
 	sl         statusList
 	filter     textinput.Model // the work view's filter
 	unfiltered string          // the selection when the filter opened
@@ -181,7 +181,7 @@ func New(v scheduler.BoardView, opts Options) Model {
 	if opts.Repos == nil {
 		opts.Repos = func(string) []string { return nil }
 	}
-	m := Model{opts: opts, client: opts.Client, width: 100, height: 30, vp: viewport.New(100, 28), md: markdown.New(true)}
+	m := Model{opts: opts, client: opts.Client, width: 100, height: 30, vp: viewport.New(100, 28), md: markdown.New(true), marked: map[string]bool{}}
 	m.lin = newLinearClients(opts.Linear)
 	m.st = newStarter()
 	m.filter = newFilter()
@@ -216,7 +216,6 @@ func (m *Model) setBoard(v scheduler.BoardView) {
 		}
 	}
 	m.issues = m.issueRows(v.Tasks)
-	slices.SortStableFunc(m.issues, func(a, b issueRow) int { return cmp.Compare(m.lay.rank(a.Group), m.lay.rank(b.Group)) })
 	if q := m.query(); q != "" {
 		m.tasks = matching(q, m.tasks, func(t scheduler.TaskView) string { return t.ID + "  " + t.Title })
 		m.issues = matching(q, m.issues, func(r issueRow) string { return r.ID + "  " + r.Title })
@@ -483,9 +482,13 @@ func (m Model) key(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	return m.boardKey(msg)
 }
 
-// boardKey handles the keys of the Task and Issue rows.
+// boardKey handles the keys of the Task and Issue rows. The space bar is the
+// key space.
 func (m Model) boardKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	k := msg.String()
+	if k == " " {
+		k = "space"
+	}
 	if m.detail {
 		switch k {
 		case "f", "esc":
@@ -511,8 +514,12 @@ func (m Model) boardKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case "/":
 		return m.startFilter()
 	case "esc":
-		if m.query() != "" {
+		switch {
+		case m.query() != "":
 			return m.clearFilter(), nil
+		case len(m.markedRows()) > 0:
+			m.marked = map[string]bool{}
+			m.setStatus("marks cleared", false)
 		}
 	case "z":
 		if m.opts.Zoom != nil {
@@ -591,6 +598,13 @@ func (m Model) issueKey(r issueRow, k string) (tea.Model, tea.Cmd) {
 	switch k {
 	case "s":
 		return m.startRow(r)
+	case "space":
+		m.marked = maps.Clone(m.marked)
+		if m.marked[r.ID] {
+			delete(m.marked, r.ID)
+		} else {
+			m.marked[r.ID] = true
+		}
 	case "f":
 		return m.showIssue(r)
 	case "c":

@@ -319,6 +319,9 @@ func (m Model) boardHints() []hint {
 		tail = append([]hint{{"esc", "clear the filter"}, {"n", "new Issue"}}, tail...)
 	} else {
 		tail = append([]hint{{"n", "new Issue"}, {"/", "filter"}}, tail...)
+		if len(m.markedRows()) > 0 {
+			tail = append([]hint{{"esc", "clear marks"}}, tail...)
+		}
 	}
 	if m.detail {
 		return []hint{{"f", "back"}, {"j/k", "scroll"}, {"?", "all keys"}}
@@ -344,7 +347,13 @@ func (m Model) rowActions() []hint {
 		return []hint{{"enter", "show all"}}
 	}
 	if r, ok := m.currentIssue(); ok {
-		return slices.Clone(issueKinds[r.Kind].keys)
+		hs := slices.Clone(issueKinds[r.Kind].keys)
+		for i := range hs {
+			if hs[i].key == "space" && m.marked[r.ID] {
+				hs[i].does = "unmark"
+			}
+		}
+		return hs
 	}
 	t, ok := m.current()
 	if !ok {
@@ -525,11 +534,12 @@ func boardID(id string) string {
 }
 
 // cellRow is a Task or Issue row before it is laid out. An alert row shows
-// its status in the bad style.
+// its status in the bad style, and a marked row shows ✓ after its marker
+// (PROD-BOARD-031).
 type cellRow struct {
-	id           string
-	cells        [numCols]string
-	faded, alert bool
+	id                   string
+	cells                [numCols]string
+	faded, alert, marked bool
 }
 
 // columnWidths fits the columns to the rows on screen. Each column is as wide
@@ -605,7 +615,7 @@ func (m Model) rowLines(w, h int) []rowLine {
 		}
 		for _, is := range m.issues {
 			if is.Group == g {
-				r := cellRow{id: is.ID, faded: g == groupBacklog || len(is.Blockers) > 0, alert: len(is.Blockers) > 0}
+				r := cellRow{id: is.ID, faded: g == groupBacklog || len(is.Blockers) > 0, alert: len(is.Blockers) > 0, marked: m.marked[is.ID]}
 				for i, c := range columns {
 					r.cells[i] = c.issue(is)
 				}
@@ -640,12 +650,16 @@ func (m Model) rowLines(w, h int) []rowLine {
 	// Each cell gets its own style, because the reset of an inner style ends an
 	// outer one.
 	row := func(r cellRow) string {
-		style, marker := lipgloss.NewStyle(), "  "
+		style, marker := lipgloss.NewStyle(), " "
 		switch {
 		case r.id == m.sel:
-			style, marker = selRow, "▸ "
+			style, marker = selRow, "▸"
 		case r.faded:
 			style = dim
+		}
+		mark := style.Render(" ")
+		if r.marked {
+			mark = good.Inherit(style).Render("✓")
 		}
 		var parts []string
 		for i, c := range r.cells {
@@ -658,7 +672,7 @@ func (m Model) rowLines(w, h int) []rowLine {
 			}
 			parts = append(parts, cs.Render(pad(c, ws[i])))
 		}
-		return ansi.Truncate(style.Render(" "+marker)+strings.Join(parts, style.Render("  ")), w, "…")
+		return ansi.Truncate(style.Render(" "+marker)+mark+strings.Join(parts, style.Render("  ")), w, "…")
 	}
 	// A heading shows the group's name, its count in the dim style, and a
 	// closed group's mark.
@@ -755,6 +769,8 @@ const boardHelp = `
             or archive a Done Task with no tab, after y/n
    s        start a Task from an Up next, Backlog, or Team Issue; pick
             or type a skill, or just go
+   space    mark or unmark an Issue row; s then starts every marked
+            Issue with one skill pick; esc clears the marks
    c        change the status of an Issue row: pick a Linear state of
             its team, or a local status
    o        open the PR or the Issue; a local Issue opens in $EDITOR

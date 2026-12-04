@@ -176,13 +176,15 @@ func (m Model) withPromptMenu() Model {
 	return m
 }
 
-// keyMsg is the key press that k names, as msg.String() spells it.
+// keyMsg is the key press that k names, as boardKey spells it.
 func keyMsg(k string) tea.KeyMsg {
 	switch k {
 	case "enter":
 		return tea.KeyMsg{Type: tea.KeyEnter}
 	case "esc":
 		return tea.KeyMsg{Type: tea.KeyEsc}
+	case "space":
+		return tea.KeyMsg{Type: tea.KeySpace, Runes: []rune{' '}}
 	}
 	return tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(k)}
 }

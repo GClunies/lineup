@@ -13,9 +13,10 @@ import (
 	"github.com/gclunies/lineup/internal/scheduler"
 )
 
-// This file holds the start that s opens on an Issue row: the skill picker,
-// then the Repo picker when the Issue has no Repo mapping or fits more than
-// one Repo, then the add, which starts the Task.
+// This file holds the start that s opens on an Issue row, or on the rows
+// that space marks: the skill picker, then the Repo picker when an Issue has
+// no Repo mapping or fits more than one Repo, then the add, which starts the
+// Task.
 
 const (
 	// noSkill is the first row of the skill picker.
@@ -170,6 +171,16 @@ func (m Model) startTask(l launch) tea.Cmd {
 		}
 		return msg
 	}
+}
+
+// markedRows are the marked Issue rows, in Board order. They come from every
+// Issue row, so the filter hides none, and a row that a Task now holds drops
+// out (PROD-BOARD-031).
+func (m Model) markedRows() []issueRow {
+	if len(m.marked) == 0 {
+		return nil
+	}
+	return slices.DeleteFunc(m.issueRows(m.board.Tasks), func(r issueRow) bool { return !m.marked[r.ID] })
 }
 
 func (m Model) loadRepos(kind string) tea.Cmd {
