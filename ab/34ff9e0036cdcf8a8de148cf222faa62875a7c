@@ -1,0 +1,73 @@
+internal/lifecycle/threshold.go
+  s_017f56085e1360::t_18efe07dd39729 47
+internal/lifecycle/review_test.go
+  s_017f56085e1360::t_9f6004b1ccfd89 143,148-149
+  s_017f56085e1360::t_c064e370db6c4a 104
+  s_017f56085e1360::t_784c35308ae6fb 124
+  s_017f56085e1360::t_9d383134b85bf8 64-65,67
+  s_017f56085e1360::t_0b3fedb29452d7 73-75,77,81-84,86-88,91-95,100,103,105-106,108-109,115
+  s_017f56085e1360::t_e3e13042e84241 12
+internal/lifecycle/property_test.go
+  s_017f56085e1360::t_e65de114e03df4 231
+  s_017f56085e1360::t_1261e942f97864 67-68
+  s_017f56085e1360::t_519b9dd338e049 98-100
+  s_017f56085e1360::t_29df2a00291e2c 192-195,198,200-205,208-211
+  s_017f56085e1360::t_e2e402430f0427 59-61
+  s_017f56085e1360::t_903f803c66374f 217,220
+internal/scheduler/queue.go
+  s_017f56085e1360::t_2031f063e9cb65 276
+  s_017f56085e1360::t_f265bf2412b9a7 402
+  s_017f56085e1360::t_cb836b5ce65818 242-245
+  s_017f56085e1360::t_676f74f530dea7 291-293
+  s_017f56085e1360::t_473c313123ba88 335-336
+cmd/lineup/review_test.go
+  s_017f56085e1360::t_830c0fb11cff22 258-291
+internal/lifecycle/testdata/rapid/TestAThresholdNeverPassesWithoutAYes/TestAThresholdNeverPassesWithoutAYes-20261204140258-81738.fail
+  s_017f56085e1360::t_4f092360b58163 1-67
+internal/scheduler/review_test.go
+  s_017f56085e1360::t_a165004c183f1d 701-704,710,714-738
+internal/lifecycle/board.go
+  s_017f56085e1360::t_528422296f4183 151-156
+cmd/lineup/rex/lineup.lua
+  s_017f56085e1360::t_238637248e7a77 97-101
+  s_017f56085e1360::t_8d53d428a78119 273
+  s_017f56085e1360::t_e4d66ad3993c6a 289-291
+  s_017f56085e1360::t_107073f64b1f2e 236
+internal/scheduler/api.go
+  s_017f56085e1360::t_390b5df76de3ea 35-37
+  s_017f56085e1360::t_811391b6e0cdd2 195
+internal/scheduler/queue_test.go
+  s_017f56085e1360::t_856b2900bd954b 103,106
+  s_017f56085e1360::t_8947f3b49b20af 115-116
+  s_017f56085e1360::t_d30fea487708f3 140-141
+  s_017f56085e1360::t_5cdf5083942de5 157
+cmd/lineup/main.go
+  s_017f56085e1360::t_3152c03027f8f1 61-64
+internal/lifecycle/stage.go
+  s_017f56085e1360::t_b695c12ab72f72 147
+internal/scheduler/review.go
+  s_017f56085e1360::t_7e5d11caa1bcc1 194-196
+  s_017f56085e1360::t_55521c89531b05 171-172,179
+  s_017f56085e1360::t_c8001131598a39 147
+  s_017f56085e1360::t_5ddb0f740ae0ec 107-112
+  s_017f56085e1360::t_7be5f2065fb217 204
+cmd/lineup/cli.go
+  s_017f56085e1360::t_871d25a40a4cf3 175-179
+  s_017f56085e1360::t_1aa1cb06687753 181-186,189
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "ab34ff9e0036cdcf8a8de148cf222faa62875a7c",
+  "prompts": {},
+  "sessions": {
+    "s_017f56085e1360": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "09e8916c-ff6a-45d7-9a06-003106b3987d",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
