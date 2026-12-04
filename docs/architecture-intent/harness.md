@@ -67,3 +67,10 @@ Not: `/model` or `/effort` typed at a handoff, which also saves the value as the
 The adapter gives a Task's usage for each day in the Scheduler's time zone. The tokens of a message count on the day of its first entry, and the time of a turn counts on the day of its `turn_duration` entry. `lineup stats` reads the usage only of the Tasks that were not Done before its window starts.
 
 Because: The conversation files of every Task together can hold more than a gigabyte, so a read of all of them makes each `lineup stats` slow.
+
+## ARCH-HARNESS-012: The status line of a Worker reads only the Scheduler
+
+The Worker command passes `--settings` with a status line that runs `lineup statusline` every 10 s. That command asks the Scheduler over its socket for the Task whose Worker block is `$REX_BLOCK`, else the Task whose worktree holds the folder. The Scheduler answers from the Record, which keeps the name of the Issue's Project from Intake. The command prints nothing when no Task matches or no Scheduler answers.
+
+Because: Claude Code runs the status line of each Worker every 10 s, and a Tracker read at each run spends the Tracker's rate limit.
+Not: a Tracker read for each status line; a read of the store, which only the Scheduler opens.

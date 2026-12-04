@@ -302,7 +302,7 @@ func (s *Scheduler) Handle(ctx context.Context, req Request) (any, error) {
 	case "steer", "focus", "capture":
 		return s.toWorker(ctx, req)
 	case "statusline":
-		// Claude Code runs it often, so it reads only the Records (PROD-WORKER-017).
+		// Claude Code runs it often, so it reads only the Records (ARCH-HARNESS-012).
 		var line string
 		s.call(func() {
 			if r := s.workerAt(req.Block, req.Dir); r != nil {
