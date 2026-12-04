@@ -1,0 +1,79 @@
+internal/harness/claude/usage.go
+  s_ee30120c311ce1::t_679a0dcc9f1882 74-75,77,82,84-87,89-99,103-104
+  s_ee30120c311ce1::t_ced991c75bffc8 13-14
+  s_ee30120c311ce1::t_a79def08d34904 34-36
+  s_ee30120c311ce1::t_5950ae129fae6e 47-54,56,58,63
+  s_ee30120c311ce1::t_ba1c27439d3067 128-129
+  s_ee30120c311ce1::t_ebe890825ca0bd 136,138-143,146
+  s_ee30120c311ce1::t_80e601f5b757f6 145
+cmd/lineup/main.go
+  s_ee30120c311ce1::t_0c09cd8a850928 60-64
+docs/product-intent/workers.md
+  s_ee30120c311ce1::t_fff758dbe9b00c 68-79
+docs/architecture-intent/structure.md
+  s_ee30120c311ce1::t_6f1e22dd534f23 48
+docs/architecture-intent/harness.md
+  s_ee30120c311ce1::t_885c3ae8817ae4 64-69
+cmd/lineup/agent/CLAUDE.md
+  s_ee30120c311ce1::t_8ddad77b1869dc 30
+internal/scheduler/stats_test.go
+  s_ee30120c311ce1::t_969271af1711a0 1-148
+internal/scheduler/record.go
+  s_ee30120c311ce1::t_3b48f023343b84 272-295
+  s_ee30120c311ce1::t_59204dc694b4f2 305-306
+  s_ee30120c311ce1::t_8707e3389e0b33 329-330
+  s_ee30120c311ce1::t_927ba899830ea9 310-311
+cmd/lineup/wire.go
+  s_ee30120c311ce1::t_f0e031448fdd8a 398
+  s_ee30120c311ce1::t_dd14964cf3edb0 409-410,413-417
+  s_ee30120c311ce1::t_f9c46f8cecad31 391
+internal/harness/claude/testdata/usage/projects/-repo/c3.jsonl
+  s_ee30120c311ce1::t_30172e704e75c4 1-6
+cmd/lineup/cli.go
+  s_ee30120c311ce1::t_b620ca7c328e53 31
+internal/scheduler/usage_test.go
+  s_ee30120c311ce1::t_01a36d8cc45a26 42
+internal/scheduler/ports.go
+  s_ee30120c311ce1::t_ef836cfa942fb2 224-228
+cmd/lineup/stats_test.go
+  s_ee30120c311ce1::t_463a5e3e2c1886 1-86,91-92,94-118
+  s_ee30120c311ce1::t_406ac4b63adc2a 93
+  s_ee30120c311ce1::t_c06decf5440ebe 87-90
+internal/scheduler/scheduler_test.go
+  s_ee30120c311ce1::t_3039b846df18a0 717
+  s_ee30120c311ce1::t_a0b8692ca2d773 689
+  s_ee30120c311ce1::t_dc7644274dcbc6 707
+internal/scheduler/api.go
+  s_ee30120c311ce1::t_c6c87db3d86449 184-185
+  s_ee30120c311ce1::t_0e3b0195d6792f 368
+  s_ee30120c311ce1::t_95f11c9b77e8df 43-44
+  s_ee30120c311ce1::t_68f9bd279fbf32 178
+internal/harness/claude/usage_test.go
+  s_ee30120c311ce1::t_ceec19dc27fb33 4
+  s_ee30120c311ce1::t_503da43817858e 11,13,17,20-34,79
+  s_ee30120c311ce1::t_12d47fab4698e4 63,68-78
+cmd/lineup/stats.go
+  s_ee30120c311ce1::t_10eeb6c4fb1f73 1-111
+internal/scheduler/stats.go
+  s_ee30120c311ce1::t_46be471d65fc34 1-4,6-46,49-56,58-110,112-117,119-120,122-132,134-145
+  s_ee30120c311ce1::t_38cca12fa4f4f7 57
+  s_ee30120c311ce1::t_49dfa24209f459 5
+  s_ee30120c311ce1::t_bfa4ad4a89bab9 47-48
+  s_ee30120c311ce1::t_dbf264cb0a2218 111,118,121,133
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "b6cca01b5dd182d0761c0531abd3f17d1563ebcd",
+  "prompts": {},
+  "sessions": {
+    "s_ee30120c311ce1": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b4967048-1570-433a-a06c-4090d5fd4314",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
