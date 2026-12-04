@@ -26,6 +26,11 @@ func (p projectSpy) Project(_ context.Context, ref string) (scheduler.Project, e
 	return scheduler.Project{ID: "p-1", Name: "Billing"}, nil
 }
 
+func (p projectSpy) CompleteProject(_ context.Context, pr scheduler.Project) error {
+	*p.refs = append(*p.refs, "complete "+pr.ID)
+	return nil
+}
+
 // A Project comes from Linear when the request names no Tracker. lineup
 // shapes no GitHub Project yet (PROD-PROJ-001, ARCH-TRACK-001).
 func TestTheMuxReadsAProjectOnlyFromLinear(t *testing.T) {
@@ -40,6 +45,26 @@ func TestTheMuxReadsAProjectOnlyFromLinear(t *testing.T) {
 	}
 	if _, err := mux.Project(context.Background(), scheduler.KindGitHub, "octo/1"); err == nil || !strings.Contains(err.Error(), "only a Linear Project") {
 		t.Fatalf("a GitHub Project: err = %v", err)
+	}
+	// PROD-PROJ-014: the close in Project done completes the Project in its
+	// own Tracker.
+	if err := mux.CompleteProject(context.Background(), scheduler.Project{ID: "p-1"}); err != nil || !slices.Equal(refs, []string{"Billing", "complete p-1"}) {
+		t.Fatalf("CompleteProject: %v, refs %v", err, refs)
+	}
+	if err := mux.CompleteProject(context.Background(), scheduler.Project{Kind: scheduler.KindGitHub, ID: "octo/1"}); err == nil || !strings.Contains(err.Error(), "only a Linear Project") {
+		t.Fatalf("a GitHub Project: err = %v", err)
+	}
+}
+
+// A run reads a duplicate as an Issue that ended with no merge (PROD-PROJ-007).
+func TestALinearStateMapsToTheStateOfARun(t *testing.T) {
+	for typ, want := range map[string]scheduler.IssueState{
+		"triage": scheduler.IssueOpen, "backlog": scheduler.IssueOpen, "unstarted": scheduler.IssueOpen, "started": scheduler.IssueOpen,
+		"completed": scheduler.IssueCompleted, "canceled": scheduler.IssueCanceled, "duplicate": scheduler.IssueCanceled,
+	} {
+		if got := issueState(typ); got != want {
+			t.Errorf("%s: %s, want %s", typ, got, want)
+		}
 	}
 }
 
