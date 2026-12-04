@@ -338,6 +338,22 @@ func TestBoardOptionsReadTheGitHubTracker(t *testing.T) {
 	}
 }
 
+// The Board keeps its view in board-view.json in the state folder, also when
+// the config file does not load (PROD-BOARD-028).
+func TestBoardOptionsKeepTheViewInTheStateFolder(t *testing.T) {
+	state := t.TempDir()
+	t.Setenv("LINEUP_STATE_DIR", state)
+	for _, body := range []string{"start_skills = [\"a\"]\n", "[github.labels]\nnope = \"x\"\n"} {
+		path := filepath.Join(t.TempDir(), "config.toml")
+		if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if got, want := boardOptions(path).ViewFile, filepath.Join(state, "board-view.json"); got != want {
+			t.Errorf("config %q: ViewFile %q, want %q", body, got, want)
+		}
+	}
+}
+
 func TestBoardOptionsListTheTeamKeys(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.toml")
 	body := "[repos.\"crexi/data\"]\ntracker = \"linear\"\nteams = [\"PD\"]\n[repos.\"crexi/web\"]\ntracker = \"linear\"\nteams = [\"WEB\", \"PD\"]\n"
