@@ -1,0 +1,97 @@
+internal/board/testdata/rapid/TestTheProjectViewListsTheRowsOfTheTaskView/TestTheProjectViewListsTheRowsOfTheTaskView-20261204141419-22596.fail
+  s_309045f8a9140f::t_622d05804fc529 1-52
+internal/board/board_test.go
+  s_309045f8a9140f::t_49037f4213d814 354
+  s_309045f8a9140f::t_3bcefb19eb4579 896-899,902,907-913
+  s_309045f8a9140f::t_8b92988857a2ad 944-946
+  s_309045f8a9140f::t_9501d95ebe31b0 399,401-402
+internal/board/issues.go
+  s_309045f8a9140f::t_3b6143330570bc 287-299
+internal/board/project_test.go
+  s_309045f8a9140f::t_445d0eba869884 303
+  s_309045f8a9140f::t_7849b7c08cba88 34-35
+  s_309045f8a9140f::t_8adcf9aeed04cb 96-108,111-112
+  s_309045f8a9140f::t_e7dd9a6d159bd9 334
+  s_309045f8a9140f::t_f26145ac6e14ff 326-333,335-342
+  s_309045f8a9140f::t_0797ebcf8eef49 238-239,244
+  s_309045f8a9140f::t_47cfa99ac70f16 1-33,36-60,62-95,109-110,113-237,240-243,245-302,304-325,343-427
+  s_309045f8a9140f::t_e277f97f77bc5b 61
+internal/board/view.go
+  s_309045f8a9140f::t_0b822e401f9b71 623
+  s_309045f8a9140f::t_89c1bf5441bd30 791
+  s_309045f8a9140f::t_a8068b157f2eef 284
+  s_309045f8a9140f::t_44ceb106f41daa 707
+  s_309045f8a9140f::t_81842311e010d8 318
+  s_309045f8a9140f::t_d431e2b0b9f65f 95-98
+  s_309045f8a9140f::t_a9f61e6eabbe5f 100
+  s_309045f8a9140f::t_35b0482ba19b97 639
+  s_309045f8a9140f::t_5c348c4bd3d401 94
+  s_309045f8a9140f::t_b261833a933b06 602
+  s_309045f8a9140f::t_afcf9cb20843bf 627
+  s_309045f8a9140f::t_ca6d3410eb44ba 601,604-605,607,611-616,618,624-626,628-638,640-647
+  s_309045f8a9140f::t_05f7aeddbf2bc4 469-470
+  s_309045f8a9140f::t_77e38ab0bedcfe 619
+  s_017f56085e1360::t_35424ce96e2412 648
+internal/board/testdata/rapid/TestTheProjectViewListsTheRowsOfTheTaskView/TestTheProjectViewListsTheRowsOfTheTaskView-20261204141533-35638.fail
+  s_309045f8a9140f::t_901679d32ba5db 1-94
+internal/board/groups.go
+  s_309045f8a9140f::t_3e61d1c6184431 243
+  s_309045f8a9140f::t_aa1e864d2b403a 242
+  s_309045f8a9140f::t_403093675b0712 222-224
+  s_309045f8a9140f::t_192c80c7d237be 206
+  s_309045f8a9140f::t_077fbb5af4faaf 18-19
+  s_309045f8a9140f::t_97e9af2053ab8f 209
+  s_309045f8a9140f::t_bb811063b3896b 230
+  s_309045f8a9140f::t_3e47427c1d879a 4-5,7,11-12,14-15,25-27,73-114,119-162,191-205,207-208,210-221,225-229,231-241,244-254
+  s_309045f8a9140f::t_ebb87fd0bb851e 115-118
+  s_9f9241b6b9622f::t_7ad3b4ca79fa60 255
+internal/board/model.go
+  s_309045f8a9140f::t_d096d769c2a3e2 348
+  s_309045f8a9140f::t_03f2949d37140b 419-422
+  s_309045f8a9140f::t_8b16b2e96201a9 326-327
+  s_309045f8a9140f::t_01d74c0ee46af2 272-280,283,287,289-291,293,358
+  s_309045f8a9140f::t_a6ba866f3896c5 310
+  s_309045f8a9140f::t_bbaa22c2800b37 515-516
+  s_309045f8a9140f::t_c7b0486beca547 76-78
+  s_309045f8a9140f::t_c8003ec0ba9eb7 197-198
+  s_309045f8a9140f::t_94fa1eda56babd 135-138
+  s_309045f8a9140f::t_79d0c85d303b67 300-302
+  s_309045f8a9140f::t_ba3682dccd08a8 233-235
+  s_309045f8a9140f::t_68955870b90e4b 341,352-357
+  s_9f9241b6b9622f::t_9739a3f1390ec2 359
+internal/board/capture.go
+  s_309045f8a9140f::t_ed2bc96f6d1ff0 435
+  s_309045f8a9140f::t_2e78252a353942 433-434
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "d612e5c37d6ffae532795eb0c26d87e2e1440118",
+  "prompts": {},
+  "sessions": {
+    "s_017f56085e1360": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "09e8916c-ff6a-45d7-9a06-003106b3987d",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    },
+    "s_309045f8a9140f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "54bd2c28-882a-4d29-8b3d-eb2488acab3f",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    },
+    "s_9f9241b6b9622f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "da579de7-0430-488d-8089-912a0a335810",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
