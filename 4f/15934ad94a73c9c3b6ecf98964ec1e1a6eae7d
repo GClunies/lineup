@@ -1,0 +1,27 @@
+internal/board/start_test.go
+  s_9b23e65d5527b2::t_745a48462e23ab 225-250
+internal/board/start.go
+  s_9b23e65d5527b2::t_fb5d3715d91c54 37-38
+  s_9b23e65d5527b2::t_62b3a55c9e8bab 27,34-36,39-51,67,102,119-120,129-135,138,148-153,155-159,165-169,175-185,187,190-210,217-218,270
+internal/board/model.go
+  s_9b23e65d5527b2::t_62b3a55c9e8bab 107-109,138-139,163,607-608,611,613-620,639
+internal/board/board_test.go
+  s_9b23e65d5527b2::t_a7eafbc9c72a0b 29-32
+  s_9b23e65d5527b2::t_d7757387a2fc54 43-47
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "4f15934ad94a73c9c3b6ecf98964ec1e1a6eae7d",
+  "prompts": {},
+  "sessions": {
+    "s_9b23e65d5527b2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "5c2b50c9-b9a5-44c7-9751-6468f47d99f5",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
