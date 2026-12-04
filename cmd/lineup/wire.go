@@ -619,7 +619,7 @@ func (p *trackerPort) Lookup(ctx context.Context, identifier string) (scheduler.
 			BranchName: is.BranchName, TeamKey: is.Team.Key,
 		}
 		if is.Project != nil {
-			out.ProjectID = is.Project.ID
+			out.ProjectID, out.ProjectName = is.Project.ID, is.Project.Name
 		}
 		return out, nil
 	}
@@ -666,8 +666,12 @@ func (p *trackerPort) Create(ctx context.Context, build *scheduler.Issue, repo, 
 	if err != nil {
 		return scheduler.Issue{}, err
 	}
-	return scheduler.Issue{Workspace: ws.ID, ID: is.ID, Identifier: is.Identifier, Title: is.Title, URL: is.URL,
-		BranchName: is.BranchName, TeamKey: is.Team.Key, ProjectID: n.ProjectID}, nil
+	out := scheduler.Issue{Workspace: ws.ID, ID: is.ID, Identifier: is.Identifier, Title: is.Title, URL: is.URL,
+		BranchName: is.BranchName, TeamKey: is.Team.Key, ProjectID: n.ProjectID}
+	if is.Project != nil {
+		out.ProjectName = is.Project.Name
+	}
+	return out, nil
 }
 
 // fixTeam is the team and the Project of the build Task's Issue. With no
