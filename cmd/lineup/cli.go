@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"text/tabwriter"
@@ -96,19 +97,29 @@ func cmdAdd(c scheduler.Client, args []string, out io.Writer) error {
 // positional parses the flags that come after the positional argument too,
 // and returns the one positional argument.
 func positional(fs *flag.FlagSet, err error) (string, error) {
-	var pos []string
-	for err == nil && fs.NArg() > 0 {
-		pos = append(pos, fs.Arg(0))
-		err = fs.Parse(fs.Args()[1:])
-	}
+	pos, err := positionals(fs, err)
 	if err != nil {
-		return "", errUsage
+		return "", err
 	}
 	if len(pos) != 1 {
 		fs.Usage()
 		return "", errUsage
 	}
 	return pos[0], nil
+}
+
+// positionals parses the flags that come between and after the positional
+// arguments too, and returns the positional arguments.
+func positionals(fs *flag.FlagSet, err error) ([]string, error) {
+	var pos []string
+	for err == nil && fs.NArg() > 0 {
+		pos = append(pos, fs.Arg(0))
+		err = fs.Parse(fs.Args()[1:])
+	}
+	if err != nil {
+		return nil, errUsage
+	}
+	return pos, nil
 }
 
 // cmdShape adds the Lead of a Project and starts it in Shaping
@@ -207,15 +218,18 @@ func cmdReview(c scheduler.Client, args []string, out io.Writer) error {
 }
 
 // cmdReviews lists each review queue with its started reviews and the PRs
-// that wait, pauses or resumes every queue fill, or skips or unskips a PR.
+// that wait, pauses or resumes every queue fill, starts the reviews that wait
+// at the threshold, or skips or unskips a PR.
 func cmdReviews(c scheduler.Client, args []string, out io.Writer) error {
 	var asJSON bool
-	fs, err := parse("reviews", "[--json] | pause | resume | skip <PR> | unskip <PR>", args, func(fs *flag.FlagSet) { fs.BoolVar(&asJSON, "json", false, "print JSON") })
+	fs, err := parse("reviews", "[--json] | pause | resume | start [--over-threshold] [<PR>...] | skip <PR> | unskip <PR>", args, func(fs *flag.FlagSet) { fs.BoolVar(&asJSON, "json", false, "print JSON") })
 	if err != nil {
 		return err
 	}
 	switch {
 	case fs.NArg() == 0:
+	case fs.NArg() >= 1 && !asJSON && fs.Arg(0) == "start":
+		return cmdReviewsStart(c, fs.Args()[1:], out)
 	case fs.NArg() == 1 && !asJSON && (fs.Arg(0) == "pause" || fs.Arg(0) == "resume"):
 		if err := c.Do(scheduler.Request{Op: "reviews-" + fs.Arg(0)}, nil); err != nil {
 			return err
@@ -293,6 +307,76 @@ func cmdReviews(c scheduler.Client, args []string, out io.Writer) error {
 	}
 	for _, s := range v.Unmapped {
 		fmt.Fprintln(out, "Unmapped: "+s)
+	}
+	return nil
+}
+
+// cmdReviewsStart names each PR that waits at the review threshold, or each
+// of the named PRs that waits. With no --over-threshold, it fails with over
+// threshold, so that the user says yes once. With it, it starts each PR that
+// it named, past the threshold (PROD-REVIEW-020).
+func cmdReviewsStart(c scheduler.Client, args []string, out io.Writer) error {
+	var yes bool
+	fs, err := parse("reviews start", "[--over-threshold] [<PR>...]", args, func(fs *flag.FlagSet) {
+		fs.BoolVar(&yes, "over-threshold", false, "start past the review threshold; only with the user's yes")
+	})
+	prs, err := positionals(fs, err)
+	if err != nil {
+		return err
+	}
+	var keys []scheduler.ReviewKey
+	for _, pr := range prs {
+		key, err := scheduler.ParseReviewKey(pr)
+		if err != nil {
+			return err
+		}
+		keys = append(keys, key)
+	}
+	var v scheduler.BoardView
+	if err := c.Do(scheduler.Request{Op: "ls"}, &v); err != nil {
+		return err
+	}
+	wait := v.ReviewsWait
+	if len(keys) > 0 {
+		wait = nil
+		for _, k := range keys {
+			i := slices.IndexFunc(v.ReviewsWait, func(w scheduler.WaitingReview) bool {
+				return w.Number == k.Number && strings.EqualFold(w.Repo, k.Repo)
+			})
+			switch {
+			case i < 0:
+				fmt.Fprintf(out, "%s#%d does not wait.\n", k.Repo, k.Number)
+			case !slices.Contains(wait, v.ReviewsWait[i]):
+				wait = append(wait, v.ReviewsWait[i])
+			}
+		}
+	}
+	if len(wait) == 0 {
+		fmt.Fprintln(out, "No review waits.")
+		return nil
+	}
+	th := v.Threshold(lifecycle.ThresholdReview)
+	noun := "reviews wait"
+	if len(wait) == 1 {
+		noun = "review waits"
+	}
+	fmt.Fprintf(out, "%d %s, review threshold %d:\n", len(wait), noun, th.Threshold)
+	urls := make([]string, len(wait))
+	for i, w := range wait {
+		_, name, _ := strings.Cut(w.Repo, "/")
+		fmt.Fprintf(out, "  %s#%d %s  (queue %s)\n", name, w.Number, w.Title, w.Queue)
+		urls[i] = w.URL
+	}
+	if !yes {
+		over := &lifecycle.OverThresholdError{Kind: lifecycle.ThresholdReview, Count: th.Count, Threshold: th.Threshold}
+		return fmt.Errorf("%w. %s starts them", over, strings.Join(append([]string{"lineup reviews start --over-threshold"}, prs...), " "))
+	}
+	var started []scheduler.TaskView
+	if err := c.Do(scheduler.Request{Op: "reviews-start", URLs: urls}, &started); err != nil {
+		return err
+	}
+	for _, t := range started {
+		fmt.Fprintf(out, "Started %s: %s\n", t.ID, t.Title)
 	}
 	return nil
 }
