@@ -1,0 +1,19 @@
+internal/board/board_test.go
+  s_9f9241b6b9622f::t_a64692356523a5 939,945-949
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "10a049921f16b12f9a0da37886d70efa5e26a422",
+  "prompts": {},
+  "sessions": {
+    "s_9f9241b6b9622f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "da579de7-0430-488d-8089-912a0a335810",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
