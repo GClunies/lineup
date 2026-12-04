@@ -1,0 +1,32 @@
+cmd/lineup/cli.go
+  s_9f9241b6b9622f::t_3c3d4f8ad36025 28
+  s_9f9241b6b9622f::t_23f12637e715a8 132-155
+cmd/lineup/main.go
+  s_9f9241b6b9622f::t_0e3c3b24cd07d3 60-63
+cmd/lineup/lead_test.go
+  s_9f9241b6b9622f::t_5bc82c30b615c0 168-203
+cmd/lineup/decide.go
+  s_9f9241b6b9622f::t_3e4a663211fe6b 94
+  s_9f9241b6b9622f::t_bd69923e1b4e5b 41-48
+  s_9f9241b6b9622f::t_41cf9f0e6c6833 49-50
+  s_9f9241b6b9622f::t_83833947004bc1 81-83
+cmd/lineup/decide_test.go
+  s_9f9241b6b9622f::t_3a05bde21ff1d1 312-359
+  s_9f9241b6b9622f::t_46b956b6390258 121-123
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "1754160eaa0e77c27732701745d8e464d47943ff",
+  "prompts": {},
+  "sessions": {
+    "s_9f9241b6b9622f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "da579de7-0430-488d-8089-912a0a335810",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
