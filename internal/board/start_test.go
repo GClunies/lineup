@@ -222,6 +222,32 @@ func TestTheSkillCarriesThroughTheRepoPicker(t *testing.T) {
 	}
 }
 
+// A start that needs a Repo while the Repo picker is open waits its turn, and
+// esc skips only the Issue of the open picker (PROD-BOARD-033).
+func TestAStartThatNeedsARepoWaitsForTheOpenRepoPicker(t *testing.T) {
+	e := startEnv(t)
+	e.sched.errs["add ENG-9"] = errors.New(noMapping + " for ENG-9: pass a repo")
+	e.sched.errs["add LOCAL-1"] = errors.New(noMapping + " for LOCAL-1: pass a repo")
+	m, first := press(e.m, "s", "enter")
+	m.sel = "LOCAL-1"
+	m, second := press(m, "s", "enter")
+	e.m = drain(drain(m, first), second)
+	if v := screen(e.m); !strings.Contains(v, "Which Repo for ENG-9?") {
+		t.Fatalf("want the Repo picker for ENG-9 first:\n%s", v)
+	}
+	e.press("esc")
+	if v := screen(e.m); e.m.status != "start ENG-9 cancelled" || !strings.Contains(v, "Which Repo for LOCAL-1?") {
+		t.Fatalf("status %q, want ENG-9 cancelled and the Repo picker for LOCAL-1:\n%s", e.m.status, v)
+	}
+	e.press("enter")
+	if got := e.sched.ops(); !slices.Equal(got, []string{"add", "add", "add"}) {
+		t.Fatalf("ops = %v, want the two adds, then the add of LOCAL-1 with the Repo", got)
+	}
+	if c := lastAdd(t, e); c.Issue != "LOCAL-1" || c.Repo != "/Users/g/repos/acme/data" || e.m.mode != modeNormal {
+		t.Fatalf("last add = %+v, mode %d, want LOCAL-1 with the picked Repo and the keys back", c, e.m.mode)
+	}
+}
+
 // overThresholdStart starts ENG-9 with the keys at the build threshold, so
 // the add fails and the footer asks to start anyway. It returns the add that
 // failed.

@@ -3,7 +3,6 @@
 package board
 
 import (
-	"cmp"
 	"errors"
 	"fmt"
 	"maps"
@@ -104,8 +103,9 @@ type (
 		label, task string
 		note        string // follows "ok" in the status line
 		err         error
-		// add is the add of a start, which the threshold question sends again.
-		add scheduler.Request
+		// start is the launch of a start, which the threshold question sends
+		// again.
+		start launch
 	}
 	captureMsg struct {
 		gen  int
@@ -134,8 +134,8 @@ type Model struct {
 	statusE bool
 
 	mode          mode
-	pendingTask   string            // Task the current prompt is about
-	pendingAdd    scheduler.Request // the add of the start that the threshold question is about
+	pendingTask   string   // Task the current prompt is about
+	pending       []launch // the starts that the threshold question is about
 	pendingOver   *lifecycle.OverThresholdError
 	pendingOp     string // close or archive, for the y/n prompt
 	pendingAsk    string
@@ -159,7 +159,8 @@ type Model struct {
 	box        captureBox
 	dests      destinations
 	st         starter
-	pick       issueRow // the Issue row that the skill, Repo, or status list is about
+	pick       issueRow        // the Issue row that the status list is about
+	marked     map[string]bool // the IDs of the marked Issue rows (PROD-BOARD-031)
 	sl         statusList
 	filter     textinput.Model // the work view's filter
 	unfiltered string          // the selection when the filter opened
@@ -180,7 +181,7 @@ func New(v scheduler.BoardView, opts Options) Model {
 	if opts.Repos == nil {
 		opts.Repos = func(string) []string { return nil }
 	}
-	m := Model{opts: opts, client: opts.Client, width: 100, height: 30, vp: viewport.New(100, 28), md: markdown.New(true)}
+	m := Model{opts: opts, client: opts.Client, width: 100, height: 30, vp: viewport.New(100, 28), md: markdown.New(true), marked: map[string]bool{}}
 	m.lin = newLinearClients(opts.Linear)
 	m.st = newStarter()
 	m.filter = newFilter()
@@ -215,7 +216,6 @@ func (m *Model) setBoard(v scheduler.BoardView) {
 		}
 	}
 	m.issues = m.issueRows(v.Tasks)
-	slices.SortStableFunc(m.issues, func(a, b issueRow) int { return cmp.Compare(m.lay.rank(a.Group), m.lay.rank(b.Group)) })
 	if q := m.query(); q != "" {
 		m.tasks = matching(q, m.tasks, func(t scheduler.TaskView) string { return t.ID + "  " + t.Title })
 		m.issues = matching(q, m.issues, func(r issueRow) string { return r.ID + "  " + r.Title })
@@ -482,9 +482,13 @@ func (m Model) key(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	return m.boardKey(msg)
 }
 
-// boardKey handles the keys of the Task and Issue rows.
+// boardKey handles the keys of the Task and Issue rows. The space bar is the
+// key space.
 func (m Model) boardKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	k := msg.String()
+	if k == " " {
+		k = "space"
+	}
 	if m.detail {
 		switch k {
 		case "f", "esc":
@@ -495,6 +499,11 @@ func (m Model) boardKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		var cmd tea.Cmd
 		m.vp, cmd = m.vp.Update(msg)
 		return m, cmd
+	}
+	if k == "s" {
+		if rows := m.markedRows(); len(rows) > 0 {
+			return m.pickSkill(rows)
+		}
 	}
 	if r, isRow := m.currentIssue(); isRow && r.takes(k) {
 		return m.issueKey(r, k)
@@ -510,8 +519,12 @@ func (m Model) boardKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case "/":
 		return m.startFilter()
 	case "esc":
-		if m.query() != "" {
+		switch {
+		case m.query() != "":
 			return m.clearFilter(), nil
+		case len(m.markedRows()) > 0:
+			m.marked = map[string]bool{}
+			m.setStatus("marks cleared", false)
 		}
 	case "z":
 		if m.opts.Zoom != nil {
@@ -589,7 +602,14 @@ func (m Model) move(d int) Model {
 func (m Model) issueKey(r issueRow, k string) (tea.Model, tea.Cmd) {
 	switch k {
 	case "s":
-		return m.startRow(r)
+		return m.pickSkill([]issueRow{r})
+	case "space":
+		m.marked = maps.Clone(m.marked)
+		if m.marked[r.ID] {
+			delete(m.marked, r.ID)
+		} else {
+			m.marked[r.ID] = true
+		}
 	case "f":
 		return m.showIssue(r)
 	case "c":
@@ -603,17 +623,22 @@ func (m Model) issueKey(r issueRow, k string) (tea.Model, tea.Cmd) {
 }
 
 // thresholdKey answers the question of a start past a threshold. y sends the
-// start's add again with the yes, and any other key starts nothing
-// (PROD-LIFE-003).
+// starts again with the yes, and any other key starts nothing (PROD-LIFE-003,
+// PROD-BOARD-032). A Repo picker that the question cut off opens again.
 func (m Model) thresholdKey(k string) (tea.Model, tea.Cmd) {
-	add := m.pendingAdd
 	m.mode = modeNormal
+	var cmd tea.Cmd
 	if k == "y" {
-		add.OverThreshold = true
-		return m, m.add(add)
+		ls := slices.Clone(m.pending)
+		for i := range ls {
+			ls[i].add.OverThreshold = true
+		}
+		m, cmd = m.send(ls)
+	} else {
+		m.setStatus("start cancelled", false)
 	}
-	m.setStatus("start cancelled", false)
-	return m, nil
+	m, open := m.queueRepo()
+	return m, tea.Batch(cmd, open)
 }
 
 func (m Model) afterOp(msg opMsg) (tea.Model, tea.Cmd) {
@@ -632,7 +657,7 @@ func (m Model) afterOp(msg opMsg) (tea.Model, tea.Cmd) {
 			return m, m.loadMine()
 		}
 	case msg.label == "start" && errors.As(msg.err, &m.pendingOver):
-		m.mode, m.pendingAdd = modeThreshold, msg.add
+		m.mode, m.pending = modeThreshold, []launch{msg.start}
 		return m.withPromptMenu(), nil
 	default:
 		m.setStatus(what+": "+msg.err.Error(), true)

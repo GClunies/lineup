@@ -283,6 +283,8 @@ func TestTheSelectionHasABackgroundOverTheFullWidth(t *testing.T) {
 		return m
 	}
 	menu, _ := tap(t, at(exampleBoard(), 95, "AH-64"), "AH-63")
+	marked := markEnv(t, 0)
+	marked.mark("ENG-9")
 	for _, c := range []struct {
 		name   string
 		m      Model
@@ -294,6 +296,7 @@ func TestTheSelectionHasABackgroundOverTheFullWidth(t *testing.T) {
 		{"a row cut to fit 30 columns", at(exampleBoard(), 30, "AH-64"), "AH-64", "AH-63"},
 		{"a heading", at(exampleBoard(), 95, headingKey("Working")), "Working 1", "AH-64"},
 		{"a menu item", menu, "▸ go to the Worker", "preview"},
+		{"a marked Issue row", marked.m, "ENG-9", "LOCAL-1"},
 	} {
 		raw := strings.Split(c.m.View(), "\n")
 		var sel, other string
