@@ -37,6 +37,7 @@ var (
 	openTab   = choice{ID: "open", Title: "Open the tab", run: openWorker}
 	restore   = choice{ID: "open", Title: "Restore the Worker", run: openWorker}
 	closeTask = choice{ID: "close", Title: "Close the Task", run: closeIt}
+	closeLead = choice{ID: "close", Title: "Close the Lead", run: closeIt}
 	merge     = choice{ID: "merge", Title: "Merge the PR", run: request("merge")}
 	rerun     = choice{ID: "rerun", Title: "Run the Stage again", run: func(c scheduler.Client, t scheduler.TaskView, _ string, _ io.Writer) error {
 		return c.Do(scheduler.Request{Op: "rerun", Task: t.ID, Stage: t.StageKey}, nil)
@@ -72,14 +73,15 @@ var choicesFor = map[lifecycle.Reason][]choice{
 }
 
 // unflagged lists the choices for a Task in Needs you with no flag, by its
-// Kind. Such a Task is in the one user Stage of its Kind: Ready to land,
-// Review ready, QA failed, or Split ready (PROD-PALETTE-001, PROD-QA-010,
-// PROD-PROJ-006).
-var unflagged = map[lifecycle.Kind][]choice{
-	lifecycle.KindBuild:  {merge, openTab},
-	lifecycle.KindReview: {openTab, closeTask},
-	lifecycle.KindQA:     {fix, accept, recheck, openTab},
-	lifecycle.KindLead:   {openTab},
+// Stage. Such a Task is in a user Stage: Ready to land, Review ready, QA
+// failed, Split ready, or Project done (PROD-PALETTE-001, PROD-QA-010,
+// PROD-PALETTE-009).
+var unflagged = map[lifecycle.Stage][]choice{
+	lifecycle.ReadyToLand: {merge, openTab},
+	lifecycle.ReviewReady: {openTab, closeTask},
+	lifecycle.QAFailed:    {fix, accept, recheck, openTab},
+	lifecycle.SplitReady:  {openTab},
+	lifecycle.ProjectDone: {closeLead, openTab},
 }
 
 // choicesOf lists the choices for t. A typed answer needs a Worker to read it.
@@ -87,7 +89,10 @@ func choicesOf(t scheduler.TaskView) []choice {
 	cs, ok := choicesFor[lifecycle.Reason(t.Flag)]
 	switch {
 	case t.Flag == "":
-		cs = unflagged[t.Kind]
+		st, err := lifecycle.ParseStage(t.StageKey)
+		if cs, ok = unflagged[st]; err != nil || !ok {
+			cs = []choice{openTab}
+		}
 	case !ok:
 		cs = []choice{openTab}
 	}

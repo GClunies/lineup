@@ -175,22 +175,31 @@ func TestEveryReasonHasAChoice(t *testing.T) {
 	}
 }
 
-// unflagged gives each Kind one list of choices, so each Kind must have one
-// Stage in Needs you with no flag.
-func TestEachKindHasOneStageInNeedsYouWithNoFlag(t *testing.T) {
-	for kind, want := range map[lifecycle.Kind]lifecycle.Stage{
-		lifecycle.KindBuild: lifecycle.ReadyToLand, lifecycle.KindReview: lifecycle.ReviewReady, lifecycle.KindQA: lifecycle.QAFailed,
-		lifecycle.KindLead: lifecycle.SplitReady,
-	} {
-		var got []lifecycle.Stage
-		for _, s := range lifecycle.Stages() {
-			if task := (lifecycle.Task{Kind: kind, Stage: s}); kind.Has(s) && task.Group() == lifecycle.GroupNeedsYou {
-				got = append(got, s)
-			}
+// unflagged gives each user Stage its own list of choices, so each Stage in
+// Needs you with no flag must have one.
+func TestEachStageInNeedsYouWithNoFlagHasChoices(t *testing.T) {
+	for _, s := range lifecycle.Stages() {
+		in := false
+		for _, kind := range []lifecycle.Kind{lifecycle.KindBuild, lifecycle.KindReview, lifecycle.KindQA, lifecycle.KindLead} {
+			task := lifecycle.Task{Kind: kind, Stage: s}
+			in = in || kind.Has(s) && task.Group() == lifecycle.GroupNeedsYou
 		}
-		if !slices.Equal(got, []lifecycle.Stage{want}) || len(unflagged[kind]) == 0 {
-			t.Errorf("%s Stages in Needs you with no flag: %v, want only %s, with the choices of unflagged", kind, got, want)
+		if _, ok := unflagged[s]; in != ok {
+			t.Errorf("%s: in Needs you with no flag %v, has choices %v", s, in, ok)
 		}
+	}
+}
+
+// PROD-PALETTE-009: a Lead in Project done offers Close the Lead, then Open
+// the tab.
+func TestALeadInProjectDoneOffersItsClose(t *testing.T) {
+	task := scheduler.TaskView{ID: "LEAD-1", Kind: lifecycle.KindLead, Stage: lifecycle.ProjectDone.String(), StageKey: lifecycle.ProjectDone.Key(), Live: true}
+	var got []string
+	for _, ch := range choicesOf(task) {
+		got = append(got, ch.ID+" "+ch.Title)
+	}
+	if want := []string{"close Close the Lead", "open Open the tab"}; !slices.Equal(got, want) {
+		t.Fatalf("choices %q, want %q", got, want)
 	}
 }
 

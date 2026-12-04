@@ -23,7 +23,14 @@ var anySignal = rapid.OneOf(rapid.SampledFrom([]Signal{
 	PROpen{}, Pushed{}, ReviewCommented{}, ReviewChangesRequested{}, ReviewAdditionalAuthors{}, PRMerged{},
 	PRReviewed{}, PRClosed{}, ReviewBotLate{}, TabClosed{}, TabClosed{Waits: true}, TabOpened{},
 	Rerun{Verifying}, Rerun{Shaping}, QADue{}, QAExpired{}, QAWait{}, QAPass{}, QAFail{}, QAAccept{}, QARecheck{}, QAFixFiled{},
-}), rapid.Map(anyFacts, seen))
+}), rapid.SampledFrom(runSignals), rapid.Map(anyFacts, seen))
+
+// runSignals are the user's run and stop, and the facts of a run step.
+var runSignals = []Signal{
+	RunProject{}, StopRun{}, RunSeen{}, RunSeen{Done: true},
+	RunSeen{Closed: "ENG-7 closed with no merge: ENG-9 waits"}, RunSeen{Waits: "build 5/5: ENG-9 waits"},
+	RunSeen{Closed: "ENG-7 closed with no merge: ENG-9 waits", Waits: "build 5/5: ENG-9 waits"},
+}
 
 // spending are the facts of a PR whose first gap spends a Loop budget under
 // every bar: a conflict, and a required check that failed.
@@ -312,22 +319,50 @@ func TestEachKindStaysInItsOwnStages(t *testing.T) {
 }
 
 // A Lead writes to its Tracker itself, so lineup writes nothing for it
-// (PROD-PROJ-013).
+// (PROD-PROJ-013), except that the user's close in Project done marks its
+// Project completed (PROD-PROJ-014).
 func TestReviewAndLeadTasksGetNoEffectThatWritesOutside(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
 		b, ids := randomBoard(t)
 		for range rapid.IntRange(0, 200).Draw(t, "steps") {
 			task := anyTask(t, b, ids)
+			from := task.Stage
 			s, effects, _ := step(t, b, task)
-			if task.Kind != KindReview && task.Kind != KindLead {
+			if task.Kind == KindBuild || task.Kind == KindQA {
+				if slices.Contains(effects, Effect(CompleteProject{})) {
+					t.Fatalf("%s Task %s got CompleteProject from %s", task.Kind, task.ID, s.Name())
+				}
 				continue
 			}
 			for _, e := range effects {
 				switch e.(type) {
 				case Merge, TrackerStatus, StartQA:
 					t.Fatalf("%s Task %s got %#v from %s", task.Kind, task.ID, e, s.Name())
+				case CompleteProject:
+					if _, closed := s.(TaskClosed); task.Kind != KindLead || !closed || from != ProjectDone {
+						t.Fatalf("%s Task %s got CompleteProject from %s in %s", task.Kind, task.ID, s.Name(), from)
+					}
 				}
 			}
+		}
+	})
+}
+
+// A run step is a level: a second run-seen with the same facts changes
+// nothing (ARCH-LIFE-011).
+func TestASecondRunSeenChangesNothing(t *testing.T) {
+	rapid.Check(t, func(t *rapid.T) {
+		b, ids := randomBoard(t)
+		for range rapid.IntRange(0, 100).Draw(t, "steps") {
+			step(t, b, anyTask(t, b, ids))
+		}
+		task := anyTask(t, b, ids)
+		s := rapid.SampledFrom(runSignals[2:]).Draw(t, "seen")
+		b.Apply(task.ID, s)
+		before := *task
+		effects, err := b.Apply(task.ID, s)
+		if err != nil || len(effects) != 0 || !reflect.DeepEqual(*task, before) {
+			t.Fatalf("a second %#v: effects %#v err %v, task %+v, want %+v", s, effects, err, *task, before)
 		}
 	})
 }

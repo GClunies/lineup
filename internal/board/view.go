@@ -462,6 +462,8 @@ var stageWord = map[string]string{
 	lifecycle.QAFailed.Key():    "QA failed",
 	lifecycle.Shaping.Key():     "shaping",
 	lifecycle.SplitReady.Key():  "split ready",
+	lifecycle.Running.Key():     "running",
+	lifecycle.ProjectDone.Key(): "project done",
 }
 
 // flagWord is the status word of a flag whose Reason does not read as one.

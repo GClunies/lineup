@@ -23,6 +23,15 @@ type TaskClosed struct{ Skipped bool }
 // Task's Worker again.
 type Rerun struct{ Stage Stage }
 
+// RunProject is the user's lineup run of a Lead's Project. It moves a Lead
+// in Split ready to Running, and a Lead in Running stays, so a second run
+// resumes nothing twice (PROD-PROJ-007).
+type RunProject struct{}
+
+// StopRun is the user's lineup run --stop. It moves a Lead in Running back
+// to Split ready, where the user runs the Project again (PROD-PROJ-008).
+type StopRun struct{}
+
 // Worker signals.
 
 // WorkerDone means the Worker reported done. The Scheduler checks the Stage
@@ -86,6 +95,16 @@ type QARecheck struct{ Deadline time.Time }
 // QAFixFiled is the user's fix: the Scheduler filed the fix Issue Issue.
 type QAFixFiled struct{ Issue string }
 
+// RunSeen is a level, not an edge. Each run step of a Lead in Running sends
+// it with the facts of the run: Done when the Project's work merged and
+// passed QA, Closed for a dependency that closed with no merge, and Waits
+// for an Issue that waits at the build threshold. A repeat changes nothing
+// (ARCH-LIFE-011).
+type RunSeen struct {
+	Done          bool
+	Closed, Waits string
+}
+
 // GitHub signals.
 
 type PROpen struct{}
@@ -124,6 +143,9 @@ func (TaskClosed) Name() string              { return "task-closed" }
 func (TabClosed) Name() string               { return "tab-closed" }
 func (TabOpened) Name() string               { return "tab-opened" }
 func (Rerun) Name() string                   { return "rerun" }
+func (RunProject) Name() string              { return "run" }
+func (StopRun) Name() string                 { return "run-stop" }
+func (RunSeen) Name() string                 { return "run-seen" }
 func (WorkerDone) Name() string              { return "done" }
 func (WorkerStatus) Name() string            { return "status" }
 func (WorkerExited) Name() string            { return "exited" }
@@ -153,6 +175,9 @@ func (TaskClosed) signal()              {}
 func (TabClosed) signal()               {}
 func (TabOpened) signal()               {}
 func (Rerun) signal()                   {}
+func (RunProject) signal()              {}
+func (StopRun) signal()                 {}
+func (RunSeen) signal()                 {}
 func (WorkerDone) signal()              {}
 func (WorkerStatus) signal()            {}
 func (WorkerExited) signal()            {}
@@ -199,8 +224,13 @@ type TrackerStatus struct{ Event string }
 // on (ARCH-QA-002).
 type StartQA struct{}
 
-func (PromptWorker) effect()  {}
-func (Merge) effect()         {}
-func (Cleanup) effect()       {}
-func (TrackerStatus) effect() {}
-func (StartQA) effect()       {}
+// CompleteProject marks a Lead's Project completed in its Tracker, after
+// the user's close in Project done (PROD-PROJ-014).
+type CompleteProject struct{}
+
+func (PromptWorker) effect()    {}
+func (Merge) effect()           {}
+func (Cleanup) effect()         {}
+func (TrackerStatus) effect()   {}
+func (StartQA) effect()         {}
+func (CompleteProject) effect() {}

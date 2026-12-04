@@ -19,7 +19,7 @@ One table in the lifecycle reducer lists the gaps of the Landing bar in order, e
 
 ## ARCH-LIFE-004: The Kind keeps the Stages of build, review, QA, and Lead Tasks apart
 
-Each Stage names the Kinds of Task that can enter it. A `build` Task moves through Working, CI running, CI debug, In review, Responding, and Ready to land. A `review` Task moves through Reviewing and Review ready. A `qa` Task moves through QA waiting, Verifying, and QA failed. A `lead` Task moves through Shaping and Split ready. Done belongs to each Kind. Review ready, QA failed, and Split ready are user Stages, which recovery never flags. A rerun takes only a Stage of the Task's Kind. Only a build Task gets an Effect that writes to GitHub.
+Each Stage names the Kinds that can enter it. A `build` Task moves through Working, CI running, CI debug, In review, Responding, and Ready to land. A `review` Task moves through Reviewing and Review ready. A `qa` Task moves through QA waiting, Verifying, and QA failed. A `lead` Task moves through Shaping, Split ready, Running, and Project done. Done belongs to each Kind. Review ready, QA failed, Split ready, and Project done are user Stages, which recovery never flags. A rerun takes only a Stage of the Task's Kind. Only a build Task gets an Effect that writes to GitHub.
 
 Because: A review needs the tab, Worker, recovery, and Needs you group of a Task, and it must never get the GitHub effects of a build Task.
 Not: An ad hoc Task with `skill=pr-review`, which never learns the PR that it reviews; a build Task on the head branch of the PR, which the branch poll treats as the user's own PR.
@@ -46,7 +46,7 @@ Because: `pr-review` posts the review in a late step, and a Done in between clos
 
 ## ARCH-LIFE-009: The reducer holds its invariants under random Signals
 
-These invariants hold for every sequence of Signals. The started Leads and build Tasks never pass their threshold without the user's yes. Each started Task ends in Done or in Needs you. No Task is in Ready to land while its Standing has a gap. An optional check never starts CI debug. A second `pr-seen` with the same facts changes nothing. Review cycles never pass their budget. Each Kind stays in its own Stages. Only build Tasks change the `build` count, and no fill or due check passes its threshold. Review Tasks get no Effect that writes outside lineup.
+For every sequence of Signals, the started Leads and build Tasks never pass their threshold without the user's yes. Each started Task ends in Done or Needs you. No Task in Ready to land has a gap. An optional check never starts CI debug. A second `pr-seen` with the same facts changes nothing. Review cycles never pass their budget. Each Kind stays in its own Stages. Only build Tasks change the `build` count, and no fill or due check passes its threshold. Review Tasks write nothing outside lineup, and a Lead writes only at its close in Project done.
 
 ## ARCH-LIFE-010: Review cycles and Responding rounds are separate budgets
 
@@ -54,3 +54,10 @@ Each Task keeps its CI debug attempts, Responding rounds, and review cycles apar
 
 Because: People's reviews and the rounds of the bot starve each other on one budget, and `max_review_cycles` then means nothing.
 Not: Bot rounds that spend the Responding budget.
+
+## ARCH-LIFE-011: One level Signal carries the facts of a run
+
+Each run step of a Lead in Running sends `run-seen` with the facts of its Project: the Project is done, a dependency closed with no merge, or an Issue waits at a threshold. Done moves the Lead to Project done. Else the reducer sets `dependency closed` before `threshold`, and a run flag clears when its cause goes. A run flag never replaces a flag that the Worker or the tab set. A second `run-seen` with the same facts changes nothing.
+
+Because: A restart loses a wait that no new edge repeats, so each step measures the facts again.
+Not: Edge Signals for each merge and each close, which a restart misses.
