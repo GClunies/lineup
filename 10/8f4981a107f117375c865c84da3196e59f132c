@@ -1,0 +1,45 @@
+docs/architecture-intent/qa.md
+  s_017f56085e1360::t_b82ed8b7f283d8 20
+docs/product-intent/lifecycle.md
+  s_017f56085e1360::t_4b45484eeb72af 55
+cmd/lineup/agent/CLAUDE.md
+  s_017f56085e1360::t_09f4e321a3886d 26
+  s_017f56085e1360::t_a742ce3a8cafde 95
+  s_017f56085e1360::t_af0505b3e369f0 87
+  s_017f56085e1360::t_2c273c1c38e81a 228
+  s_017f56085e1360::t_11e296e3fe8369 85
+cmd/lineup/hub_test.go
+  s_017f56085e1360::t_ddbaf9b4a54787 256-257
+docs/product-intent/palette.md
+  s_017f56085e1360::t_8deaebb04f078a 23
+  s_017f56085e1360::t_06227f8e0f317d 7
+  s_017f56085e1360::t_15fe4b9a7037d2 19
+docs/architecture-intent/lifecycle.md
+  s_017f56085e1360::t_05f8ab0fecd6da 49
+  s_017f56085e1360::t_6ff244be889789 29
+docs/product-intent/orchestrator.md
+  s_017f56085e1360::t_0d040c6cb8fab9 47
+  s_017f56085e1360::t_a30e3512e05655 23
+docs/product-intent/board.md
+  s_017f56085e1360::t_ab2783fe73ab8b 27
+  s_017f56085e1360::t_ff792a8459b086 39
+docs/architecture-intent/reviews.md
+  s_017f56085e1360::t_66763fc3c5bfa2 14
+  s_017f56085e1360::t_8f14d1c87a224d 17
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "108f4981a107f117375c865c84da3196e59f132c",
+  "prompts": {},
+  "sessions": {
+    "s_017f56085e1360": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "09e8916c-ff6a-45d7-9a06-003106b3987d",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}

@@ -1,0 +1,56 @@
+internal/scheduler/scheduler_test.go
+  s_017f56085e1360::t_501a5675bf1c66 433-435
+  s_017f56085e1360::t_90b65fc63d0dd7 413-414,418
+internal/scheduler/queue_test.go
+  s_017f56085e1360::t_c378a74c337201 190-200,203-236
+  s_017f56085e1360::t_6068b1041f3d0a 530-621
+  s_017f56085e1360::t_94d2c7d136fa01 201-202
+  s_017f56085e1360::t_bfc868c1051e8b 5
+  s_017f56085e1360::t_5c3812125e69aa 34,36,54-57,59,61-62,64-67,71,75,79-83,87,91,94,97,100,104,107,111,115,119,123,127,131,135,138,143-144
+internal/scheduler/skip_test.go
+  s_017f56085e1360::t_632dedaaeeadf5 69
+internal/scheduler/queue.go
+  s_017f56085e1360::t_a61a34a7b535d2 458-465
+  s_017f56085e1360::t_aceaf4c979033e 137
+  s_017f56085e1360::t_d126697fe4eb69 376-378,382,391-413
+  s_017f56085e1360::t_60068debf2b4ec 143-145
+  s_017f56085e1360::t_ffe28c719d10c8 306-308,311-312,315-339
+  s_017f56085e1360::t_16a73d07c9eacc 421-422
+  s_9f9241b6b9622f::t_4f34f3a63b9e73 414
+internal/scheduler/scheduler.go
+  s_017f56085e1360::t_77e6845a7e12a0 90-92
+  s_017f56085e1360::t_c909424274766c 1184-1186
+internal/scheduler/record.go
+  s_017f56085e1360::t_9a9d417ff9f555 384
+  s_017f56085e1360::t_b8dc24e7ab6c5f 381-383
+internal/scheduler/review.go
+  s_017f56085e1360::t_125c6a48e3d6d7 208
+  s_017f56085e1360::t_8a1ff087ed99a6 209
+internal/scheduler/api.go
+  s_017f56085e1360::t_353d929514b1df 212-213
+  s_017f56085e1360::t_78eeeda9749993 45-46
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "0e680ad8b7c2bc410e730ca1acd07e67e2ed98bf",
+  "prompts": {},
+  "sessions": {
+    "s_017f56085e1360": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "09e8916c-ff6a-45d7-9a06-003106b3987d",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    },
+    "s_9f9241b6b9622f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "da579de7-0430-488d-8089-912a0a335810",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
