@@ -137,8 +137,8 @@ func (m Model) repoKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		l := st.queue[0].launch
 		l.add.Repo = st.repos[vis[st.repoCur]]
 		tr, start := m.tracker(l.row), m.startTask(l)
-		m, next := m.nextRepo()
-		return m, tea.Batch(func() tea.Msg {
+		m2, next := m.nextRepo()
+		return m2, tea.Batch(func() tea.Msg {
 			if err := tr.rememberRepo(l.add.Repo); err != nil {
 				return opMsg{label: "remember Repo", task: l.row.ID, err: err}
 			}
