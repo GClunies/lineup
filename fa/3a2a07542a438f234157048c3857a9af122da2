@@ -1,0 +1,21 @@
+cmd/lineup/hub.go
+  s_309045f8a9140f::t_13d542d34455d4 659
+cmd/lineup/hub_test.go
+  s_309045f8a9140f::t_c0a36fb92aa275 341-356
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "fa3a2a07542a438f234157048c3857a9af122da2",
+  "prompts": {},
+  "sessions": {
+    "s_309045f8a9140f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "54bd2c28-882a-4d29-8b3d-eb2488acab3f",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
