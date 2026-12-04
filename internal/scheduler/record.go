@@ -278,6 +278,30 @@ type Usage struct {
 	AgentSeconds int64 `json:"agent_seconds"`
 }
 
+func (u *Usage) add(v Usage) {
+	u.Input += v.Input
+	u.Output += v.Output
+	u.CacheWrite += v.CacheWrite
+	u.CacheRead += v.CacheRead
+	u.AgentSeconds += v.AgentSeconds
+}
+
+// DailyUsage is what a Task's Worker spent on each day, keyed by the local
+// date, for example 2026-11-20. A nil DailyUsage is unknown.
+type DailyUsage map[string]Usage
+
+// Total is what the Worker spent on all its days, or nil when it is unknown.
+func (d DailyUsage) Total() *Usage {
+	if d == nil {
+		return nil
+	}
+	var t Usage
+	for _, u := range d {
+		t.add(u)
+	}
+	return &t
+}
+
 // Lines are the usage lines of the detail pane and of lineup show, for
 // example "tokens  output 83.6k · input 268 · cache write 634k · cache read
 // 22.4M" and "agent time  5h 12m". A nil Usage is unknown.
@@ -287,12 +311,13 @@ func (u *Usage) Lines() []string {
 	}
 	return []string{
 		fmt.Sprintf("tokens  output %s · input %s · cache write %s · cache read %s",
-			tokenCount(u.Output), tokenCount(u.Input), tokenCount(u.CacheWrite), tokenCount(u.CacheRead)),
-		"agent time  " + agentTime(u.AgentSeconds),
+			TokenCount(u.Output), TokenCount(u.Input), TokenCount(u.CacheWrite), TokenCount(u.CacheRead)),
+		"agent time  " + AgentTime(u.AgentSeconds),
 	}
 }
 
-func tokenCount(n int64) string {
+// TokenCount is n in three digits, with k or M for a large count, for example 83.6k.
+func TokenCount(n int64) string {
 	switch {
 	case n < 1_000:
 		return strconv.FormatInt(n, 10)
@@ -310,7 +335,8 @@ func tokenCount(n int64) string {
 	return fmt.Sprintf("%.0fM", float64(n)/1e6)
 }
 
-func agentTime(s int64) string {
+// AgentTime is s seconds in its largest units, for example 5h 12m.
+func AgentTime(s int64) string {
 	switch {
 	case s >= 3600:
 		return fmt.Sprintf("%dh %dm", s/3600, s%3600/60)

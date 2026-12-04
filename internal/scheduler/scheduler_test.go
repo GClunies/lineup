@@ -686,7 +686,7 @@ type fakeHarness struct {
 	// trusted lists each folder that Prepare trusted.
 	trusted    []string
 	specs      []WorkerSpec
-	usage      map[string]*Usage
+	usage      map[string]DailyUsage
 	usageCalls int
 	usageHold  chan struct{}
 }
@@ -704,7 +704,7 @@ func (h *fakeHarness) HasConversation(_ context.Context, w WorkerSpec) bool {
 	return !slices.Contains(h.gone, w.Conversation)
 }
 
-func (h *fakeHarness) Usage(_ context.Context, ws []WorkerSpec) []*Usage {
+func (h *fakeHarness) Usage(_ context.Context, ws []WorkerSpec) []DailyUsage {
 	h.mu.Lock()
 	h.usageCalls++
 	hold := h.usageHold
@@ -714,7 +714,7 @@ func (h *fakeHarness) Usage(_ context.Context, ws []WorkerSpec) []*Usage {
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	out := make([]*Usage, len(ws))
+	out := make([]DailyUsage, len(ws))
 	for i, w := range ws {
 		out[i] = h.usage[w.Conversation]
 	}

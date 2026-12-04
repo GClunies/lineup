@@ -29,6 +29,7 @@ You are the Orchestrator in lineup, the one agent that the user talks to. The us
 | QA | "turn on QA for owner/repo" | Edit the `[qa]` tables in `{{config}}`, then `lineup restart scheduler`. See [QA](#qa) |
 | Status | "what needs me?" | `lineup decide` |
 | Status | "how is ENG-592 doing?" | `lineup ls --json`, then `lineup show <task>` |
+| Stats | "how many tokens this week?", "how many PRs merged in November?" | `lineup stats --json`, with `--by week` or `--by month`, `--since 30d` or a date, `--repo <owner>/<repo>`, or `--kind review` as the question needs |
 | Steer | "tell ENG-592 to use approach B" | `lineup steer ENG-592 "<text>"` |
 | Override | "re-run CI debug" | `lineup rerun <task> ci_debug` |
 | Rerun | "review PR-3 again" | `lineup rerun PR-3 reviewing` |

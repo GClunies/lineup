@@ -1,0 +1,145 @@
+package scheduler
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/gclunies/lineup/internal/lifecycle"
+)
+
+// StatsQuery is what lineup stats counts: the Tasks from 00:00 of the day
+// of Since, in rows of By. Repo and Kind keep only the Tasks of that Repo or
+// that Kind.
+type StatsQuery struct {
+	Since time.Time       `json:"since"`
+	By    string          `json:"by"`
+	Repo  string          `json:"repo,omitempty"` // owner/repo
+	Kind  *lifecycle.Kind `json:"kind,omitempty"`
+}
+
+// Stats is what the Workers spent and produced in each period of a window
+// (PROD-WORKER-018).
+type Stats struct {
+	By string `json:"by"`
+	// Since is the first day of the window, for example 2026-11-28.
+	Since string     `json:"since"`
+	Rows  []StatsRow `json:"rows"`
+	Total StatsRow   `json:"total"`
+	// UsageUnknown counts the Tasks of the window whose usage lineup cannot
+	// read. They count in the Task columns and add no tokens (PROD-WORKER-020).
+	UsageUnknown int `json:"usage_unknown"`
+}
+
+// StatsRow is one period. Usage sums the tokens and the agent time that the
+// Workers spent in it.
+type StatsRow struct {
+	// Start is the first day of the period, for example 2026-11-30. The total has none.
+	Start   string `json:"start,omitempty"`
+	Started int    `json:"tasks_started"`
+	Done    int    `json:"tasks_done"`
+	Merged  int    `json:"prs_merged"`
+	Usage
+}
+
+// period is one way to group days into rows. A week starts on Monday. Each
+// works on dates at 00:00 UTC.
+type period struct {
+	start func(day time.Time) time.Time
+	next  func(start time.Time) time.Time
+}
+
+var periods = map[string]period{
+	"day": {func(d time.Time) time.Time { return d }, func(s time.Time) time.Time { return s.AddDate(0, 0, 1) }},
+	"week": {
+		func(d time.Time) time.Time { return d.AddDate(0, 0, -(int(d.Weekday())+6)%7) },
+		func(s time.Time) time.Time { return s.AddDate(0, 0, 7) },
+	},
+	"month": {func(d time.Time) time.Time { return d.AddDate(0, 0, 1-d.Day()) }, func(s time.Time) time.Time { return s.AddDate(0, 1, 0) }},
+}
+
+// date is the local day of t, as a date at 00:00 UTC.
+func date(t time.Time) time.Time {
+	y, m, d := t.In(time.Local).Date()
+	return time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
+}
+
+// stats counts the Tasks of the query. It reads the usage only of the Tasks
+// that were not Done before the window, outside the loop (ARCH-HARNESS-011).
+func (s *Scheduler) stats(ctx context.Context, q *StatsQuery) (Stats, error) {
+	if q == nil {
+		return Stats{}, errors.New("stats needs a query")
+	}
+	if _, ok := periods[q.By]; !ok {
+		return Stats{}, fmt.Errorf("--by is day, week, or month, not %q", q.By)
+	}
+	now := s.now()
+	first := date(q.Since)
+	if first.After(date(now)) {
+		return Stats{}, fmt.Errorf("--since %s is after today", first.Format(time.DateOnly))
+	}
+	var recs []Record
+	var ws []WorkerSpec
+	s.call(func() {
+		for _, r := range s.list() {
+			if r.Outcome == lifecycle.OutcomeRemoved || q.Kind != nil && r.Kind != *q.Kind ||
+				q.Repo != "" && !strings.EqualFold(r.RepoSlug, q.Repo) ||
+				r.Stage == lifecycle.Done && date(r.StageSince).Before(first) {
+				continue
+			}
+			recs = append(recs, *r)
+			ws = append(ws, r.usageSpec())
+		}
+	})
+	return tally(q.By, first, date(now), recs, s.d.Harness.Usage(ctx, ws)), nil
+}
+
+// tally counts recs, with the usage of each, in rows of by from the day
+// first to the day last. A Task counts as started on the day it was added,
+// and as Done on the day it reached Done. A PR merged is a build Task that
+// reached Done with its PR merged.
+func tally(by string, first, last time.Time, recs []Record, usage []DailyUsage) Stats {
+	p := periods[by]
+	st := Stats{By: by, Since: first.Format(time.DateOnly)}
+	index := map[time.Time]int{}
+	for d := p.start(first); !d.After(last); d = p.next(d) {
+		index[d] = len(st.Rows)
+		st.Rows = append(st.Rows, StatsRow{Start: d.Format(time.DateOnly)})
+	}
+	rowOf := func(day time.Time) *StatsRow {
+		if day.Before(first) || day.After(last) {
+			return nil
+		}
+		return &st.Rows[index[p.start(day)]]
+	}
+	for i, r := range recs {
+		if row := rowOf(date(r.CreatedAt)); row != nil {
+			row.Started++
+		}
+		if row := rowOf(date(r.StageSince)); row != nil && r.Stage == lifecycle.Done {
+			row.Done++
+			if r.Kind == lifecycle.KindBuild && r.Outcome == lifecycle.OutcomeMerged {
+				row.Merged++
+			}
+		}
+		if usage[i] == nil {
+			st.UsageUnknown++
+			continue
+		}
+		for day, u := range usage[i] {
+			d, err := time.Parse(time.DateOnly, day)
+			if row := rowOf(d); err == nil && row != nil {
+				row.add(u)
+			}
+		}
+	}
+	for _, r := range st.Rows {
+		st.Total.Started += r.Started
+		st.Total.Done += r.Done
+		st.Total.Merged += r.Merged
+		st.Total.add(r.Usage)
+	}
+	return st
+}
