@@ -184,30 +184,40 @@ func TestTheOrchestratorSearchesForLinksBeforeItWritesAnIssue(t *testing.T) {
 			t.Errorf("the Links section has no %q", want)
 		}
 	}
-	// The link kinds, each a row with its record (PROD-ORCH-014).
-	for kind, record := range map[string]string{
-		"Duplicate":      "No new Issue. Offer to edit the other Issue.",
-		"Needs":          "`Blocked by` on the Issue that uses it, or `blocks` on the other",
-		"Reverse":        "`Blocked by <new Issue>` on the open Issue",
-		"Overlaps":       "`Blocked by` on the new Issue, with the overlap as the reason",
-		"Same file only": "A `Related:` link, with no block",
+	// The link kinds, each a row with its record, judged by the work (PROD-ORCH-014).
+	for _, r := range []struct{ kind, test, record string }{
+		{"Duplicate", "The other Issue describes the same work.", "No new Issue. Offer to edit the other Issue."},
+		{"Depends on", "One Issue must wait until the other merges.", "A dependency on the Issue that waits"},
+		{"Depends on", "Both change one part of the code", "A dependency on the new Issue, with the overlap as the reason, or one Issue in place of the two"},
+		{"Related", "Linear only.", "A `related` relation, with no dependency"},
 	} {
-		row := regexp.MustCompile(`(?m)^\| ` + regexp.QuoteMeta(kind) + ` \|.*\| ` + regexp.QuoteMeta(record) + ` \|$`)
+		row := regexp.MustCompile(`(?m)^\| ` + regexp.QuoteMeta(r.kind) + ` \| ` + regexp.QuoteMeta(r.test) + `.*\| ` + regexp.QuoteMeta(r.record) + ` \|$`)
 		if !row.MatchString(links) {
-			t.Errorf("the Links section has no %s row that records %q", kind, record)
+			t.Errorf("the Links section has no %s row for %q that records %q", r.kind, r.test, r.record)
 		}
 	}
-	// Each Tracker says how to record a block both ways and a related Issue (PROD-TRACK-016).
+	for _, want := range []string{"A candidate that fits no kind is independent.", "Two Issues that change one part of the code are never independent."} {
+		if !strings.Contains(links, want) {
+			t.Errorf("the Links section has no %q", want)
+		}
+	}
+	// Each Tracker records a dependency both ways in its own form, and only
+	// Linear records a related Issue (PROD-TRACK-016).
 	for heading, wants := range map[string][]string{
-		"## GitHub": {"`Blocked by #12`: #12 blocks this Issue", "add `Blocked by #<this Issue>` to the body of #12", "`Related: #12`"},
-		"## Linear": {"linear issue relation add ENG-13 blocked-by ENG-12", "linear issue relation add ENG-12 blocks ENG-13", "linear issue relation add ENG-13 related ENG-12"},
-		"## Local":  {"`blocked_by: [LOCAL-7]` in `local-8.md` records that LOCAL-7 blocks LOCAL-8", "add `LOCAL-8` to `blocked_by` in `local-9.md`", "`Related: LOCAL-7`"},
+		"## GitHub": {"`gh issue edit 13 --repo owner/repo --add-blocked-by 12` records that #12 blocks #13", "`gh issue edit 12 --repo owner/repo --add-blocking 13`", "--add-blocked-by https://github.com/owner/other/issues/12", "Write no `Related:` line."},
+		"## Linear": {"linear issue relation add ENG-13 blocked-by ENG-12", "linear issue relation add ENG-12 blocks ENG-13", "linear issue relation add ENG-13 related ENG-12", "linear issue relation add ENG-13 duplicate ENG-12"},
+		"## Local":  {"`blocked_by: [LOCAL-7]` in `local-8.md` records that LOCAL-7 blocks LOCAL-8", "add `LOCAL-8` to `blocked_by` in `local-9.md`", "Write no `Related:` line."},
 	} {
 		s := section(t, role, heading)
 		for _, want := range wants {
 			if !strings.Contains(s, want) {
 				t.Errorf("the %s section has no %q", heading, want)
 			}
+		}
+	}
+	for _, heading := range []string{"## GitHub", "## Local"} {
+		if s := section(t, role, heading); regexp.MustCompile("`Related: [^`]").MatchString(s) {
+			t.Errorf("the %s section tells the agent to write a Related: line:\n%s", heading, s)
 		}
 	}
 }
@@ -254,7 +264,7 @@ func TestAgentSettingsUnionAllowsEveryLineupCommand(t *testing.T) {
 	cmds := []string{
 		"lineup add ENG-1", "lineup add --over-threshold ENG-1", "lineup shape --over-threshold Payments", "lineup threshold build 6", "lineup merge ENG-1",
 		"lineup review https://github.com/o/r/pull/1", "lineup reviews --json", "lineup steer R-1 hi",
-		"linear issue update ENG-1", "linear issue relation add ENG-1 blocks ENG-2", "gh issue edit 12",
+		"linear issue update ENG-1", "linear issue relation add ENG-1 blocks ENG-2", "gh issue edit 12", "gh issue edit 13 --repo o/r --add-blocked-by 12",
 		"gh pr view 1", "gh search prs --review-requested @me",
 		"gh pr list --repo o/r --state open", "gh pr diff 34 --repo o/r --name-only", "linear issue relation add ENG-13 related ENG-12",
 	}

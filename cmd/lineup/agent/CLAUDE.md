@@ -147,15 +147,18 @@ A link that nobody records lets two Workers change the same code at the same tim
 
 Leave out closed Issues, Done Tasks, and merged PRs. Merged code is on the default branch already.
 
-Give each candidate the first link kind below that fits:
+Judge each candidate by the work that the two Issues describe, and give it the first link kind below that fits:
 
 | Kind | Test | Evidence | Record |
 |---|---|---|---|
-| Duplicate | The other Issue already covers the goal. | The goal of each | No new Issue. Offer to edit the other Issue. |
-| Needs | One Issue uses a behavior, API, config key, or schema that the other adds, changes, or removes. | The goal and the acceptance criteria of each | `Blocked by` on the Issue that uses it, or `blocks` on the other |
-| Reverse | An open Issue uses what the new Issue adds. | The same as Needs | `Blocked by <new Issue>` on the open Issue |
-| Overlaps | Both change the same function or the same doc section. | The files of each | `Blocked by` on the new Issue, with the overlap as the reason |
-| Same file only | Both change one file, in different parts. | The files of each | A `Related:` link, with no block |
+| Duplicate | The other Issue describes the same work. | The goal of each | No new Issue. Offer to edit the other Issue. |
+| Depends on | One Issue must wait until the other merges. It uses a behavior, API, config key, or schema that the other adds, changes, or removes. | The goal and the acceptance criteria of each | A dependency on the Issue that waits |
+| Depends on | Both change one part of the code, for example one function or one doc section. | The files of each | A dependency on the new Issue, with the overlap as the reason, or one Issue in place of the two |
+| Related | Linear only. The two Issues share a subject, and they run apart. | The goal of each | A `related` relation, with no dependency |
+
+A candidate that fits no kind is independent. It runs at the same time as the new Issue, and it gets no link and no row. Two Issues that change one part of the code are never independent.
+
+Record each dependency as the Tracker's section says. If the open Issue waits for the new Issue, record the dependency on the open Issue.
 
 Find the files of each candidate in these places:
 
@@ -164,7 +167,7 @@ Find the files of each candidate in these places:
 - A Task: `files` in `lineup show --json <task>`, the files that its worktree changed.
 - The new Issue: the file paths that the user names, or that you write in its Agent notes.
 
-You do not read the code of a Repo. If you cannot name the files of the new Issue, judge Overlaps and Same file only from its goal and the files of the candidate, and say so in the evidence.
+You do not read the code of a Repo. If you cannot name the files of the new Issue, judge from its goal and the files of the candidate whether both change one part of the code, and say so in the evidence.
 
 If the other work has no Issue, link to its PR or its Task as the Tracker's section says.
 
@@ -172,8 +175,8 @@ Then show the user one table, with one row for each candidate that links:
 
 | Candidate | Kind | Evidence | Record |
 |---|---|---|---|
-| `owner/repo#143` | Overlaps | Both rewrite `openHub` in `cmd/lineup/hub.go` | `Blocked by #143, overlap: both rewrite openHub` on the new Issue |
-| `owner/repo#147` | Same file only | Both change `cmd/lineup/hub.go`, in other functions | `Related: #147` on the new Issue |
+| `owner/repo#143` | Depends on | Both rewrite `openHub` in `cmd/lineup/hub.go` | The new Issue blocked by #143, with the reason `overlap: both rewrite openHub` |
+| `ENG-147` | Related | Both are about the login rate limit, in different Repos | `linear issue relation add ENG-150 related ENG-147` |
 
 Under the table, list each place that you searched, with the count of items that you read there, also a count of 0. For example: `Searched: open Issues in owner/repo (12), Tasks in owner/repo (3), open PRs in owner/repo (0), the batch (2).` If no candidate links, write "No links" in place of the table, and still list the places.
 
