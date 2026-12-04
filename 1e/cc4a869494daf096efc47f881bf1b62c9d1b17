@@ -1,0 +1,51 @@
+internal/github/own_test.go
+  s_2f08e958dfb2b3::t_e2dd8fc24c7b52 5,84,94-99,101-115,117-121,125-165,169-180
+  s_2f08e958dfb2b3::t_9e281390f1d012 181
+internal/board/github_test.go
+  s_2f08e958dfb2b3::t_19901754ec6a6b 140-141
+  s_2f08e958dfb2b3::t_2a042f09f4cb64 295,297
+  s_2f08e958dfb2b3::t_2b1a6d9b273e9d 270
+  s_2f08e958dfb2b3::t_c6ec24a2df935d 279-281
+  s_2f08e958dfb2b3::t_e575c50491987f 288-289
+  s_2f08e958dfb2b3::t_5730e64dd1cb14 243-244,246-263
+  s_2f08e958dfb2b3::t_caab23e368b3df 117-119
+  s_2f08e958dfb2b3::t_9839a0d3df2d94 51-53,55,59
+  s_2f08e958dfb2b3::t_0e89cc73c15928 20-21
+  s_2f08e958dfb2b3::t_0406e58e87ea2c 95-96
+  s_2f08e958dfb2b3::t_f41643a5ce6ab5 35-37,39-40
+internal/github/own.go
+  s_2f08e958dfb2b3::t_b6db6d541ddfba 113
+  s_2f08e958dfb2b3::t_86e4775a6b32c9 39-40
+  s_2f08e958dfb2b3::t_9ba9cbadd6faae 70
+  s_2f08e958dfb2b3::t_f91a5604bf60eb 149
+  s_2f08e958dfb2b3::t_a0d875c828d9e3 31
+  s_2f08e958dfb2b3::t_5926ec02ac2d49 95-96,100,102,105-110,112,115-124,128-148,150,153
+  s_2f08e958dfb2b3::t_5041d6a6cbecb3 63-65
+  s_2f08e958dfb2b3::t_7dc03910eafa86 16-17
+  s_2f08e958dfb2b3::t_52baa358e4d92b 92
+  s_2f08e958dfb2b3::t_fb1a688ed6fdf5 22
+  s_2f08e958dfb2b3::t_517d8d74e48f87 97
+  s_2f08e958dfb2b3::t_c187f730d1ce20 66-67
+internal/github/testdata/own_authored.json
+  s_2f08e958dfb2b3::t_0919fb0377c530 1-3
+internal/github/testdata/own_assigned.json
+  s_2f08e958dfb2b3::t_dccd09c01651f3 1-5
+internal/github/testdata/own_blockers.json
+  s_2f08e958dfb2b3::t_f1595cff523f5b 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "1ecc4a869494daf096efc47f881bf1b62c9d1b17",
+  "prompts": {},
+  "sessions": {
+    "s_2f08e958dfb2b3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bcf14abb-87e6-401d-b123-330da826cba9",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
