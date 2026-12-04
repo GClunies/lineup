@@ -13,15 +13,15 @@ import (
 
 func TestAddTakesItsFlagsBeforeAndAfterTheIssueOrTheText(t *testing.T) {
 	t.Setenv("LINEUP_CONFIG", filepath.Join(t.TempDir(), "config.toml"))
-	overCap := scheduler.Request{Op: "add", Issue: "ENG-1", OverCap: true}
+	yes := scheduler.Request{Op: "add", Issue: "ENG-1", OverThreshold: true}
 	for _, c := range []struct {
 		args []string
 		want scheduler.Request
 	}{
 		{[]string{"--repo", "data", "text", "--set", "skill=pr-explain", "--set", "pr=false"},
 			scheduler.Request{Op: "add", Repo: "data", Text: "text", Set: map[string]string{"skill": "pr-explain", "pr": "false"}}},
-		{[]string{"--over-cap", "ENG-1"}, overCap},
-		{[]string{"ENG-1", "--over-cap"}, overCap},
+		{[]string{"--over-threshold", "ENG-1"}, yes},
+		{[]string{"ENG-1", "--over-threshold"}, yes},
 		{[]string{"--set", "skill=a=b", "ENG-1"}, scheduler.Request{Op: "add", Issue: "ENG-1", Set: map[string]string{"skill": "a=b"}}},
 		{[]string{"ENG-1"}, scheduler.Request{Op: "add", Issue: "ENG-1"}},
 	} {
@@ -49,8 +49,9 @@ func TestAddRefusesABadSetAndASecondArgument(t *testing.T) {
 		{"--set", "=x", "ENG-1"},
 		{"ENG-1", "--set", "pr"},
 		{"ENG-1", "ENG-2"},
-		{"--repo", "data", "one", "--over-cap", "two"},
-		{"--over-cap"},
+		{"--repo", "data", "one", "--over-threshold", "two"},
+		{"--over-threshold"},
+		{"--over-cap", "ENG-1"},
 		{"ENG-1", "--bogus"},
 	} {
 		if err := cmdAdd(sched, args, io.Discard); !errors.Is(err, errUsage) {

@@ -22,29 +22,32 @@ const (
 	QAWaiting
 	Verifying
 	QAFailed
+	Shaping
+	SplitReady
 )
 
 // Kind is the sort of work that a Task does. A build Task makes the user's own
 // PR. A review Task reviews someone else's PR. A QA Task checks a merged
-// change after it runs (ARCH-QA-001). Each Kind has its own Stages, and Done
-// belongs to each.
+// change after it runs (ARCH-QA-001). A Lead Task shapes one Project
+// (PROD-PROJ-002). Each Kind has its own Stages, and Done belongs to each.
 type Kind int
 
 const (
 	KindBuild Kind = iota
 	KindReview
 	KindQA
+	KindLead
 )
 
-var kindNames = [...]string{KindBuild: "build", KindReview: "review", KindQA: "qa"}
+var kindNames = [...]string{KindBuild: "build", KindReview: "review", KindQA: "qa", KindLead: "lead"}
 
 func (k Kind) String() string { return kindNames[k] }
 
 // Has reports whether a Task of this Kind can be in the Stage.
-func (k Kind) Has(s Stage) bool { return stages[s].kinds&(1<<k) != 0 }
+func (k Kind) Has(s Stage) bool { return stages[s].kinds.has(k) }
 
 // A QA Task starts in QA waiting, and its Worker starts in Verifying.
-var firstStages = [...]Stage{KindBuild: Working, KindReview: Reviewing, KindQA: Verifying}
+var firstStages = [...]Stage{KindBuild: Working, KindReview: Reviewing, KindQA: Verifying, KindLead: Shaping}
 
 // FirstStage is the Stage that a Task of this Kind starts its Worker in. The
 // Worker keeps the model and effort of this Stage for the Task's whole life.
@@ -71,7 +74,10 @@ const (
 	build  = kindSet(1 << KindBuild)
 	review = kindSet(1 << KindReview)
 	qa     = kindSet(1 << KindQA)
+	lead   = kindSet(1 << KindLead)
 )
+
+func (s kindSet) has(k Kind) bool { return s&(1<<k) != 0 }
 
 type Owner int
 
@@ -107,12 +113,16 @@ var stages = [...]struct {
 	InReview:    {"In review", "in_review", OwnerReviewers, GroupWaiting, build},
 	Responding:  {"Responding", "responding", OwnerAgent, GroupWorking, build},
 	ReadyToLand: {"Ready to land", "ready_to_land", OwnerUser, GroupNeedsYou, build},
-	Done:        {"Done", "done", OwnerNone, GroupDone, build | review | qa},
+	Done:        {"Done", "done", OwnerNone, GroupDone, build | review | qa | lead},
 	Reviewing:   {"Reviewing", "reviewing", OwnerAgent, GroupWorking, review},
 	ReviewReady: {"Review ready", "review_ready", OwnerUser, GroupNeedsYou, review},
 	QAWaiting:   {"QA waiting", "qa_waiting", OwnerClock, GroupWaiting, qa},
 	Verifying:   {"Verifying", "verifying", OwnerAgent, GroupWorking, qa},
 	QAFailed:    {"QA failed", "qa_failed", OwnerUser, GroupNeedsYou, qa},
+	// PROD-PROJ-006: the Lead writes the Brief and the split in Shaping, and
+	// the user approves the split in Split ready.
+	Shaping:    {"Shaping", "shaping", OwnerAgent, GroupWorking, lead},
+	SplitReady: {"Split ready", "split_ready", OwnerUser, GroupNeedsYou, lead},
 }
 
 // Stages lists every Stage of every Kind.
@@ -133,8 +143,9 @@ func (s Stage) Owner() Owner { return stages[s].owner }
 
 func (s Stage) Agent() bool { return stages[s].owner == OwnerAgent }
 
-// Started reports whether a Task in the Stage has started: it counts toward
-// the WIP cap for a build Task, and toward its queue's slots for a review Task.
+// Started reports whether a Task in the Stage has started: a started build
+// Task counts toward the build threshold, and a started queue review toward
+// the review threshold.
 func (s Stage) Started() bool { return s != Done }
 
 // MarshalText saves the Stage by its key, so that the store does not depend on

@@ -8,7 +8,7 @@ With `enabled = true` in the `[qa]` table of a Repo's layer, the merge of each b
 
 ## PROD-QA-002: A QA Task names its build Task
 
-A QA Task has the ID `QA-` and the build Task's ID, for example `QA-ENG-12`, `QA-AH-65`, or `QA-GClunies/lineup#123`. Its title is the build Task's title. It opens in its own tab of the `qa` Rex session. Its tab label drops the owner of a GitHub ID, for example `QA-lineup#123 Add billing model`.
+A QA Task has the ID `QA-` and the build Task's ID, for example `QA-ENG-12`, `QA-AH-65`, or `QA-GClunies/lineup#123`. Its title is the build Task's title. It opens in its own tab of the `qa` Rex session, or of its Project's session when its build Task is in a Project. Its tab label drops the owner of a GitHub ID, for example `QA-lineup#123 Add billing model`.
 
 ## PROD-QA-003: The QA Stages and their owners
 
@@ -26,9 +26,9 @@ The Verifying contract is one verdict. `lineup qa <task> wait <when> "<reason>"`
 
 While a QA Task waits, its Worker stays idle in its tab, and lineup does not end its process. At the next check time, lineup types the check prompt into the same Worker, so the Worker keeps what its earlier checks found. The note shows the next check and the reason, for example `next check Nov 25 03:00: the DAG has not run`. If the tab is gone when a check comes due, the Task gets the flag `tab closed`.
 
-## PROD-QA-007: QA slots cap the checks that run
+## PROD-QA-007: The qa threshold paces the checks that run
 
-`slots` in the top-level `[qa]` table caps the QA Tasks in Verifying. With no `slots`, there is no cap. A check that comes due while the slots are full waits, and the check that came due first starts first when a slot frees. A QA Task in QA waiting or QA failed holds no slot. QA Tasks never count toward the WIP cap, and a full WIP cap never stops a QA Task.
+The `qa` threshold counts the QA Tasks in Verifying. With no `qa` threshold, every check runs when it comes due. A check that comes due past the threshold waits with the flag `threshold`, and the user's yes starts it. Otherwise the check that came due first starts first when the count drops. A QA Task in QA waiting or QA failed does not count. QA Tasks never count toward the `build` threshold.
 
 ## PROD-QA-008: A QA Task waits at most max_wait
 
@@ -40,7 +40,7 @@ A pass moves the QA Task to Done with the outcome passed, and lineup writes the 
 
 ## PROD-QA-010: A failed QA Task offers three choices
 
-QA failed waits for the user in Needs you, with the findings as its note. `lineup decide` offers Start a fix Task, Accept the result, Check again, and Open the tab, in this order. Accept the result ends the QA Task with the outcome accepted, and writes `qa_passed`. Check again moves the Task to Verifying at once, whatever the slots say. It also gives the Task a new `max_wait` from now.
+QA failed waits for the user in Needs you, with the findings as its note. `lineup decide` offers Start a fix Task, Accept the result, Check again, and Open the tab, in this order. Accept the result ends the QA Task with the outcome accepted, and writes `qa_passed`. Check again moves the Task to Verifying at once, whatever the threshold says. It also gives the Task a new `max_wait` from now.
 
 ## PROD-QA-011: A fix Issue goes to the build Task's Tracker
 
@@ -48,4 +48,4 @@ Start a fix Task creates a new Issue in the Tracker of the build Task's Issue: i
 
 ## PROD-QA-012: The usual commands work on a QA Task
 
-`lineup open`, `lineup close`, `lineup rerun`, `lineup show`, and `lineup ls` work on a QA Task. `lineup rerun <task> verifying` starts a check at once, whatever the slots and the next check say. `lineup close` ends the QA Task with the outcome closed, closes its tab, removes its worktree, and writes nothing to the Tracker. `lineup ls --json` gives each QA Task its `next_check` and its `deadline`.
+`lineup open`, `lineup close`, `lineup rerun`, `lineup show`, and `lineup ls` work on a QA Task. `lineup rerun <task> verifying` starts a check at once, whatever the threshold and the next check say. `lineup close` ends the QA Task with the outcome closed, closes its tab, removes its worktree, and writes nothing to the Tracker. `lineup ls --json` gives each QA Task its `next_check` and its `deadline`.

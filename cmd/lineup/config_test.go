@@ -113,20 +113,20 @@ func TestConfigKeysListsEveryKey(t *testing.T) {
 	if i := slices.IndexFunc(v.Groups, func(g config.Group) bool { return g.Title == "Merge requirements" }); i < 0 || !strings.Contains(v.Groups[i].Doc, "Landing bar") {
 		t.Errorf("--json groups = %+v, want the doc of Merge requirements", v.Groups)
 	}
-	if i := slices.IndexFunc(v.Keys, func(k keyJSON) bool { return k.Path == "wip_cap" }); i < 0 || !slices.Equal(v.Keys[i].Levels, []string{"[defaults]", "owner/*", "owner/repo"}) {
-		t.Errorf("wip_cap does not name its levels as the file writes them")
+	if i := slices.IndexFunc(v.Keys, func(k keyJSON) bool { return k.Path == "poll_interval" }); i < 0 || !slices.Equal(v.Keys[i].Levels, []string{"[defaults]", "owner/*", "owner/repo"}) {
+		t.Errorf("poll_interval does not name its levels as the file writes them")
 	}
 }
 
 const keysConfig = `[defaults]
-wip_cap = 4
+poll_interval = "4s"
 
 [repos."acme/*"]
 poll_interval = "20s"
 tracker = "linear"
 
 [repos."acme/api"]
-wip_cap = 2
+poll_interval = "2s"
 teams = ["ENG"]
 `
 
@@ -137,9 +137,8 @@ func TestConfigKeysNamesTheValueAndTheLevelForARepo(t *testing.T) {
 		got[s.Path] = s
 	}
 	for _, want := range []configSetting{
-		{"wip_cap", []string{"Capacity"}, "Build Tasks at once", "2", "acme/api"},
+		{"poll_interval", []string{"Polling"}, "Poll interval", "2s", "acme/api"},
 		{"teams", []string{"Repo"}, "Linear teams", `["ENG"]`, "acme/api"},
-		{"poll_interval", []string{"Capacity"}, "Poll interval", "20s", "acme/*"},
 		{"tracker", []string{"Repo"}, "Tracker", "linear", "acme/*"},
 		{"budgets.ci_debug", []string{"Loop budgets"}, "CI loop", "3", "default"},
 		{"stage.working.model", []string{"Workers", "Stage Working"}, "Model", "claude-opus-5-5", "default"},
@@ -157,9 +156,9 @@ func TestConfigKeysNamesTheValueAndTheLevelForARepo(t *testing.T) {
 
 	table := configKeysOf(t, keysConfig, "--repo", "acme/api")
 	if !strings.HasPrefix(table, "KEY ") || !slices.ContainsFunc(strings.Split(table, "\n"), func(l string) bool {
-		return slices.Equal(strings.Fields(l), []string{"poll_interval", "20s", "acme/*"})
+		return slices.Equal(strings.Fields(l), []string{"poll_interval", "2s", "acme/api"})
 	}) {
-		t.Errorf("the table does not show poll_interval 20s from acme/*:\n%s", table)
+		t.Errorf("the table does not show poll_interval 2s from acme/api:\n%s", table)
 	}
 
 	t.Setenv("LINEUP_CONFIG", filepath.Join(t.TempDir(), "config.toml"))
@@ -169,13 +168,13 @@ func TestConfigKeysNamesTheValueAndTheLevelForARepo(t *testing.T) {
 }
 
 func TestConfigKeysWorksOnAFileThatDoesNotLoad(t *testing.T) {
-	bad := "[defaults]\nwip_cap = \"four\"\n"
+	bad := "[defaults]\npoll_interval = 4\n"
 	v := decodeKeys(t, configKeysOf(t, bad, "--json", "--repo", "acme/api"))
-	if !strings.Contains(v.LoadError, "wip_cap") || len(v.Keys) != len(config.Catalog) {
+	if !strings.Contains(v.LoadError, "poll_interval") || len(v.Keys) != len(config.Catalog) {
 		t.Fatalf("load_error %q with %d keys, want the error and the catalog", v.LoadError, len(v.Keys))
 	}
-	if i := slices.IndexFunc(v.Settings, func(s configSetting) bool { return s.Path == "wip_cap" }); i < 0 || v.Settings[i].Value != "four" || v.Settings[i].Source != "[defaults]" {
-		t.Errorf("settings %+v, want wip_cap four from [defaults]", v.Settings)
+	if i := slices.IndexFunc(v.Settings, func(s configSetting) bool { return s.Path == "poll_interval" }); i < 0 || v.Settings[i].Value != "4" || v.Settings[i].Source != "[defaults]" {
+		t.Errorf("settings %+v, want poll_interval 4 from [defaults]", v.Settings)
 	}
 	if v := decodeKeys(t, configKeysOf(t, bad, "--json")); v.LoadError == "" {
 		t.Error("--json with no --repo does not name the load error")
@@ -187,7 +186,7 @@ func TestConfigKeysWorksOnAFileThatDoesNotLoad(t *testing.T) {
 
 func TestPanelReposNamesEachRepoOnceAndTheRepoHere(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.toml")
-	os.WriteFile(path, []byte("[repos.\"acme/web\"]\nwip_cap = 2\n"), 0o600)
+	os.WriteFile(path, []byte("[repos.\"acme/web\"]\npoll_interval = \"2s\"\n"), 0o600)
 	f, err := config.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)

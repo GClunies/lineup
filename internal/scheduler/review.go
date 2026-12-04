@@ -187,8 +187,8 @@ func (s *Scheduler) reviewID(pr ReviewPR) string {
 	return id
 }
 
-// addReview puts a review Task on the Board and starts it. Full slots of its
-// queue refuse it. Only the loop calls it.
+// addReview puts a review Task on the Board and starts it. A queue's add at
+// the review threshold is refused (ARCH-REVIEW-002). Only the loop calls it.
 func (s *Scheduler) addReview(a reviewAdd) (*Record, error) {
 	_, name, _ := strings.Cut(a.PR.Repo, "/")
 	r := &Record{

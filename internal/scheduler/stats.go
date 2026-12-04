@@ -21,7 +21,7 @@ type StatsQuery struct {
 }
 
 // Stats is what the Workers spent and produced in each period of a window
-// (PROD-WORKER-017).
+// (PROD-WORKER-018).
 type Stats struct {
 	By string `json:"by"`
 	// Since is the first day of the window, for example 2026-11-28.
@@ -29,7 +29,7 @@ type Stats struct {
 	Rows  []StatsRow `json:"rows"`
 	Total StatsRow   `json:"total"`
 	// UsageUnknown counts the Tasks of the window whose usage lineup cannot
-	// read. They count in the Task columns and add no tokens (PROD-WORKER-019).
+	// read. They count in the Task columns and add no tokens (PROD-WORKER-020).
 	UsageUnknown int `json:"usage_unknown"`
 }
 

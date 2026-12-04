@@ -2,7 +2,6 @@
   "Checkouts": {
     "repos/crexi-dev/de-interview-exercise": {
       "Resolved": {
-        "WIPCap": 5,
         "PR": true,
         "PollInterval": 30000000000,
         "Budgets": {
@@ -32,6 +31,12 @@
             "Model": "claude-opus-5-5",
             "Effort": "high",
             "Skill": "pstack:poteto-mode",
+            "Command": ""
+          },
+          "shaping": {
+            "Model": "claude-opus-5-5",
+            "Effort": "high",
+            "Skill": "grilling",
             "Command": ""
           },
           "verifying": {
@@ -58,7 +63,6 @@
     },
     "repos/crexi/data": {
       "Resolved": {
-        "WIPCap": 5,
         "PR": true,
         "PollInterval": 30000000000,
         "Budgets": {
@@ -94,6 +98,12 @@
             "Model": "claude-opus-5-5",
             "Effort": "high",
             "Skill": "pstack:poteto-mode",
+            "Command": ""
+          },
+          "shaping": {
+            "Model": "claude-opus-5-5",
+            "Effort": "high",
+            "Skill": "grilling",
             "Command": ""
           },
           "verifying": {
@@ -120,7 +130,6 @@
     },
     "repos/crexi/de-interview-exercise": {
       "Resolved": {
-        "WIPCap": 5,
         "PR": true,
         "PollInterval": 30000000000,
         "Budgets": {
@@ -156,6 +165,12 @@
             "Model": "claude-opus-5-5",
             "Effort": "high",
             "Skill": "pstack:poteto-mode",
+            "Command": ""
+          },
+          "shaping": {
+            "Model": "claude-opus-5-5",
+            "Effort": "high",
+            "Skill": "grilling",
             "Command": ""
           },
           "verifying": {
@@ -182,7 +197,6 @@
     },
     "repos/crexi/web": {
       "Resolved": {
-        "WIPCap": 5,
         "PR": true,
         "PollInterval": 30000000000,
         "Budgets": {
@@ -220,6 +234,12 @@
             "Skill": "pstack:poteto-mode",
             "Command": ""
           },
+          "shaping": {
+            "Model": "claude-opus-5-5",
+            "Effort": "high",
+            "Skill": "grilling",
+            "Command": ""
+          },
           "verifying": {
             "Model": "claude-opus-5-5",
             "Effort": "high",
@@ -244,7 +264,6 @@
     },
     "repos/gclunies/brain": {
       "Resolved": {
-        "WIPCap": 5,
         "PR": true,
         "PollInterval": 30000000000,
         "Budgets": {
@@ -274,6 +293,12 @@
             "Model": "claude-opus-5-5",
             "Effort": "high",
             "Skill": "pstack:poteto-mode",
+            "Command": ""
+          },
+          "shaping": {
+            "Model": "claude-opus-5-5",
+            "Effort": "high",
+            "Skill": "grilling",
             "Command": ""
           },
           "verifying": {
@@ -300,7 +325,6 @@
     },
     "repos/gclunies/hod": {
       "Resolved": {
-        "WIPCap": 5,
         "PR": true,
         "PollInterval": 30000000000,
         "Budgets": {
@@ -330,6 +354,12 @@
             "Model": "claude-opus-5-5",
             "Effort": "high",
             "Skill": "pstack:poteto-mode",
+            "Command": ""
+          },
+          "shaping": {
+            "Model": "claude-opus-5-5",
+            "Effort": "high",
+            "Skill": "grilling",
             "Command": ""
           },
           "verifying": {
@@ -356,7 +386,6 @@
     },
     "repos/gclunies/lineup": {
       "Resolved": {
-        "WIPCap": 5,
         "PR": true,
         "PollInterval": 30000000000,
         "Budgets": {
@@ -386,6 +415,12 @@
             "Model": "claude-opus-5-5",
             "Effort": "high",
             "Skill": "pstack:poteto-mode",
+            "Command": ""
+          },
+          "shaping": {
+            "Model": "claude-opus-5-5",
+            "Effort": "high",
+            "Skill": "grilling",
             "Command": ""
           },
           "verifying": {

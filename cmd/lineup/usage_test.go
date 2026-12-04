@@ -61,6 +61,7 @@ func TestOnlyLineupLsJSONAsksForUsage(t *testing.T) {
 		{"ready", cmdReady, nil},
 		{"decide", cmdDecide, nil},
 		{"decide --json", cmdDecide, []string{"--json"}},
+		{"threshold", cmdThreshold, nil},
 	} {
 		sched, got := fakeScheduler(t, map[string]scheduler.Response{"ls": dataReply(t, scheduler.BoardView{})})
 		c.run(sched, c.args, io.Discard)

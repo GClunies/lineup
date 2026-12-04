@@ -39,18 +39,20 @@ func (s *Scheduler) wantSide(ctx context.Context, r Record) (want *sidePane, ok 
 		s.d.Log.Warn("side pane", "task", r.ID, "err", err)
 		return nil, false
 	case r.Review != nil:
-		return &sidePane{Dir: r.Worktree, Argv: reviewSide(r.Review.URL)}, true
+		return &sidePane{Dir: r.Worktree, Argv: reviewSide(r.SessionID, r.Review.URL)}, true
 	case r.Kind == lifecycle.KindQA:
-		return &sidePane{Dir: r.Worktree, Argv: reviewSide(prURL(r.PR))}, true
+		return &sidePane{Dir: r.Worktree, Argv: reviewSide(r.SessionID, prURL(r.PR))}, true
 	}
 	return &sidePane{Dir: r.Worktree, Argv: []string{"hunk", "diff", "--watch", base}}, true
 }
 
 // reviewSide shows the PR's page in rexweb, or its diff in hunk if RexWeb.app
-// is missing. hunk reads a token from GH_TOKEN for a private repository. The
-// shell sets it from gh, so the token is in no argv.
-func reviewSide(url string) []string {
-	return []string{"sh", "-c", `for a in "$HOME/Applications/RexWeb.app" /Applications/RexWeb.app; do p=$a/Contents/Resources/rexweb-pane; [ -x "$p" ] && exec "$p" "$1"; done; GH_TOKEN=$(gh auth token) exec hunk gh pr "$1"`, "side", url}
+// is missing. rexweb-pane needs REX_SESSION, and Rex sets only REX_BLOCK in a
+// pane, so the env prefix gives it the session of the Task's tab. hunk reads a
+// token from GH_TOKEN for a private repository. The shell sets it from gh, so
+// the token is in no argv.
+func reviewSide(session, url string) []string {
+	return []string{"env", "REX_SESSION=" + session, "sh", "-c", `for a in "$HOME/Applications/RexWeb.app" /Applications/RexWeb.app; do p=$a/Contents/Resources/rexweb-pane; [ -x "$p" ] && exec "$p" "$1"; done; GH_TOKEN=$(gh auth token) exec hunk gh pr "$1"`, "side", url}
 }
 
 // sidePanes are the blocks of the Worker's tab that show a diff or a PR: the

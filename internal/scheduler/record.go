@@ -36,7 +36,8 @@ type Record struct {
 	Repo     string `json:"repo"`
 	RepoSlug string `json:"repo_slug"`
 	// Session is the label of the Rex session: the Repo key for a build Task,
-	// reviewSession for a review Task, and qaSession for a QA Task.
+	// reviewSession for a review Task, qaSession for a QA Task, and the
+	// Project's session for a Lead.
 	Session   string `json:"session"`
 	RepoLabel string `json:"repo_label,omitempty"`
 	// Branch is "" for a review Task: lineup makes no branch for it.
@@ -50,6 +51,11 @@ type Record struct {
 	// Review is the PR that a review Task reviews, fixed when it is added.
 	// Only a review Task has one.
 	Review *ReviewPR `json:"review,omitempty"`
+	// Project is the Project that a Lead shapes, and LeadRepos are the main
+	// checkouts of its Repos other than Repo, which the Lead reads. Only a
+	// Lead has them.
+	Project   *Project `json:"project,omitempty"`
+	LeadRepos []string `json:"lead_repos,omitempty"`
 	// Conversation is the ID of the Task's Claude conversation. The Task's
 	// first Worker starts it, and every later Worker resumes it.
 	Conversation string `json:"conversation,omitempty"`
@@ -121,7 +127,8 @@ var (
 // closing "…". A GitHub ID loses its owner, because the Repo session names it
 // (PROD-TABS-003), and a QA Task keeps QA- before it (PROD-QA-002). A
 // review's title loses its repo#n prefix, its issue key, and its commit type,
-// because the ID already names the PR.
+// because the ID already names the PR. A Lead's label starts with ◆, which
+// counts toward the width (PROD-PROJ-016).
 func (r *Record) tabLabel() string {
 	id := r.ID
 	if KindOf(id, nil) == KindGitHub {
@@ -129,6 +136,9 @@ func (r *Record) tabLabel() string {
 		if r.Kind == lifecycle.KindQA {
 			id = qaPrefix + id
 		}
+	}
+	if r.Kind == lifecycle.KindLead {
+		id = "◆ " + id
 	}
 	title := r.Title
 	if r.Review != nil {
@@ -234,7 +244,6 @@ type TaskView struct {
 	Outcome    string         `json:"outcome,omitempty"`
 	Note       string         `json:"note,omitempty"`
 	Optional   []string       `json:"optional,omitempty"` // the optional checks that failed on a build Task's PR
-	OverCap    bool           `json:"over_cap,omitempty"`
 	Skill      string         `json:"skill,omitempty"`
 	PRNumber   int            `json:"pr_number,omitempty"`
 	PRURL      string         `json:"pr_url,omitempty"`
@@ -337,10 +346,16 @@ func AgentTime(s int64) string {
 	return fmt.Sprintf("%ds", s)
 }
 
+// ThresholdView is one kind's count and threshold. Threshold 0 is none.
+type ThresholdView struct {
+	Kind      lifecycle.ThresholdKind `json:"kind"`
+	Count     int                     `json:"count"`
+	Threshold int                     `json:"threshold"`
+}
+
 type BoardView struct {
-	Cap     int `json:"cap"`
-	Started int `json:"started"`
-	OverCap int `json:"over_cap"`
+	// Thresholds holds every kind, in the order of lifecycle.ThresholdKinds.
+	Thresholds []ThresholdView `json:"thresholds"`
 	// ReviewsPaused is true while `lineup reviews pause` holds every queue fill.
 	ReviewsPaused bool `json:"reviews_paused,omitempty"`
 	// Skips are the PRs that the user holds out of every review queue.
@@ -350,6 +365,28 @@ type BoardView struct {
 	// archived Tasks included, so that the header counts the Tasks done since
 	// yesterday.
 	Done []time.Time `json:"done,omitempty"`
+}
+
+// String is the count as lineup shows it, for example build 4/5, or qa 0, no
+// threshold.
+func (t ThresholdView) String() string {
+	if t.Threshold == 0 {
+		return fmt.Sprintf("%s %d, no threshold", t.Kind, t.Count)
+	}
+	return fmt.Sprintf("%s %d/%d", t.Kind, t.Count, t.Threshold)
+}
+
+// Over reports whether the count is past the threshold.
+func (t ThresholdView) Over() bool { return t.Threshold > 0 && t.Count > t.Threshold }
+
+// Threshold is the count and the threshold of kind k.
+func (v BoardView) Threshold(k lifecycle.ThresholdKind) ThresholdView {
+	for _, t := range v.Thresholds {
+		if t.Kind == k {
+			return t
+		}
+	}
+	return ThresholdView{Kind: k}
 }
 
 // OfKind is the view with only the Tasks of Kind k. Each Hub tab shows one Kind.
@@ -420,7 +457,7 @@ func (r *Record) view() TaskView {
 		ID: r.ID, Kind: r.Kind, Title: r.Title, Repo: r.RepoLabel,
 		Stage: r.Stage.String(), StageKey: r.Stage.Key(), Group: r.Group().String(),
 		Flag: string(r.Flag), FlagDetail: r.FlagDetail, Outcome: string(r.Outcome),
-		OverCap: r.OverCap, Worktree: r.Worktree, Since: r.StageSince,
+		Worktree: r.Worktree, Since: r.StageSince,
 		Live: r.Job == JobWorker, Tab: r.WindowID != "", Skill: r.Overrides["skill"],
 		WorktreeNote: r.worktreeNote(),
 	}
@@ -499,6 +536,10 @@ func (r *Record) note(pr int) string {
 		optional()
 	case lifecycle.Reviewing:
 		lead = append(lead, "reviewing")
+	case lifecycle.Shaping:
+		lead = append(lead, "shaping")
+	case lifecycle.SplitReady:
+		lead = append(lead, "split ready")
 	case lifecycle.ReviewReady:
 		lead = append(lead, "review ready")
 		if r.ReviewedHead != "" && r.LatestHead != "" && r.LatestHead != r.ReviewedHead {

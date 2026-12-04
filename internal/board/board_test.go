@@ -15,6 +15,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
+	"github.com/muesli/termenv"
 
 	"github.com/gclunies/lineup/internal/lifecycle"
 	"github.com/gclunies/lineup/internal/linear"
@@ -70,11 +71,19 @@ var groupOf = map[lifecycle.Stage]string{
 	lifecycle.InReview: "Waiting", lifecycle.Responding: "Working", lifecycle.ReadyToLand: "Needs you",
 	lifecycle.Done: "Done", lifecycle.Reviewing: "Working", lifecycle.ReviewReady: "Needs you",
 	lifecycle.QAWaiting: "Waiting", lifecycle.Verifying: "Working", lifecycle.QAFailed: "Needs you",
+	lifecycle.Shaping: "Working", lifecycle.SplitReady: "Needs you",
 }
 
 func tv(id string, st lifecycle.Stage, repo, title, note string, age time.Duration) scheduler.TaskView {
 	return scheduler.TaskView{ID: id, Title: title, Repo: repo, Stage: st.String(), StageKey: st.Key(),
 		Group: groupOf[st], Note: note, Since: epoch.Add(-age), Live: true}
+}
+
+// builds is the threshold counts of a Board with n build Tasks started and a
+// build threshold of max, and no other threshold.
+func builds(n, max int) []scheduler.ThresholdView {
+	return []scheduler.ThresholdView{{Kind: lifecycle.ThresholdProjects}, {Kind: lifecycle.ThresholdBuild, Count: n, Threshold: max},
+		{Kind: lifecycle.ThresholdReview}, {Kind: lifecycle.ThresholdQA}}
 }
 
 func fixture() scheduler.BoardView {
@@ -84,7 +93,7 @@ func fixture() scheduler.BoardView {
 	question.Flag, question.Group = "question", "Needs you"
 	done := tv("ENG-560", lifecycle.Done, "data", "Rename config options", "#4601 merged", 2*time.Hour)
 	done.Outcome = "merged"
-	return scheduler.BoardView{Cap: 5, Started: 4, Tasks: []scheduler.TaskView{
+	return scheduler.BoardView{Thresholds: builds(4, 5), Tasks: []scheduler.TaskView{
 		tv("ENG-601", lifecycle.Working, "data", "Drop legacy views", "", 0),
 		done,
 		tv("ENG-571", lifecycle.InReview, "data", "Rate limit login", "#4636 ● commented · 1 open thread", 26*time.Hour),
@@ -313,16 +322,22 @@ func TestNOnTheCloseOfADoneTaskKeepsTheTab(t *testing.T) {
 	}
 }
 
-func TestOverCapHeaderAndOffline(t *testing.T) {
+// A count past its threshold is pink, and a count at its threshold is not
+// (PROD-BOARD-009).
+func TestACountPastItsThresholdIsPinkAndOffline(t *testing.T) {
+	before := lipgloss.ColorProfile()
+	t.Cleanup(func() { lipgloss.SetColorProfile(before) })
+	lipgloss.SetColorProfile(termenv.TrueColor)
 	v := fixture()
-	v.OverCap = 1
+	v.Thresholds = builds(6, 5)
 	m := newModel(&fakeClient{}, v)
 	m.width = 160
-	h := m.header()
-	for _, w := range []string{"WIP 4/5", "+1 over"} {
-		if !strings.Contains(h, w) {
-			t.Errorf("header %q lacks %q", h, w)
-		}
+	if h := m.header(); !strings.Contains(h, bad.Render("build 6/5")) {
+		t.Errorf("header %q lacks build 6/5 in pink", h)
+	}
+	m.board.Thresholds = builds(5, 5)
+	if h := m.header(); !strings.Contains(ansi.Strip(h), "build 5/5") || strings.Contains(h, bad.Render("build 5/5")) {
+		t.Errorf("header %q, want build 5/5 not in pink", h)
 	}
 	m.online = false
 	if !strings.Contains(m.header(), "scheduler offline") {
@@ -383,8 +398,8 @@ func TestAgeAndRows(t *testing.T) {
 
 func TestTheHeaderNamesNoViewAndADigitDoesNothing(t *testing.T) {
 	m := newModel(&fakeClient{}, fixture())
-	if h := ansi.Strip(m.header()); !strings.HasPrefix(h, " lineup  ") || !strings.HasSuffix(h, "WIP 4/5") {
-		t.Fatalf("header %q, want lineup, then the live state that ends with the WIP cap", h)
+	if h := ansi.Strip(m.header()); !strings.HasPrefix(h, " lineup  ") || !strings.HasSuffix(h, "build 4/5") {
+		t.Fatalf("header %q, want lineup, then the live state that ends with the build count", h)
 	}
 	for _, k := range []string{"1", "2", "3"} {
 		before := m.View()
@@ -455,7 +470,7 @@ func TestZoomHook(t *testing.T) {
 
 func cacheFixture(n int) scheduler.BoardView {
 	groups := []lifecycle.Stage{lifecycle.ReadyToLand, lifecycle.Working, lifecycle.InReview, lifecycle.Responding, lifecycle.Done}
-	v := scheduler.BoardView{Cap: 8, Started: 20}
+	v := scheduler.BoardView{Thresholds: builds(20, 8)}
 	for i := 0; i < n; i++ {
 		v.Tasks = append(v.Tasks, tv(fmt.Sprintf("ENG-%d", 500+i), groups[i%len(groups)], "data", fmt.Sprintf("A task title number %d", i), "note text", time.Duration(i)*time.Minute))
 	}
@@ -655,7 +670,7 @@ func narrowBoard() Model {
 	review.Skill = "kit:poteto-mode"
 	work := tv("WEB-12", lifecycle.Responding, "web", "Fix map tooltip", "#4650 ○ no review yet · answering review", 5*time.Minute)
 	work.Skill = "diagnosing-bugs"
-	m := newModel(&fakeClient{}, scheduler.BoardView{Cap: 5, Started: 2, Tasks: []scheduler.TaskView{review, work}})
+	m := newModel(&fakeClient{}, scheduler.BoardView{Thresholds: builds(2, 5), Tasks: []scheduler.TaskView{review, work}})
 	return feed(m, mineIssuesMsg{ws: linear.Workspace{ID: "w1", Name: "Crexi"}, live: true,
 		issues: []linear.Issue{mineIssue("ENG-900", "unstarted", 2)}})
 }
@@ -856,12 +871,13 @@ func TestTheHeaderCountsTheReviewTasksThatNeedYou(t *testing.T) {
 }
 
 // headerBoard is a Board at 9:00 local time on 23 Nov 2026, 80 columns wide.
-// 5 of 12 WIP slots are started and 1 more is over the cap. A build Task and
-// a review Task work, 2 build Tasks and 3 review Tasks need the user, and 4
+// 6 build Tasks of a threshold of 12 are started, and 4 review Tasks of a
+// threshold of 3. A build Task and a review Task work, 2 build Tasks and 3 review Tasks need the user, and 4
 // Tasks reached Done since 00:00 yesterday and 1 before.
 func headerBoard() Model {
 	day := func(d, h, min int) time.Time { return time.Date(2026, 11, d, h, min, 0, 0, time.Local) }
-	v := scheduler.BoardView{Cap: 12, Started: 5, OverCap: 1,
+	v := scheduler.BoardView{Thresholds: []scheduler.ThresholdView{{Kind: lifecycle.ThresholdProjects},
+		{Kind: lifecycle.ThresholdBuild, Count: 6, Threshold: 12}, {Kind: lifecycle.ThresholdReview, Count: 4, Threshold: 3}, {Kind: lifecycle.ThresholdQA}},
 		Done: []time.Time{day(21, 23, 59), day(22, 0, 0), day(22, 13, 0), day(23, 0, 30), day(23, 8, 0)},
 		Tasks: []scheduler.TaskView{
 			tv("ENG-1", lifecycle.Working, "data", "Backfill events", "", time.Hour),
@@ -877,20 +893,23 @@ func headerBoard() Model {
 	return m
 }
 
-// The header shows lineup at the left and the live state at the right. A
-// narrow header drops the live state from the start and keeps the WIP cap.
+// The header shows lineup at the left and the live state at the right, which
+// ends with the counts of the kinds that have a threshold. A narrow header
+// drops the other live items from the start, keeps every count, and then cuts
+// (PROD-BOARD-009).
 func TestTheHeaderShowsTheLiveStateAtTheRight(t *testing.T) {
 	gap := func(n int) string { return strings.Repeat(" ", n) }
 	for _, c := range []struct {
 		width int
 		want  string
 	}{
-		{100, " lineup" + gap(22) + "● 2 working · +3 in reviews · 4 done since yesterday · WIP 5/12 +1 over"},
-		{80, " lineup" + gap(2) + "● 2 working · +3 in reviews · 4 done since yesterday · WIP 5/12 +1 over"},
-		{79, " lineup" + gap(15) + "+3 in reviews · 4 done since yesterday · WIP 5/12 +1 over"},
-		{65, " lineup" + gap(17) + "4 done since yesterday · WIP 5/12 +1 over"},
-		{30, " lineup" + gap(7) + "WIP 5/12 +1 over"},
-		{20, " lineup  WIP 5/12 +…"},
+		{100, " lineup" + gap(15) + "● 2 working · +3 in reviews · 4 done since yesterday · build 6/12 · review 4/3"},
+		{87, " lineup" + gap(2) + "● 2 working · +3 in reviews · 4 done since yesterday · build 6/12 · review 4/3"},
+		{86, " lineup" + gap(15) + "+3 in reviews · 4 done since yesterday · build 6/12 · review 4/3"},
+		{72, " lineup" + gap(17) + "4 done since yesterday · build 6/12 · review 4/3"},
+		{56, " lineup" + gap(26) + "build 6/12 · review 4/3"},
+		{32, " lineup" + gap(2) + "build 6/12 · review 4/3"},
+		{25, " lineup  build 6/12 · re…"},
 	} {
 		m := headerBoard()
 		m.width = c.width
@@ -921,8 +940,8 @@ func TestTheHeaderKeepsItsAlertsAtEightyColumns(t *testing.T) {
 		paused, offline bool
 		want            string
 	}{
-		{true, false, " lineup   " + paused + strings.Repeat(" ", 15) + "4 done since yesterday · WIP 5/12 +1 over"},
-		{false, true, " lineup   " + offline + "  WIP 5/12 +1 over"},
+		{true, false, " lineup   " + paused + strings.Repeat(" ", 8) + "4 done since yesterday · build 6/12 · review 4/3"},
+		{false, true, " lineup   " + offline + "  build 6/12 · re…"},
 		{true, true, " lineup   " + paused + "   " + offline + "…"},
 	} {
 		m := headerBoard()
@@ -945,7 +964,7 @@ func TestTheBoardToastsTheFirstUpNextIssueWhenASlotFrees(t *testing.T) {
 	review := rtv("R-3", lifecycle.Reviewing, "data#7 Fix the tooltip", urlBase, time.Hour)
 	board := func(started int, tasks ...scheduler.TaskView) scheduler.BoardView {
 		v := fixture()
-		v.Started = started
+		v.Thresholds = builds(started, 5)
 		v.Tasks = append(v.Tasks[:2:2], tasks...)
 		return v
 	}
@@ -1002,7 +1021,7 @@ func TestOneSlotToastForSeveralDoneTasks(t *testing.T) {
 	m := New(v, Options{Client: &fakeClient{}, Notify: func(s string) { toasts = append(toasts, s) }})
 	m = feed(m, mineIssuesMsg{ws: acme, live: true, issues: []linear.Issue{mineIssue("ENG-611", "unstarted", 2)}})
 	then := fixture()
-	then.Started = 2
+	then.Thresholds = builds(2, 5)
 	for _, i := range []int{3, 6} {
 		then.Tasks[i].Stage, then.Tasks[i].StageKey, then.Tasks[i].Group = lifecycle.Done.String(), lifecycle.Done.Key(), groupOf[lifecycle.Done]
 		then.Tasks[i].Outcome = "merged"
@@ -1111,7 +1130,7 @@ func TestEnterOnALiveWorkerOffersTheWorker(t *testing.T) {
 // ID, 95 columns wide.
 func idBoard() Model {
 	done := tv("GClunies/lineup#108", lifecycle.Done, "lineup", "Show only main checkouts as Repos", "#127 merged", 2*time.Hour)
-	m := newModel(&fakeClient{}, scheduler.BoardView{Cap: 5, Started: 2, Tasks: []scheduler.TaskView{
+	m := newModel(&fakeClient{}, scheduler.BoardView{Thresholds: builds(2, 5), Tasks: []scheduler.TaskView{
 		tv("AH-63", lifecycle.Working, "lineup", "setup and brainstorming session", "", 24*time.Hour),
 		tv("AH-64", lifecycle.Working, "lineup", "Start a sessions to explore the ideas and UI here", "", 5*time.Hour),
 		done,

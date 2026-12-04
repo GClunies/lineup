@@ -56,7 +56,7 @@ type SetupFailed struct{ Detail string }
 // QA signals (ARCH-QA-003, ARCH-QA-004).
 
 // QADue is the Scheduler's clock: the next check of a QA Task in QA waiting
-// has come. The reducer refuses it while the QA slots are full.
+// has come. The reducer refuses it at the qa threshold.
 type QADue struct{}
 
 // QAExpired is the Scheduler's clock: a QA Task in QA waiting reached its

@@ -59,7 +59,7 @@ Because: Rex brings back each tab after its restart with the same IDs, as a logi
 
 ## ARCH-REX-010: The side pane never changes the Task
 
-The side pane is a block labeled `side` to the right of the Worker, in the Task's worktree. The Record keeps the pane's block ID, folder, and command apart, and the Worker's block stays the block of the Task, so no event of the pane changes the Task. When the Worker's block closes and the pane holds the tab open, lineup closes the tab.
+The side pane is a block labeled `side` to the right of the Worker, in the Task's worktree. The pane of a review Task or a QA Task sets `REX_SESSION` to the session of the Task's tab with an `env` prefix, because Rex sets only `REX_BLOCK` in a pane and `rexweb-pane` needs both. The Record keeps the pane's block ID, folder, and command apart, and the Worker's block stays the block of the Task, so no event of the pane changes the Task. When the Worker's block closes and the pane holds the tab open, lineup closes the tab.
 
 ## ARCH-REX-011: A Hub reopen that would end its caller runs in a detached copy
 

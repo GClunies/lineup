@@ -12,6 +12,7 @@ import (
 
 	"github.com/gclunies/lineup/internal/github"
 	"github.com/gclunies/lineup/internal/lifecycle"
+	"pgregory.net/rapid"
 )
 
 var queueDay = time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
@@ -45,83 +46,86 @@ func TestPlanFill(t *testing.T) {
 	pushed := a1
 	pushed.Head = "h1-new"
 	repos := map[string]queueRepo{"acme/a": {Repo: "/repos/a"}, "acme/b": {Repo: "/repos/b"}, "acme/c": {Repo: "/repos/c"}}
-	q := func(slots int) []Queue { return []Queue{{Name: "q", Slots: slots}} }
-	two := []Queue{{Name: "q1", Slots: 1}, {Name: "q2", Slots: 1}}
-	roomy := []Queue{{Name: "q1", Slots: 5}, {Name: "q2", Slots: 5}}
+	q := []Queue{{Name: "q"}}
+	two := []Queue{{Name: "q1"}, {Name: "q2"}}
 
 	cases := []struct {
 		name    string
 		in      fillInput
 		wantAdd []string
 	}{
-		{"fills the free slots with the top-ranked PRs",
-			fillInput{Queues: q(2), Found: map[string][]github.PullRequest{"q": {c4, b3, a1}}},
+		{"fills up to the threshold with the top-ranked PRs",
+			fillInput{Queues: q, Threshold: 2, Found: map[string][]github.PullRequest{"q": {c4, b3, a1}}},
 			[]string{"q acme/a#1 in /repos/a", "q acme/b#3 in /repos/b"}},
 		{"starts at most one review in each Repo",
-			fillInput{Queues: q(3), Found: map[string][]github.PullRequest{"q": {a1, a2, b3, c4}}},
+			fillInput{Queues: q, Threshold: 3, Found: map[string][]github.PullRequest{"q": {a1, a2, b3, c4}}},
 			[]string{"q acme/a#1 in /repos/a", "q acme/b#3 in /repos/b", "q acme/c#4 in /repos/c"}},
-		{"started reviews fill the slots",
-			fillInput{Queues: q(2), Records: []*Record{reviewRec("R-1", "q", "/repos/a", lifecycle.Reviewing, a1), reviewRec("R-2", "q", "/repos/b", lifecycle.ReviewReady, b3)},
+		{"started reviews reach the threshold",
+			fillInput{Queues: q, Threshold: 2, Records: []*Record{reviewRec("R-1", "q", "/repos/a", lifecycle.Reviewing, a1), reviewRec("R-2", "q", "/repos/b", lifecycle.ReviewReady, b3)},
 				Found: map[string][]github.PullRequest{"q": {a1, b3, c4}}},
 			nil},
-		{"a lowered slots count stops nothing and starts nothing",
-			fillInput{Queues: q(1), Records: []*Record{reviewRec("R-1", "q", "/repos/a", lifecycle.Reviewing, a1), reviewRec("R-2", "q", "/repos/b", lifecycle.Reviewing, b3)},
+		{"a lowered threshold stops nothing and starts nothing",
+			fillInput{Queues: q, Threshold: 1, Records: []*Record{reviewRec("R-1", "q", "/repos/a", lifecycle.Reviewing, a1), reviewRec("R-2", "q", "/repos/b", lifecycle.Reviewing, b3)},
 				Found: map[string][]github.PullRequest{"q": {a2}}},
 			nil},
 		{"a pause fills nothing",
-			fillInput{Paused: true, Queues: q(3),
+			fillInput{Paused: true, Queues: q, Threshold: 3,
 				Found: map[string][]github.PullRequest{"q": {a1, c4}}},
 			nil},
-		{"a queue that left the config fills nothing and takes no slot",
-			fillInput{Queues: q(1), Records: []*Record{reviewRec("R-2", "old", "/repos/c", lifecycle.Reviewing, c4)},
+		{"a queue that left the config fills nothing",
+			fillInput{Queues: q, Threshold: 2, Records: []*Record{reviewRec("R-2", "old", "/repos/c", lifecycle.Reviewing, c4)},
 				Found: map[string][]github.PullRequest{"q": {a1}, "old": {a2}}},
 			[]string{"q acme/a#1 in /repos/a"}},
+		{"a started review of a queue that left the config still counts",
+			fillInput{Queues: q, Threshold: 1, Records: []*Record{reviewRec("R-2", "old", "/repos/c", lifecycle.Reviewing, c4)},
+				Found: map[string][]github.PullRequest{"q": {a1}}},
+			nil},
 		{"a PR with no checkout is left out",
-			fillInput{Queues: q(1), Found: map[string][]github.PullRequest{"q": {x9, a1}}},
+			fillInput{Queues: q, Threshold: 1, Found: map[string][]github.PullRequest{"q": {x9, a1}}},
 			[]string{"q acme/a#1 in /repos/a"}},
 		{"two queues that find one PR add it once",
-			fillInput{Queues: two, Found: map[string][]github.PullRequest{"q1": {a1}, "q2": {a1, b3}}},
+			fillInput{Queues: two, Threshold: 2, Found: map[string][]github.PullRequest{"q1": {a1}, "q2": {a1, b3}}},
 			[]string{"q1 acme/a#1 in /repos/a", "q2 acme/b#3 in /repos/b"}},
 		{"two queues share the limit of one start in each Repo",
-			fillInput{Queues: two, Found: map[string][]github.PullRequest{"q1": {a1}, "q2": {a2}}},
+			fillInput{Queues: two, Threshold: 2, Found: map[string][]github.PullRequest{"q1": {a1}, "q2": {a2}}},
 			[]string{"q1 acme/a#1 in /repos/a"}},
 		{"a queue-1 PR is added above an older queue-2 PR",
-			fillInput{Queues: []Queue{{Name: "q1", Slots: 1}, {Name: "q2", Slots: 1}}, Slots: 1,
+			fillInput{Queues: two, Threshold: 1,
 				Found: map[string][]github.PullRequest{"q1": {c4}, "q2": {b3}}},
 			[]string{"q1 acme/c#4 in /repos/c"}},
 		{"a PR that both queues match ranks and is added in queue 1 only",
-			fillInput{Queues: roomy, Found: map[string][]github.PullRequest{"q1": {a1}, "q2": {a1, b3}}},
+			fillInput{Queues: two, Found: map[string][]github.PullRequest{"q1": {a1}, "q2": {a1, b3}}},
 			[]string{"q1 acme/a#1 in /repos/a", "q2 acme/b#3 in /repos/b"}},
-		{"the shared slots cap the started reviews of all queues",
-			fillInput{Queues: roomy, Slots: 2, Records: []*Record{reviewRec("R-1", "q1", "/repos/a", lifecycle.Reviewing, a1)},
+		{"the threshold caps the started reviews of all queues",
+			fillInput{Queues: two, Threshold: 2, Records: []*Record{reviewRec("R-1", "q1", "/repos/a", lifecycle.Reviewing, a1)},
 				Found: map[string][]github.PullRequest{"q1": {b3}, "q2": {c4}}},
 			[]string{"q1 acme/b#3 in /repos/b"}},
-		{"a review that the user asked for takes no shared slot",
-			fillInput{Queues: roomy, Slots: 1, Records: []*Record{reviewRec("R-1", "", "/repos/a", lifecycle.Reviewing, a1)},
+		{"a review that the user asked for does not count",
+			fillInput{Queues: two, Threshold: 1, Records: []*Record{reviewRec("R-1", "", "/repos/a", lifecycle.Reviewing, a1)},
 				Found: map[string][]github.PullRequest{"q1": {b3}}},
 			[]string{"q1 acme/b#3 in /repos/b"}},
-		{"a full queue leaves a new queue-1 PR waiting",
-			fillInput{Queues: roomy, Slots: 2, Records: []*Record{reviewRec("R-1", "q2", "/repos/a", lifecycle.Reviewing, a1), reviewRec("R-2", "q2", "/repos/b", lifecycle.Reviewing, b3)},
+		{"a full threshold leaves a new queue-1 PR waiting",
+			fillInput{Queues: two, Threshold: 2, Records: []*Record{reviewRec("R-1", "q2", "/repos/a", lifecycle.Reviewing, a1), reviewRec("R-2", "q2", "/repos/b", lifecycle.Reviewing, b3)},
 				Found: map[string][]github.PullRequest{"q1": {c4}, "q2": {x9}}},
 			nil},
-		{"a freed shared slot goes to queue 1 before an older queue-2 PR",
-			fillInput{Queues: roomy, Slots: 2, Records: []*Record{reviewRec("R-1", "q2", "/repos/a", lifecycle.Reviewing, a1), reviewRec("R-2", "q2", "/repos/b", lifecycle.Done, b3)},
+		{"a freed start goes to queue 1 before an older queue-2 PR",
+			fillInput{Queues: two, Threshold: 2, Records: []*Record{reviewRec("R-1", "q2", "/repos/a", lifecycle.Reviewing, a1), reviewRec("R-2", "q2", "/repos/b", lifecycle.Done, b3)},
 				Found: map[string][]github.PullRequest{"q1": {c4}, "q2": {queuePR("acme/b", 7, 99)}}},
 			[]string{"q1 acme/c#4 in /repos/c"}},
-		{"a review that the user asked for keeps its PR out and takes no slot",
-			fillInput{Queues: q(1), Records: []*Record{reviewRec("R-1", "", "/repos/a", lifecycle.Reviewing, a1)},
+		{"a review that the user asked for keeps its PR out and does not count",
+			fillInput{Queues: q, Threshold: 1, Records: []*Record{reviewRec("R-1", "", "/repos/a", lifecycle.Reviewing, a1)},
 				Found: map[string][]github.PullRequest{"q": {a1, b3}}},
 			[]string{"q acme/b#3 in /repos/b"}},
 		{"a Done review at the PR's head keeps it out",
-			fillInput{Queues: q(1), Records: []*Record{reviewRec("R-1", "q", "/repos/a", lifecycle.Done, a1)},
+			fillInput{Queues: q, Threshold: 1, Records: []*Record{reviewRec("R-1", "q", "/repos/a", lifecycle.Done, a1)},
 				Found: map[string][]github.PullRequest{"q": {a1}}},
 			nil},
 		{"a Done review at an older head lets the PR back in",
-			fillInput{Queues: q(1), Records: []*Record{reviewRec("R-1", "q", "/repos/a", lifecycle.Done, a1)},
+			fillInput{Queues: q, Threshold: 1, Records: []*Record{reviewRec("R-1", "q", "/repos/a", lifecycle.Done, a1)},
 				Found: map[string][]github.PullRequest{"q": {pushed}}},
 			[]string{"q acme/a#1 in /repos/a"}},
 		{"a re-review goes first, though another PR is older",
-			fillInput{Queues: q(1), Found: map[string][]github.PullRequest{"q": {a1, rereview}}},
+			fillInput{Queues: q, Threshold: 1, Found: map[string][]github.PullRequest{"q": {a1, rereview}}},
 			[]string{"q acme/b#3 in /repos/b"}},
 	}
 	for _, c := range cases {
@@ -133,10 +137,34 @@ func TestPlanFill(t *testing.T) {
 	}
 }
 
+// No fill passes the review threshold, and a review that the user asked for
+// takes none of it (ARCH-REVIEW-002).
+func TestPropertyAFillNeverPassesTheReviewThreshold(t *testing.T) {
+	pool := []github.PullRequest{queuePR("acme/a", 1, 30), queuePR("acme/b", 2, 20), queuePR("acme/c", 3, 10), queuePR("acme/d", 4, 5)}
+	repos := map[string]queueRepo{"acme/a": {Repo: "/repos/a"}, "acme/b": {Repo: "/repos/b"}, "acme/c": {Repo: "/repos/c"}, "acme/d": {Repo: "/repos/d"}}
+	stages := []lifecycle.Stage{lifecycle.Reviewing, lifecycle.ReviewReady, lifecycle.Done}
+	rapid.Check(t, func(t *rapid.T) {
+		in := fillInput{Repos: repos, Threshold: rapid.IntRange(1, 3).Draw(t, "threshold"), Found: map[string][]github.PullRequest{}}
+		for _, name := range []string{"q1", "q2"} {
+			in.Queues = append(in.Queues, Queue{Name: name})
+			in.Found[name] = rapid.SliceOf(rapid.SampledFrom(pool)).Draw(t, "found "+name)
+		}
+		for i := range rapid.IntRange(0, 4).Draw(t, "started") {
+			queue := rapid.SampledFrom([]string{"", "q1", "q2", "old"}).Draw(t, "queue")
+			pr := queuePR("acme/z", 100+i, 1)
+			in.Records = append(in.Records, reviewRec(fmt.Sprintf("R-%d", i), queue, "/repos/z", rapid.SampledFrom(stages).Draw(t, "stage"), pr))
+		}
+		before := queueStarted(in.Records)
+		if adds := len(planFill(in).Add); adds > 0 && before+adds > in.Threshold {
+			t.Fatalf("%d started and %d adds, past the threshold %d", before, adds, in.Threshold)
+		}
+	})
+}
+
 func TestPlanFillRanksEachQueueAlsoWhilePaused(t *testing.T) {
 	a1, b3, x9 := queuePR("acme/a", 1, 30), queuePR("acme/b", 3, 10), queuePR("acme/x", 9, 99)
 	p := planFill(fillInput{
-		Paused: true, Queues: []Queue{{Name: "q", Slots: 3}},
+		Paused: true, Queues: []Queue{{Name: "q"}}, Threshold: 3,
 		Records: []*Record{reviewRec("R-1", "q", "/repos/a", lifecycle.Reviewing, a1)},
 		Found:   map[string][]github.PullRequest{"q": {b3, a1, x9}},
 		Repos:   map[string]queueRepo{"acme/a": {Repo: "/repos/a"}, "acme/b": {Repo: "/repos/b"}},
@@ -150,16 +178,17 @@ func TestPlanFillRanksEachQueueAlsoWhilePaused(t *testing.T) {
 	}
 }
 
-// queueHarness runs a Scheduler with the queues and no poll tick, so that a
-// test runs each fill itself.
-func queueHarness(t *testing.T, queues ...Queue) *harness {
+// queueHarness runs a Scheduler with the queues, the review threshold, and no
+// poll tick, so that a test runs each fill itself.
+func queueHarness(t *testing.T, threshold int, queues ...Queue) *harness {
 	return newHarness(t, filepath.Join(t.TempDir(), "state.db"), nil, func(d *Deps) {
 		d.Queues, d.PollInterval = queues, time.Hour
+		d.Thresholds[lifecycle.ThresholdReview] = threshold
 	})
 }
 
-func authorQueue(name string, slots int, author string) Queue {
-	return Queue{Name: name, Slots: slots, Filter: github.Filter{Base: github.QueuePRs, Repo: []string{"acme/data"}, Author: []string{author}}}
+func authorQueue(name, author string) Queue {
+	return Queue{Name: name, Filter: github.Filter{Base: github.QueuePRs, Repo: []string{"acme/data"}, Author: []string{author}}}
 }
 
 // reviews lists the review Tasks on the Board as "<id> #<number> <stage>".
@@ -175,15 +204,16 @@ func (h *harness) reviews() []string {
 }
 
 func TestRepeatedFillsInOneStateAddEachReviewOnce(t *testing.T) {
-	h := queueHarness(t, authorQueue("q1", 1, "hopper"), authorQueue("q2", 1, "ada"))
+	h := queueHarness(t, 2, authorQueue("q1", "hopper"), authorQueue("q2", "ada"))
 	p7, p8 := queuePR("acme/data", 7, 30), queuePR("acme/data", 8, 20)
 	h.gh.found = map[string][]github.PullRequest{"q1": {p7, p8}, "q2": {p8, p7}}
-	// q1 owns both PRs, so #8 waits for q1's one slot and never takes one of q2's.
+	// q1 owns both PRs. A fill starts one review in a Repo, so #8 starts in
+	// the second fill, and no fill adds a PR twice.
 	want := [][]string{
 		{"PR-7 #7 Reviewing"},
-		{"PR-7 #7 Reviewing"},
-		{"PR-7 #7 Reviewing"},
-		{"PR-7 #7 Reviewing"},
+		{"PR-7 #7 Reviewing", "PR-8 #8 Reviewing"},
+		{"PR-7 #7 Reviewing", "PR-8 #8 Reviewing"},
+		{"PR-7 #7 Reviewing", "PR-8 #8 Reviewing"},
 	}
 	for i, w := range want {
 		h.s.fill(context.Background())
@@ -200,7 +230,8 @@ func TestRepeatedFillsInOneStateAddEachReviewOnce(t *testing.T) {
 
 func TestTheTickFillsAQueueOnce(t *testing.T) {
 	h := newHarness(t, filepath.Join(t.TempDir(), "state.db"), nil, func(d *Deps) {
-		d.Queues = []Queue{authorQueue("q", 1, "hopper")}
+		d.Queues = []Queue{authorQueue("q", "hopper")}
+		d.Thresholds[lifecycle.ThresholdReview] = 1
 	})
 	h.gh.mu.Lock()
 	h.gh.found = map[string][]github.PullRequest{"q": {queuePR("acme/data", 7, 30), queuePR("acme/data", 8, 20)}}
@@ -220,7 +251,7 @@ func TestTheTickFillsAQueueOnce(t *testing.T) {
 }
 
 func TestAFillThatIsDueWhileAnotherRunsIsSkipped(t *testing.T) {
-	h := queueHarness(t, authorQueue("q", 3, "hopper"))
+	h := queueHarness(t, 3, authorQueue("q", "hopper"))
 	hold := make(chan struct{})
 	h.gh.found, h.gh.hold = map[string][]github.PullRequest{"q": {queuePR("acme/data", 7, 30)}}, hold
 	first := make(chan struct{})
@@ -249,7 +280,7 @@ func TestAFillThatIsDueWhileAnotherRunsIsSkipped(t *testing.T) {
 }
 
 func TestOnlyAFullPollFills(t *testing.T) {
-	h := queueHarness(t, authorQueue("q", 1, "hopper"))
+	h := queueHarness(t, 1, authorQueue("q", "hopper"))
 	h.gh.found = map[string][]github.PullRequest{"q": {queuePR("acme/data", 7, 30)}}
 	h.s.poll(context.Background(), []string{"R-9"})
 	if n, got := len(h.gh.searchCalls()), h.reviews(); n != 0 || len(got) != 0 {
@@ -262,9 +293,9 @@ func TestOnlyAFullPollFills(t *testing.T) {
 }
 
 func TestAFillLeavesOutAPRThatTheTitleRegexesDrop(t *testing.T) {
-	q := authorQueue("q", 2, "hopper")
+	q := authorQueue("q", "hopper")
 	q.Filter.IncludeRegex, q.Filter.ExcludeRegex = `^[A-Z]+-\d`, "^HLESS-"
-	h := queueHarness(t, q)
+	h := queueHarness(t, 2, q)
 	excluded, kept, noTicket := queuePR("acme/data", 9, 99), queuePR("acme/data", 7, 30), queuePR("acme/data", 8, 40)
 	excluded.Title, kept.Title, noTicket.Title = "HLESS-12 Move the loaders", "DATA-7 Write the usage logs", "Write the usage logs"
 	h.gh.found = map[string][]github.PullRequest{"q": {excluded, kept, noTicket}}
@@ -275,7 +306,7 @@ func TestAFillLeavesOutAPRThatTheTitleRegexesDrop(t *testing.T) {
 }
 
 func TestAFillLeavesOutAPRWithNoCheckout(t *testing.T) {
-	h := queueHarness(t, authorQueue("q", 1, "hopper"))
+	h := queueHarness(t, 1, authorQueue("q", "hopper"))
 	h.gh.found = map[string][]github.PullRequest{"q": {queuePR("acme/other", 9, 99), queuePR("acme/data", 7, 30)}}
 	h.s.fill(context.Background())
 	if got := h.reviews(); !slices.Equal(got, []string{"PR-7 #7 Reviewing"}) {
@@ -291,7 +322,7 @@ func TestAFillReadsTeamMembersOnceAnHour(t *testing.T) {
 	var mu sync.Mutex
 	now := time.Date(2026, 11, 5, 9, 0, 0, 0, time.UTC)
 	h := newHarness(t, filepath.Join(t.TempDir(), "state.db"), nil, func(d *Deps) {
-		d.Queues, d.PollInterval = []Queue{{Name: "q", Slots: 1, Filter: github.Filter{Base: github.QueuePRs, AuthorTeam: []string{"acme/eng"}}}}, time.Hour
+		d.Queues, d.PollInterval = []Queue{{Name: "q", Filter: github.Filter{Base: github.QueuePRs, AuthorTeam: []string{"acme/eng"}}}}, time.Hour
 		d.Now = func() time.Time { mu.Lock(); defer mu.Unlock(); return now }
 	})
 	h.gh.members = map[string][]string{"acme/eng": {"ada"}}
@@ -314,7 +345,10 @@ func TestAFillReadsTeamMembersOnceAnHour(t *testing.T) {
 
 func TestAPauseHoldsEveryFillAcrossARestart(t *testing.T) {
 	db := filepath.Join(t.TempDir(), "state.db")
-	opts := func(d *Deps) { d.Queues, d.PollInterval = []Queue{authorQueue("q", 1, "hopper")}, time.Hour }
+	opts := func(d *Deps) {
+		d.Queues, d.PollInterval = []Queue{authorQueue("q", "hopper")}, time.Hour
+		d.Thresholds[lifecycle.ThresholdReview] = 1
+	}
 	found := map[string][]github.PullRequest{"q": {queuePR("acme/data", 7, 30), queuePR("acme/data", 8, 20)}}
 	h := newHarness(t, db, nil, opts)
 	h.gh.found = found
@@ -377,9 +411,9 @@ func (h *harness) workerState(id, state string) {
 }
 
 func TestARenameThatTheTitleRegexesDropEndsTheQueuesReview(t *testing.T) {
-	q := authorQueue("q", 1, "hopper")
+	q := authorQueue("q", "hopper")
 	q.Filter.ExcludeRegex = "^HLESS-"
-	h := queueHarness(t, q)
+	h := queueHarness(t, 1, q)
 	pr := queuePR("acme/data", 7, 30)
 	pr.Title = "Write the usage logs"
 	h.gh.found = map[string][]github.PullRequest{"q": {pr}}
@@ -424,9 +458,9 @@ func TestARenameThatTheTitleRegexesDropEndsTheQueuesReview(t *testing.T) {
 }
 
 func TestATitleThatTheQueuesDropKeepsAReviewTheUserAskedFor(t *testing.T) {
-	q := authorQueue("q", 1, "hopper")
+	q := authorQueue("q", "hopper")
 	q.Filter.ExcludeRegex = "^HLESS-"
-	h := queueHarness(t, q)
+	h := queueHarness(t, 1, q)
 	snap := openPR(7, "h1")
 	snap.Title = "HLESS-701 Write the usage logs"
 	h.gh.setReview(snap)

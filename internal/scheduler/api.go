@@ -22,17 +22,19 @@ import (
 // Request is one call over the Scheduler's Unix socket. Each op reads only
 // the fields it names.
 type Request struct {
-	Op      string `json:"op"`
-	Task    string `json:"task,omitempty"`
-	Issue   string `json:"issue,omitempty"`
-	Kind    string `json:"kind,omitempty"` // the Issue's Tracker; empty reads it from the ID
-	Repo    string `json:"repo,omitempty"`
-	Text    string `json:"text,omitempty"`
-	Stage   string `json:"stage,omitempty"`
-	Key     string `json:"key,omitempty"`
-	Value   string `json:"value,omitempty"`
-	N       int    `json:"n,omitempty"`
-	OverCap bool   `json:"over_cap,omitempty"`
+	Op    string `json:"op"`
+	Task  string `json:"task,omitempty"`
+	Issue string `json:"issue,omitempty"`
+	Kind  string `json:"kind,omitempty"` // the Issue's Tracker; empty reads it from the ID
+	Repo  string `json:"repo,omitempty"`
+	Text  string `json:"text,omitempty"`
+	Stage string `json:"stage,omitempty"`
+	Key   string `json:"key,omitempty"`
+	Value string `json:"value,omitempty"`
+	N     int    `json:"n,omitempty"`
+	// OverThreshold is the user's yes to an add past the build threshold, or
+	// to a shape past the projects threshold (PROD-LIFE-003).
+	OverThreshold bool `json:"over_threshold,omitempty"`
 	// Set is the configuration that an add overrides for its Task, as lineup
 	// set does, for example skill=pr-explain.
 	Set map[string]string `json:"set,omitempty"`
@@ -50,6 +52,8 @@ type Response struct {
 	Data  json.RawMessage `json:"data,omitempty"`
 	// Ask is set when the error is a RepoAsk.
 	Ask *RepoAsk `json:"ask,omitempty"`
+	// Over is set when the error is an OverThresholdError.
+	Over *lifecycle.OverThresholdError `json:"over,omitempty"`
 }
 
 type TaskDetail struct {
@@ -132,6 +136,7 @@ func (s *Scheduler) serveConn(ctx context.Context, conn net.Conn) {
 		if err != nil {
 			resp.Error = err.Error()
 			errors.As(err, &resp.Ask)
+			errors.As(err, &resp.Over)
 		} else if data != nil {
 			resp.Data, _ = json.Marshal(data)
 		}
@@ -185,6 +190,8 @@ func (s *Scheduler) Handle(ctx context.Context, req Request) (any, error) {
 		return s.stats(ctx, req.Stats)
 	case "add":
 		return s.add(ctx, req)
+	case "shape":
+		return s.shape(ctx, req)
 	case "next-id":
 		return s.nextIssueID(req.Repo)
 	case "review":
@@ -201,17 +208,21 @@ func (s *Scheduler) Handle(ctx context.Context, req Request) (any, error) {
 		return s.unskip(req.URL)
 	case "reviews-pause", "reviews-resume":
 		return nil, s.pauseReviews(req.Op == "reviews-pause")
-	case "cap":
-		if req.N < 1 {
-			return nil, errors.New("the cap must be at least 1")
+	case "threshold":
+		// lineup threshold writes the config file first, so this value holds
+		// only until the next start, which reads the file.
+		k, err := lifecycle.ParseThresholdKind(req.Key)
+		if err != nil {
+			return nil, err
 		}
-		var err error
+		if req.N < 1 {
+			return nil, fmt.Errorf("the %s threshold must be at least 1", k)
+		}
 		s.call(func() {
-			s.board.Cap = req.N
-			err = s.d.Store.SetSetting("wip_cap", strconv.Itoa(req.N))
+			s.board.Thresholds[k] = req.N
 			s.publish()
 		})
-		return nil, err
+		return nil, nil
 	case "merge":
 		return nil, s.signal(req.Task, lifecycle.PRMerge{})
 	case "close":
@@ -252,7 +263,8 @@ func (s *Scheduler) Handle(ctx context.Context, req Request) (any, error) {
 			if r.Job != JobWorker {
 				return fmt.Errorf("%s has no live Worker", r.ID)
 			}
-			if _, met := s.contractOutput(r); met {
+			// A Lead in Shaping can always ask: the Project is not read here.
+			if _, met := s.contractOutput(r, false); met {
 				return fmt.Errorf("%s: contract output exists", r.ID)
 			}
 			if r.Flag != "" && !r.Flag.Transient() {
@@ -498,7 +510,7 @@ func (s *Scheduler) add(ctx context.Context, req Request) (TaskView, error) {
 				return fmt.Errorf("%s is already on the Board", r.ID)
 			}
 		}
-		t, effects, err := s.board.Add(r.ID, policy, req.OverCap)
+		t, effects, err := s.board.Add(r.ID, policy, req.OverThreshold)
 		if err != nil {
 			return err
 		}

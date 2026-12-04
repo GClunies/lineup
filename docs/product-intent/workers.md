@@ -8,7 +8,7 @@ Each Task has one Worker, an interactive `claude` in one tab, from its first Sta
 
 ## PROD-WORKER-002: A Worker keeps the model of its first Stage
 
-A Worker keeps the model and the effort of the Stage that it starts in: Working for a build Task, Reviewing for a review Task, and Verifying for a QA Task. The config file sets them in `[stage.working]`, `[stage.reviewing]`, or `[stage.verifying]`, else in `[stage.default]`. lineup rejects `model` and `effort` under every other `[stage.<key>]` table, with an error that names the key. `skill` and `command` apply to each Stage, because each typed prompt carries them. `lineup set <task> model=<model>` picks the model of the Task's next Worker, for example the Worker that a restore opens.
+A Worker keeps the model and the effort of the Stage that it starts in: Working for a build Task, Reviewing for a review Task, Verifying for a QA Task, and Shaping for a Lead. The config file sets them in `[stage.working]`, `[stage.reviewing]`, `[stage.verifying]`, or `[stage.shaping]`, else in `[stage.default]`. lineup rejects `model` and `effort` under every other `[stage.<key>]` table, with an error that names the key. `skill` and `command` apply to each Stage, because each typed prompt carries them. `lineup set <task> model=<model>` picks the model of the Task's next Worker, for example the Worker that a restore opens.
 
 ## PROD-WORKER-003: A Worker posts to a person only to report a fix
 
@@ -28,7 +28,7 @@ When a Worker wants to defer a person's comment to a follow-up, it drafts the fo
 
 ## PROD-WORKER-007: A change outside the scope of the Task goes to the user first
 
-In CI debug and Responding, a Worker checks each change against the intent of the PR and the scope of the Task. The check covers each change that a CI fix needs, and each suggestion from a person or a review bot. If a change goes against that intent or outside that scope, or the Worker is not sure, the Worker pushes and posts nothing yet. It runs `lineup ask <task> "<question>"` to name the change, who asked for it, and why it is outside the scope. The Task shows `question` in Needs you until the user answers in the Worker's tab.
+In CI debug and Responding, a Worker checks each change against the intent of the PR and the scope of the Task. The check covers each change that a CI fix needs, and each suggestion of a person or a bot. If a change goes against that intent or scope, or the Worker is not sure, it pushes and posts nothing yet. It runs `lineup ask <task> "<question>"` to name the change, who asked for it, and why. A running Project's Lead gets it first. Else the Task shows `question` in Needs you until the user answers in the Worker's tab.
 
 ## PROD-WORKER-008: The user can steer a running Worker
 
@@ -66,14 +66,18 @@ lineup opens a Worker's side pane at each start and restore of the Worker. At it
 
 `lineup show <task>` lists the files that the worktree of a build Task changed since it left the default branch. The list holds committed changes, uncommitted changes, and new files that git does not ignore. `lineup show --json` gives the list in `files`. A review Task, a QA Task, and a Task with no worktree list no files.
 
-## PROD-WORKER-017: `lineup stats` sums what the Workers spent and produced
+## PROD-WORKER-017: The status line of each Worker names its Task
+
+The Claude Code status line of each Worker shows the Task ID, the current Stage, and the Project, for example `ENG-590 · Working · Billing`. The status line of a Task outside a Project shows no Project. `lineup statusline` prints the line.
+
+## PROD-WORKER-018: `lineup stats` sums what the Workers spent and produced
 
 `lineup stats` prints a row for each day of the last 7 days, then a total. Each row counts the Tasks started, the Tasks Done, and the PRs that build Tasks merged. It also sums the input, output, cache write, and cache read tokens, and the agent time, that the Workers spent on that day. `--by week` gives a row for each week from Monday, and `--by month` a row for each month. `--json` prints the same data.
 
-## PROD-WORKER-018: `lineup stats` counts the Tasks of a window, a Repo, or a Kind
+## PROD-WORKER-019: `lineup stats` counts the Tasks of a window, a Repo, or a Kind
 
 `--since` starts the window at 00:00 of a day. `--since 30d` covers today and the 29 days before it, and `--since 2w` covers 14 days. `--since 36h` starts on the day 36 hours ago, and `--since 2026-11-01` starts on that date. `--repo <owner>/<repo>` and `--kind build`, `review`, or `qa` count only the Tasks of that Repo or that Kind. Done and archived Tasks count too.
 
-## PROD-WORKER-019: `lineup stats` names the Tasks whose usage it cannot read
+## PROD-WORKER-020: `lineup stats` names the Tasks whose usage it cannot read
 
 A Task whose usage is unknown counts in the Task columns of `lineup stats` and adds no tokens and no agent time. `lineup stats` names how many such Tasks it skipped, and `--json` gives the count as `usage_unknown`.

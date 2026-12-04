@@ -20,7 +20,7 @@ func TestTasksAndEventsSurviveReopen(t *testing.T) {
 	if err := s.Save("ENG-1", []byte(`{"v":2}`), []Event{{TaskID: "ENG-1", At: at, Signal: "done", From: "Working", To: "CI running"}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SetSetting("wip_cap", "6"); err != nil {
+	if err := s.SetSetting("next_id", "6"); err != nil {
 		t.Fatal(err)
 	}
 	s.Close()
@@ -44,8 +44,8 @@ func TestTasksAndEventsSurviveReopen(t *testing.T) {
 	if len(events) != 2 || events[0].Signal != "add" || events[1].To != "CI running" || !events[0].At.Equal(at) {
 		t.Fatalf("events = %+v", events)
 	}
-	if v, _ := s.Setting("wip_cap"); v != "6" {
-		t.Fatalf("wip_cap = %q", v)
+	if v, _ := s.Setting("next_id"); v != "6" {
+		t.Fatalf("next_id = %q", v)
 	}
 	if v, err := s.Setting("missing"); v != "" || err != nil {
 		t.Fatalf("missing setting = %q, %v", v, err)

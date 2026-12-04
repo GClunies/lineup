@@ -72,7 +72,7 @@ func githubEnv(t *testing.T) (*workEnv, fakeGH, *bool) {
 		Backlog:   "backlog",
 		Checkouts: func() []config.Checkout { return []config.Checkout{{Path: "/repos/octo/sandbox", Key: "octo/sandbox"}} },
 	}
-	e.m = feed(e.m, boardMsg(scheduler.BoardView{Cap: 5, Tasks: []scheduler.TaskView{
+	e.m = feed(e.m, boardMsg(scheduler.BoardView{Thresholds: builds(0, 5), Tasks: []scheduler.TaskView{
 		tv("octo/sandbox#16", lifecycle.Working, "sandbox", "Add a GREETING.md", "", 0),
 	}}))
 	e.m = openAll(drain(e.m, e.m.loadMine()))

@@ -64,4 +64,4 @@ lineup refuses to load a bad prefix, and the error names it. A prefix holds only
 
 ## PROD-TRACK-016: Each Tracker records the links between Issues in its own form
 
-In GitHub, a body line `Blocked by #12` records a block, and a line `Related: #12` records a related Issue. To record that an Issue blocks #12, the Orchestrator writes `Blocked by` in the body of #12. In Linear, a `blocked-by`, `blocks`, or `related` relation records the link. In the Local Tracker, the `blocked_by` field records a block, and a line `Related: LOCAL-7` in the description records a related Issue. The reason of a link is a line in the description.
+In Linear, a `blocked-by` or `blocks` relation records a dependency, a `duplicate` relation records a duplicate, and a `related` relation records a related Issue. In GitHub, the native blocked-by link of an Issue records a dependency. In the Local Tracker, the `blocked_by` field records a dependency. Only Linear records a related Issue. To record that a new Issue blocks an open Issue, the planner writes the dependency on the open Issue. The reason of a link is a line in the description.

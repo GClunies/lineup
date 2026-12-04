@@ -17,7 +17,7 @@ import (
 const layeredConfig = `roots = ["~/repos"]
 
 [defaults]
-wip_cap = 7
+poll_interval = "7s"
 [defaults.budgets]
 ci_debug = 1
 [defaults.stage.default]
@@ -37,7 +37,7 @@ effort = "max"
 name = "greptile"
 
 [repos."acme/api"]
-wip_cap = 2
+poll_interval = "2s"
 teams = ["ENG"]
 [repos."acme/api".stage.ci_debug]
 skill = "diagnosing-bugs"
@@ -71,8 +71,8 @@ func ptr(s string) *string { return &s }
 func TestSettingsNameTheLevelOfEachValue(t *testing.T) {
 	f := readEdit(t, t.TempDir(), layeredConfig)
 	for _, c := range []struct{ repo, path, value, source string }{
-		{"acme/api", "wip_cap", "2", "acme/api"},
-		{"acme/api", "poll_interval", "20s", "acme/*"},
+		{"acme/api", "poll_interval", "2s", "acme/api"},
+		{"acme/web", "poll_interval", "20s", "acme/*"},
 		{"acme/api", "budgets.ci_debug", "1", "[defaults]"},
 		{"acme/api", "budgets.responding", "3", "default"},
 		{"acme/api", "tracker", "linear", "acme/*"},
@@ -83,11 +83,11 @@ func TestSettingsNameTheLevelOfEachValue(t *testing.T) {
 		{"acme/api", "stage.working.effort", "max", "acme/* (stage.default)"},
 		{"acme/api", "review_bot.min_review_score", "4", "acme/api"},
 		{"acme/web", "review_bot.min_review_score", "5", "default"},
-		{"acme/web", "wip_cap", "7", "[defaults]"},
-		{"ACME/API", "wip_cap", "2", "acme/api"},
+		{"octo/tools", "poll_interval", "7s", "[defaults]"},
+		{"ACME/API", "poll_interval", "2s", "acme/api"},
 		{"octo/tools", "review_bot.name", "none: no gate", "default"},
-		{"", "wip_cap", "7", "[defaults]"},
-		{"", "poll_interval", "30s", "default"},
+		{"", "poll_interval", "7s", "[defaults]"},
+		{"", "merged.close_tab", "false", "default"},
 		{"", "roots", `["~/repos"]`, "top level"},
 		{"", "local_tracker", "false", "default"},
 	} {
@@ -130,18 +130,18 @@ func TestLayersGiveTheValueAtEachLevel(t *testing.T) {
 		repo, path string
 		want       []string
 	}{
-		{"acme/api", "wip_cap", []string{"[defaults] wip_cap=7", "acme/* wip_cap=·", "acme/api wip_cap=2"}},
+		{"acme/api", "poll_interval", []string{"[defaults] poll_interval=7s", "acme/* poll_interval=20s", "acme/api poll_interval=2s"}},
 		{"acme/api", "tracker", []string{"acme/* tracker=linear", "acme/api tracker=·"}},
 		{"acme/api", "teams", []string{`acme/api teams=["ENG"]`}},
-		{"acme/web", "wip_cap", []string{"[defaults] wip_cap=7", "acme/* wip_cap=·", "acme/web wip_cap=·"}},
-		{"octo/tools", "poll_interval", []string{"[defaults] poll_interval=·", "octo/* poll_interval=·", "octo/tools poll_interval=·"}},
+		{"acme/web", "poll_interval", []string{"[defaults] poll_interval=7s", "acme/* poll_interval=20s", "acme/web poll_interval=·"}},
+		{"octo/tools", "merged.close_tab", []string{"[defaults] merged.close_tab=·", "octo/* merged.close_tab=·", "octo/tools merged.close_tab=·"}},
 		{"acme/api", "stage.working.effort", []string{
 			"[defaults] stage.default.effort=low", "acme/* stage.default.effort=max",
 			"[defaults] stage.working.effort=·", "acme/* stage.working.effort=·", "acme/api stage.working.effort=·"}},
 		{"acme/api", "stage.working.model", []string{
 			"[defaults] stage.default.model=global-model",
 			"[defaults] stage.working.model=working-model", "acme/* stage.working.model=·", "acme/api stage.working.model=·"}},
-		{"", "wip_cap", []string{"[defaults] wip_cap=7"}},
+		{"", "poll_interval", []string{"[defaults] poll_interval=7s"}},
 		{"", "roots", []string{`top level roots=["~/repos"]`}},
 	} {
 		if got := layerText(row(t, f.Settings(c.repo), c.path)); !slices.Equal(got, c.want) {
@@ -173,7 +173,7 @@ func TestFileKeyNamesTheTableOfTheLevel(t *testing.T) {
 		want       string
 	}{
 		{"acme/api", "review_bot.min_review_score", Where{LevelRepo, "acme/api"}, `[repos."acme/api".review_bot] min_review_score`},
-		{"acme/api", "wip_cap", Where{LevelOwner, "acme/*"}, `[repos."acme/*"] wip_cap`},
+		{"acme/api", "poll_interval", Where{LevelOwner, "acme/*"}, `[repos."acme/*"] poll_interval`},
 		{"", "stage.default.model", Where{Level: LevelDefaults}, "[defaults.stage.default] model"},
 		{"", "github.labels.started", Where{Level: LevelTop}, "[github.labels] started"},
 		{"", "roots", Where{Level: LevelTop}, "roots"},
@@ -217,7 +217,6 @@ func TestSettingsAgreeWithResolve(t *testing.T) {
 			t.Fatal(err)
 		}
 		want := map[string]string{
-			"wip_cap":               strconv.Itoa(r.WIPCap),
 			"budgets.ci_debug":      strconv.Itoa(r.Budgets.CIDebug),
 			"budgets.responding":    strconv.Itoa(r.Budgets.Responding),
 			"landing_bar.checks":    r.Bar.Checks.String(),
@@ -267,25 +266,25 @@ func cmpOr(s, or string) string {
 
 func TestApplyWritesAnEditThatLoads(t *testing.T) {
 	f := readEdit(t, t.TempDir(), layeredConfig)
-	if err := f.Apply(Edit{Level: LevelRepo, Repo: "acme/api", Path: "wip_cap", Value: ptr("3")}); err != nil {
+	if err := f.Apply(Edit{Level: LevelRepo, Repo: "acme/api", Path: "poll_interval", Value: ptr(`"3s"`)}); err != nil {
 		t.Fatal(err)
 	}
 	disk := readFile(t, f.Path)
-	if want := strings.Replace(layeredConfig, "wip_cap = 2", "wip_cap = 3", 1); disk != want || f.Text != want {
+	if want := strings.Replace(layeredConfig, `poll_interval = "2s"`, `poll_interval = "3s"`, 1); disk != want || f.Text != want {
 		t.Fatalf("the file is\n%s\nwant\n%s", disk, want)
 	}
 	if _, err := Load(f.Path); err != nil {
 		t.Fatal(err)
 	}
-	if s := row(t, f.Settings("acme/api"), "wip_cap"); s.Value != "3" {
-		t.Errorf("after the edit, wip_cap = %s", s.Value)
+	if s := row(t, f.Settings("acme/api"), "poll_interval"); s.Value != "3s" {
+		t.Errorf("after the edit, poll_interval = %s", s.Value)
 	}
 }
 
 func TestApplyKeepsTheFileWhenTheLoaderRefusesTheEdit(t *testing.T) {
 	f := readEdit(t, t.TempDir(), layeredConfig)
-	err := f.Apply(Edit{Level: LevelRepo, Repo: "acme/api", Path: "wip_cap", Value: ptr("0")})
-	if err == nil || !strings.HasSuffix(err.Error(), `repos."acme/api": wip_cap must be at least 1`) || !strings.HasPrefix(err.Error(), f.Path+": ") {
+	err := f.Apply(Edit{Level: LevelRepo, Repo: "acme/api", Path: "poll_interval", Value: ptr(`"0s"`)})
+	if err == nil || !strings.HasSuffix(err.Error(), `repos."acme/api": poll_interval "0s" must be a positive duration such as 30s`) || !strings.HasPrefix(err.Error(), f.Path+": ") {
 		t.Fatalf("err = %v, want the loader's error", err)
 	}
 	if disk := readFile(t, f.Path); disk != layeredConfig || f.Text != layeredConfig {
@@ -320,7 +319,7 @@ func TestApplyRefusesAFileThatChangedOnDisk(t *testing.T) {
 	f := readEdit(t, t.TempDir(), layeredConfig)
 	other := layeredConfig + "local_tracker = true\n"
 	write(t, f.Path, other)
-	err := f.Apply(Edit{Level: LevelDefaults, Path: "wip_cap", Value: ptr("4")})
+	err := f.Apply(Edit{Level: LevelDefaults, Path: "poll_interval", Value: ptr(`"4s"`)})
 	if !errors.Is(err, ErrFileChanged) {
 		t.Fatalf("err = %v, want ErrFileChanged", err)
 	}
@@ -335,16 +334,16 @@ func TestAFileThatDoesNotLoadIsReadOnly(t *testing.T) {
 	if f.LoadErr == nil {
 		t.Fatal("the fixture loads")
 	}
-	if s := row(t, f.Settings("acme/api"), "wip_cap"); s.Value != "2" || s.Source() != "acme/api" {
-		t.Errorf("a file that does not load shows wip_cap = %s from %s", s.Value, s.Source())
+	if s := row(t, f.Settings("acme/api"), "poll_interval"); s.Value != "2s" || s.Source() != "acme/api" {
+		t.Errorf("a file that does not load shows poll_interval = %s from %s", s.Value, s.Source())
 	}
-	if err := f.Apply(Edit{Level: LevelDefaults, Path: "wip_cap", Value: ptr("4")}); err == nil || !strings.Contains(err.Error(), f.LoadErr.Error()) {
+	if err := f.Apply(Edit{Level: LevelDefaults, Path: "poll_interval", Value: ptr(`"4s"`)}); err == nil || !strings.Contains(err.Error(), f.LoadErr.Error()) {
 		t.Fatalf("err = %v", err)
 	}
 	if disk := readFile(t, f.Path); disk != text {
 		t.Fatal("the edit wrote a file that does not load")
 	}
-	bad := readEdit(t, t.TempDir(), "wip_cap = = 3\n")
+	bad := readEdit(t, t.TempDir(), "poll_interval = = 3\n")
 	if bad.Raw != nil || bad.LoadErr == nil || len(bad.Settings("")) == 0 {
 		t.Errorf("a file that is not TOML: Raw %v, LoadErr %v", bad.Raw, bad.LoadErr)
 	}
@@ -354,7 +353,7 @@ func TestApplyWritesEachEditInPlace(t *testing.T) {
 	const text = `roots = ["~/repos"]
 
 [defaults]
-wip_cap = 5 # five at once
+poll_interval = "5s" # five seconds
 
 [repos."acme/api"]
 tracker = "linear"
@@ -370,10 +369,10 @@ hidden = []
 		edit Edit
 		want string
 	}{
-		{"a value keeps its comment", Edit{Level: LevelDefaults, Path: "wip_cap", Value: ptr("6")},
-			strings.Replace(text, "wip_cap = 5 #", "wip_cap = 6 #", 1)},
-		{"a new key follows the keys of its table", Edit{Level: LevelDefaults, Path: "poll_interval", Value: ptr(`"1m"`)},
-			strings.Replace(text, "five at once\n", "five at once\npoll_interval = \"1m\"\n", 1)},
+		{"a value keeps its comment", Edit{Level: LevelDefaults, Path: "poll_interval", Value: ptr(`"6s"`)},
+			strings.Replace(text, `poll_interval = "5s" #`, `poll_interval = "6s" #`, 1)},
+		{"a new key follows the keys of its table", Edit{Level: LevelRepo, Repo: "acme/api", Path: "prefix", Value: ptr(`"ac"`)},
+			strings.Replace(text, "tracker = \"linear\"\n", "tracker = \"linear\"\nprefix = \"ac\"\n", 1)},
 		{"a new top-level key follows the top-level keys", Edit{Level: LevelTop, Path: "local_tracker", Value: ptr("true")},
 			strings.Replace(text, "]\n\n[defaults]", "]\nlocal_tracker = true\n\n[defaults]", 1)},
 		{"a new table follows the tables of its Repo", Edit{Level: LevelRepo, Repo: "acme/api", Path: "budgets.ci_debug", Value: ptr("2")},
@@ -382,8 +381,8 @@ hidden = []
 			strings.Replace(text, "name = \"greptile\"\n", "name = \"greptile\"\n\n[repos.\"acme/web\"]\n[repos.\"acme/web\".review_bot]\nname = \"greptile\"\n", 1)},
 		{"a new table of its own goes at the end", Edit{Level: LevelTop, Path: "layout.agent_size", Value: ptr("40")},
 			text + "\n[layout]\nagent_size = 40\n"},
-		{"a removal keeps the trailing comment", Edit{Level: LevelDefaults, Path: "wip_cap"},
-			strings.Replace(text, "wip_cap = 5 # five at once", "# five at once", 1)},
+		{"a removal keeps the trailing comment", Edit{Level: LevelDefaults, Path: "poll_interval"},
+			strings.Replace(text, `poll_interval = "5s" # five seconds`, "# five seconds", 1)},
 		{"a removal keeps the header", Edit{Level: LevelTop, Path: "board.hidden"},
 			strings.Replace(text, "hidden = []\n", "", 1)},
 	} {

@@ -8,13 +8,16 @@ import (
 	"time"
 )
 
+// ErrNotRunning is the error of a call that finds no Scheduler on the socket.
+var ErrNotRunning = errors.New("the Scheduler is not running: run `lineup restart`")
+
 // Client calls the Scheduler over its Unix socket.
 type Client struct{ Path string }
 
 func (c Client) Do(req Request, out any) error {
 	conn, err := net.DialTimeout("unix", c.Path, 2*time.Second)
 	if err != nil {
-		return errors.New("the Scheduler is not running: run `lineup restart`")
+		return ErrNotRunning
 	}
 	defer conn.Close()
 	if err := json.NewEncoder(conn).Encode(req); err != nil {
@@ -27,6 +30,9 @@ func (c Client) Do(req Request, out any) error {
 	if !resp.OK {
 		if resp.Ask != nil {
 			return resp.Ask
+		}
+		if resp.Over != nil {
+			return resp.Over
 		}
 		return errors.New(resp.Error)
 	}

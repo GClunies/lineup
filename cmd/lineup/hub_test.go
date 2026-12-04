@@ -76,8 +76,9 @@ func TestTheAgentLearnsWhichTrackersAreOnAtEachPrompt(t *testing.T) {
 	if !strings.Contains(string(role), "`/Users/g/.config/lineup/config.toml`") || !strings.Contains(string(role), "`lineup restart scheduler`") {
 		t.Errorf("the role does not say how to change the review queues:\n%s", role)
 	}
-	if h := v.Hooks["UserPromptSubmit"]; len(h) != 1 || len(h[0].Hooks) != 2 || h[0].Hooks[0].Command != "'/Users/g/bin/lineup' trackers" || h[0].Hooks[1].Command != "'/Users/g/bin/lineup' ready" {
-		t.Errorf("no prompt hook runs lineup trackers and lineup ready: %+v", v.Hooks)
+	if h := v.Hooks["UserPromptSubmit"]; len(h) != 1 || len(h[0].Hooks) != 3 || h[0].Hooks[0].Command != "'/Users/g/bin/lineup' trackers" || h[0].Hooks[1].Command != "'/Users/g/bin/lineup' ready" ||
+		h[0].Hooks[2].Command != "'/Users/g/bin/lineup' threshold" {
+		t.Errorf("no prompt hook runs lineup trackers, lineup ready, and lineup threshold: %+v", v.Hooks)
 	}
 	if got := trackersLine(trackersOn{linear: true, local: true}); !strings.HasPrefix(got, "Trackers on now: Linear, Local.") {
 		t.Errorf("trackersLine = %q", got)
@@ -95,7 +96,7 @@ func TestAgentRoleLeavesNeedsYouToThePalette(t *testing.T) {
 		t.Fatalf("the role has no Questions section:\n%s", role)
 	}
 	questions, _, _ = strings.Cut(questions, "\n## ")
-	for _, want := range []string{"`AskUserQuestion`", "`wip cap full`", "`--over-cap`", "`no Repo mapping`", "`pick a Repo`"} {
+	for _, want := range []string{"`AskUserQuestion`", "`over threshold`", "`--over-threshold`", "Start anyway", "Do not start", "`no Repo mapping`", "`pick a Repo`"} {
 		if !strings.Contains(questions, want) {
 			t.Errorf("the Questions section has no %s", want)
 		}
@@ -251,7 +252,7 @@ func permits(t *testing.T, settings, cmd string) (allow, deny bool) {
 
 func TestAgentSettingsUnionAllowsEveryLineupCommand(t *testing.T) {
 	cmds := []string{
-		"lineup add ENG-1", "lineup add --over-cap ENG-1", "lineup merge ENG-1",
+		"lineup add ENG-1", "lineup add --over-threshold ENG-1", "lineup shape --over-threshold Payments", "lineup threshold build 6", "lineup merge ENG-1",
 		"lineup review https://github.com/o/r/pull/1", "lineup reviews --json", "lineup steer R-1 hi",
 		"linear issue update ENG-1", "linear issue relation add ENG-1 blocks ENG-2", "gh issue edit 12",
 		"gh pr view 1", "gh search prs --review-requested @me",
@@ -270,11 +271,19 @@ func TestAgentSettingsUnionAllowsEveryLineupCommand(t *testing.T) {
 
 func TestAgentSettingsDenyKeepsGitHubWrites(t *testing.T) {
 	for _, cmd := range []string{
-		"gh pr review 1 --approve", "gh pr comment 1", "gh pr merge 1", "gh pr close 1", "gh pr edit 1",
+		"gh pr review 1 --approve", "gh pr comment 1", "gh pr close 1", "gh pr edit 1",
 		"gh api repos/o/r/pulls/1/reviews", "gh issue delete 12", "linear issue delete ENG-1",
 	} {
 		if allow, deny := permits(t, agentSettings, cmd); allow || !deny {
 			t.Errorf("the agent's settings do not deny %q", cmd)
+		}
+	}
+}
+
+func TestAgentSettingsLetTheAgentMergeAPR(t *testing.T) {
+	for _, cmd := range []string{"gh pr merge 1", "gh pr merge 12 --repo o/r --squash"} {
+		if _, deny := permits(t, agentSettings, cmd); deny {
+			t.Errorf("the agent's settings deny %q", cmd)
 		}
 	}
 }

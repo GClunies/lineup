@@ -73,11 +73,13 @@ var choicesFor = map[lifecycle.Reason][]choice{
 
 // unflagged lists the choices for a Task in Needs you with no flag, by its
 // Kind. Such a Task is in the one user Stage of its Kind: Ready to land,
-// Review ready, or QA failed (PROD-PALETTE-001, PROD-QA-010).
+// Review ready, QA failed, or Split ready (PROD-PALETTE-001, PROD-QA-010,
+// PROD-PROJ-006).
 var unflagged = map[lifecycle.Kind][]choice{
 	lifecycle.KindBuild:  {merge, openTab},
 	lifecycle.KindReview: {openTab, closeTask},
 	lifecycle.KindQA:     {fix, accept, recheck, openTab},
+	lifecycle.KindLead:   {openTab},
 }
 
 // choicesOf lists the choices for t. A typed answer needs a Worker to read it.
@@ -102,7 +104,7 @@ type decision struct {
 
 func decisions(v scheduler.BoardView) []decision {
 	ds := []decision{}
-	for _, kind := range []lifecycle.Kind{lifecycle.KindBuild, lifecycle.KindReview, lifecycle.KindQA} {
+	for _, kind := range []lifecycle.Kind{lifecycle.KindBuild, lifecycle.KindReview, lifecycle.KindQA, lifecycle.KindLead} {
 		for _, t := range v.OfKind(kind).Tasks {
 			if t.Group == lifecycle.GroupNeedsYou.String() {
 				ds = append(ds, decision{t, choicesOf(t)})

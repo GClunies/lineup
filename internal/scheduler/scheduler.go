@@ -31,19 +31,15 @@ type Deps struct {
 	Tracker   Tracker
 	Config    Config
 	// LocalIssues is the Local Tracker's folder. nil holds no Issues.
-	LocalIssues  LocalIssues
-	Store        *store.Store
-	DefaultCap   int
+	LocalIssues LocalIssues
+	Store       *store.Store
+	// Thresholds are the counts that a start past asks first, from
+	// [thresholds] (ARCH-LIFE-005). A kind that is missing has none.
+	Thresholds   lifecycle.Thresholds
 	PollInterval time.Duration
 	// Queues are the review queues that each full poll fills, in the order
 	// that they pick PRs.
 	Queues []Queue
-	// Slots is how many review Tasks of all queues together can be started at
-	// one time. 0 sets no shared cap.
-	Slots int
-	// QASlots is how many QA Tasks can be in Verifying at one time. 0 sets
-	// no cap (PROD-QA-007).
-	QASlots int
 	// StateHome is the XDG state folder. A review Worker gets it as
 	// XDG_STATE_HOME, so the Scheduler finds pr-review's record where the
 	// Worker writes it.
@@ -117,19 +113,10 @@ func New(d Deps) (*Scheduler, error) {
 		d.Log = slog.Default()
 	}
 	s := &Scheduler{
-		d: d, inbox: make(chan func()), board: lifecycle.NewBoard(d.DefaultCap),
+		d: d, inbox: make(chan func()), board: lifecycle.NewBoard(d.Thresholds),
 		recs: map[string]*Record{}, lanes: map[string]chan func(context.Context){},
 		watchers: map[chan BoardView]struct{}{}, orphans: map[string][]orphan{},
 		repoLocks: map[string]*sync.Mutex{}, sideChecks: map[string]bool{}, fixing: map[string]bool{},
-	}
-	s.board.SharedSlots, s.board.QASlots = d.Slots, d.QASlots
-	for _, q := range d.Queues {
-		s.board.Slots[q.Name] = q.Slots
-	}
-	if v, err := d.Store.Setting("wip_cap"); err != nil {
-		return nil, err
-	} else if v != "" {
-		s.board.Cap, _ = strconv.Atoi(v)
 	}
 	paused, err := d.Store.Setting(pausedKey)
 	if err != nil {
@@ -586,6 +573,8 @@ func (s *Scheduler) cleanup(ctx context.Context, r Record) {
 		s.removeReviewWorktree(ctx, r)
 	case r.Kind == lifecycle.KindQA:
 		s.removeQAWorktree(ctx, r)
+	case r.Kind == lifecycle.KindLead:
+		// A Lead runs in the main checkout of its Repo (PROD-PROJ-013).
 	// A Task gets a SessionID when setup opens its tab. Setup can fail after
 	// worktrunk made the worktree but before the Record holds its path.
 	case r.Worktree != "" || r.SessionID != "":
@@ -818,8 +807,23 @@ func (s *Scheduler) checkContract(r *Record, question bool) {
 	if !stage.Agent() || r.Pending != nil {
 		return
 	}
+	var project Project
+	if r.Project != nil {
+		project = *r.Project
+	}
 	s.enqueue(id, func(ctx context.Context) {
-		if stage != lifecycle.Reviewing {
+		var shaped bool
+		switch stage {
+		case lifecycle.Reviewing:
+		case lifecycle.Shaping:
+			// A Lead's contract output is in the Tracker, not on GitHub. A
+			// failed read leaves the Task as it is (PROD-PROJ-018).
+			var err error
+			if shaped, err = s.shaped(ctx, project); err != nil {
+				s.d.Log.Warn("read the Project", "task", id, "project", project.ID, "err", err)
+				return
+			}
+		default:
 			s.poll(ctx, []string{id})
 		}
 		s.call(func() {
@@ -827,7 +831,7 @@ func (s *Scheduler) checkContract(r *Record, question bool) {
 			if !ok || r.Stage != stage || r.Pending != nil || (r.BlockID != block && r.BlockID != "") {
 				return
 			}
-			reviewed, met := s.contractOutput(r)
+			reviewed, met := s.contractOutput(r, shaped)
 			if met || !question {
 				if met && reviewed != "" {
 					r.ReviewedHead = reviewed
@@ -854,12 +858,15 @@ func lastLine(msg string) string {
 
 // contractOutput reports whether the Task's Stage contract output exists, as
 // the latest poll saw it. reviewed is the head that a review's findings name.
-func (s *Scheduler) contractOutput(r *Record) (reviewed string, met bool) {
+// shaped is what the latest read of a Lead's Project saw.
+func (s *Scheduler) contractOutput(r *Record, shaped bool) (reviewed string, met bool) {
 	switch r.Stage {
 	case lifecycle.Reviewing:
 		return s.findings(*r.Review, r.StageSince)
 	case lifecycle.Working:
 		return "", r.PR != nil
+	case lifecycle.Shaping:
+		return "", shaped
 	}
 	// CI debug and Responding meet the contract with a push, which the poll
 	// turns into pushed. Still being here after it means no push.
@@ -878,14 +885,14 @@ func (s *Scheduler) poll(ctx context.Context, ids []string) {
 // pollTasks reads the PRs of the Tasks. A build Task's PR comes by its
 // branch, and a review Task's PR by its number, so the branch Signals never
 // reach a PR that lineup reviews. A QA Task's PR merged already, so no poll
-// reads it.
+// reads it. A Lead has no PR.
 func (s *Scheduler) pollTasks(ctx context.Context, ids []string) {
 	keys := map[PRKey]string{}
 	reviews := map[ReviewKey]string{}
 	s.call(func() {
 		for _, r := range s.list() {
 			switch {
-			case !r.Stage.Started() || r.Kind == lifecycle.KindQA || (ids != nil && !slices.Contains(ids, r.ID)):
+			case !r.Stage.Started() || r.Kind == lifecycle.KindQA || r.Kind == lifecycle.KindLead || (ids != nil && !slices.Contains(ids, r.ID)):
 			case r.Review != nil:
 				reviews[r.Review.key()] = r.ID
 			case r.RepoSlug != "":
@@ -1038,8 +1045,14 @@ func (s *Scheduler) recover(ctx context.Context) {
 		if r.Flag != "" && !r.Flag.Transient() {
 			continue
 		}
+		// A Task with no worktree has had no Worker yet. A Lead never has a
+		// worktree, so only a Lead that never had a Worker opens a new one.
+		fresh := r.Worktree == ""
+		if r.Kind == lifecycle.KindLead {
+			fresh = !r.hadWorker()
+		}
 		switch {
-		case job == JobSetup || r.Worktree == "" && r.Stage.Agent():
+		case job == JobSetup || fresh && r.Stage.Agent():
 			stage, id := r.Stage, r.ID
 			s.pend(r, stage)
 			s.save(r)
@@ -1164,7 +1177,10 @@ const doneShownFor = 7 * 24 * time.Hour
 const doneCountedFor = 48 * time.Hour
 
 func (s *Scheduler) view() BoardView {
-	v := BoardView{Cap: s.board.Cap, Started: s.board.Started(), OverCap: s.board.OverCap(), ReviewsPaused: s.paused, Skips: s.skips}
+	v := BoardView{ReviewsPaused: s.paused, Skips: s.skips}
+	for _, k := range lifecycle.ThresholdKinds {
+		v.Thresholds = append(v.Thresholds, ThresholdView{Kind: k, Count: s.board.Count(k), Threshold: s.board.Thresholds[k]})
+	}
 	for _, r := range s.list() {
 		if r.Stage == lifecycle.Done && r.Outcome != lifecycle.OutcomeRemoved && s.now().Sub(r.StageSince) < doneCountedFor {
 			v.Done = append(v.Done, r.StageSince)

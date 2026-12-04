@@ -271,7 +271,8 @@ func TestReviewPromptRunsPRReviewAndStopsBeforeGitHub(t *testing.T) {
 	for _, want := range []string{
 		"Review worktree: /repos/umbrella/data.review-pr-4955\n",
 		"Use the review worktree /repos/umbrella/data.review-pr-4955 as the worktree of `pr-review` Step 1.",
-		"At Step 5, wait for the user's decisions, and write nothing to GitHub before them. The decisions approve the pushes and the post of Steps 6 to 9, so go on to them without asking again.",
+		"At Step 5, wait for the user's decisions, and write nothing to GitHub before them. Ask for the decisions in this tab",
+		"Ask for the decisions in this tab, not with `lineup ask`. If a question to the user ends with no answer, for example at a time limit, ask the same questions again, with the current picks first. Keep asking until the user answers. The decisions approve the pushes and the post of Steps 6 to 9, so go on to them without asking again.",
 		"Leave the findings file of `pr-review` behind, also when there are no findings.",
 	} {
 		if !strings.Contains(p, want) {
@@ -302,6 +303,7 @@ func TestEveryContractNamesTheAskCommand(t *testing.T) {
 		"reviewing":  Prompt(lifecycle.Reviewing, TaskInfo{ID: "APP-1", PRURL: task.PRURL, ReviewWorktree: "/wt", Repo: "/r"}, "", ""),
 		"verifying":  Prompt(lifecycle.Verifying, TaskInfo{ID: "APP-1", PRURL: task.PRURL, QAWorktree: "/wt", Repo: "/r"}, "", ""),
 		"recheck":    Prompt(lifecycle.Verifying, TaskInfo{ID: "APP-1", Recheck: true}, "", ""),
+		"shaping":    Prompt(lifecycle.Shaping, TaskInfo{ID: "APP-1"}, "", ""),
 	}
 	for name, p := range prompts {
 		if !strings.Contains(p, "\nContract. "+want+" ") {

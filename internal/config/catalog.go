@@ -100,18 +100,18 @@ var Groups = []Group{
 	{"Local Tracker", "The Tracker whose Issues are files on this machine. Each Repo picks its one Tracker under Repo on the Repo tab."},
 	{"Linear", "How lineup signs in to Linear, and the status that it gives a Linear Issue at each lifecycle event. Each Repo picks its Linear teams on the Repo tab."},
 	{"GitHub labels", "The labels that lineup puts on a GitHub Issue at each lifecycle event, and the label that puts an Issue in Backlog."},
-	{"Review queues", "The PR filters whose PRs lineup reviews without being asked, and how many review Tasks run at one time. Build Tasks have their own cap under Capacity."},
-	{"QA checks", "How many QA Tasks check a merged change at one time. Each Repo turns QA on under QA after a merge on the Repo tab."},
+	{"Thresholds", "How much work of each kind you hold at one time. A start that you ask for past a threshold asks once, and a yes always starts it."},
+	{"Review queues", "The PR filters whose PRs lineup reviews without being asked. The review threshold under Thresholds paces them."},
 	{"Board and Hub layout", "The order of the Board's sections, the sections that start closed or out of sight, and the place of the LINEUP pane."},
 	{DefaultsGroup, "The values that every Repo takes when its owner table and its own table do not set the key. The Repo tab shows each level for one Repo."},
 	{"Repo", "The Tracker that gives the Repo its Issues, the Linear teams that map to it, and the prefix of its own IDs."},
-	{"Capacity", "How many build Tasks run at one time (the WIP cap), and how often the Scheduler polls."},
+	{"Polling", "How often the Scheduler polls."},
 	{"Loop budgets", "How many automatic rounds a Task gets before it goes to Needs you. The review bot's cycles are under Review bot."},
 	{"Review bot", "The review bot whose score is one more Merge requirement, and how many review cycles a Task gets to meet it."},
 	{"Merge requirements", "What a PR must meet before its Task is Ready to land (the Landing bar). The review bot's score is one more requirement."},
 	{"After a merge", "What lineup does with the tab and the worktree of a build Task after its PR merges."},
 	{"QA after a merge", "Whether each merge of a build Task adds a QA Task, whose own Worker checks the merged change, and how long it waits for a verdict."},
-	{"Workers", "The model, effort, and skill of the Worker in each Stage. Every Stage gives each value that a Stage does not set."},
+	{"Workers", "The model, effort, and skill of the Worker in each Stage. Every Stage gives each value that a Stage does not set. Only the skill of Shaping does not come from Every Stage: it is grilling unless Stage Shaping sets it."},
 }
 
 // GroupDoc is the doc of the top group with the title, or "".
@@ -159,15 +159,21 @@ var Catalog = []Key{
 	{Path: "github.labels.backlog", Group: []string{"GitHub labels"}, Label: "Backlog",
 		Levels: top, Type: TypeString, Default: backlogKey, Restart: RestartAll,
 		Doc: "The label that puts a GitHub Issue in Backlog on the Board. An empty label puts each GitHub Issue in Up next."},
-	{Path: "review.slots", Group: []string{"Review queues"}, Label: "Slots for all queues",
-		Levels: top, Type: TypeInt, Default: fmt.Sprintf("none: each queue starts up to %d", defaultSlots), Restart: RestartScheduler,
-		Doc: "How many review Tasks of all queues together can be started at one time."},
+	{Path: "thresholds.projects", Group: []string{"Thresholds"}, Label: "Projects",
+		Levels: top, Type: TypeInt, Default: thresholdText(lifecycle.ThresholdProjects), Restart: RestartScheduler,
+		Doc: "How many Projects run at one time: their started Leads. A lineup shape past it asks once."},
+	{Path: "thresholds.build", Group: []string{"Thresholds"}, Label: "Build Tasks",
+		Levels: top, Type: TypeInt, Default: thresholdText(lifecycle.ThresholdBuild), Restart: RestartScheduler,
+		Doc: "How many build Tasks you hold at one time, from Working through Ready to land. A start past it asks once, and a yes starts the Task. The Board header shows it, as in build 4/5."},
+	{Path: "thresholds.review", Group: []string{"Thresholds"}, Label: "Review Tasks",
+		Levels: top, Type: TypeInt, Default: thresholdText(lifecycle.ThresholdReview), Restart: RestartScheduler,
+		Doc: "How many review Tasks that the queues added can be started at one time, in every queue together. A queue fill starts no review past it. Review Tasks never count toward build."},
+	{Path: "thresholds.qa", Group: []string{"Thresholds"}, Label: "QA Tasks",
+		Levels: top, Type: TypeInt, Default: thresholdText(lifecycle.ThresholdQA), Restart: RestartScheduler,
+		Doc: "How many QA Tasks can be in Verifying at one time. A check that comes due past it waits. QA Tasks never count toward build."},
 	{Path: "review.queues.<field>", Group: []string{"Review queues"}, Label: "Queue",
 		Levels: top, Type: TypeQueue, Default: "none", Restart: RestartScheduler,
 		Doc: "A review queue: a PR filter whose PRs lineup reviews without being asked. The queues fill in file order. Edit them in the file."},
-	{Path: "qa.slots", Group: []string{"QA checks"}, Label: "QA Tasks at once",
-		Levels: top, Type: TypeInt, Default: "no cap", Restart: RestartScheduler,
-		Doc: "How many QA Tasks can be in Verifying at one time. With none, there is no cap. QA Tasks never count toward the WIP cap."},
 	{Path: "board.order", Group: []string{"Board and Hub layout"}, Label: "Section order",
 		Levels: top, Type: TypeList, Values: sectionKeys(), Default: listText(sectionKeys()), Restart: RestartAll,
 		Doc: "The order of the Board's sections. Each section that the list leaves out follows in its default place."},
@@ -193,10 +199,7 @@ var Catalog = []Key{
 	{Path: "prefix", Group: []string{"Repo"}, Label: "ID prefix",
 		Levels: []Level{LevelRepo}, Type: TypeString, Default: "none", Restart: RestartAll,
 		Doc: "The prefix of the IDs of the Repo's Local Issues and ad hoc Tasks, as in HOD-3. It works with every Tracker. lineup refuses a prefix that equals a Linear team key, so these IDs never clash with the IDs of Linear Issues."},
-	{Path: "wip_cap", Group: []string{"Capacity"}, Label: "Build Tasks at once",
-		Levels: layerLevels, Type: TypeInt, Default: strconv.Itoa(defaultWIPCap), Restart: RestartScheduler,
-		Doc: "The WIP cap: how many build Tasks can be started at one time, from Working through Ready to land. The Board header shows it as WIP, as in WIP 3/5."},
-	{Path: "poll_interval", Group: []string{"Capacity"}, Label: "Poll interval",
+	{Path: "poll_interval", Group: []string{"Polling"}, Label: "Poll interval",
 		Levels: layerLevels, Type: TypeDuration, Default: defaultPollInterval.String(), Restart: RestartScheduler,
 		Doc: "How often the Scheduler polls, as a duration such as 30s."},
 	{Path: "budgets.ci_debug", Group: []string{"Loop budgets"}, Label: "CI loop",
@@ -247,6 +250,14 @@ var Catalog = []Key{
 	{Path: "stage.<stage>.command", Group: []string{"Workers", "<stage>"}, Label: "First command",
 		Levels: layerLevels, Type: TypeString, Default: "none", Restart: RestartScheduler,
 		Doc: "A command that the Stage prompt tells the Worker to run first."},
+}
+
+// thresholdText is the default of a threshold: its number, or none.
+func thresholdText(k lifecycle.ThresholdKind) string {
+	if n := defaultThresholds[k]; n > 0 {
+		return strconv.Itoa(n)
+	}
+	return "none"
 }
 
 func sectionKeys() []string {

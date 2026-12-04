@@ -4,11 +4,11 @@ This document states the current intended experience for what the Board shows an
 
 ## PROD-BOARD-001: The Board is one view of the user's build Tasks and Issues
 
-The Board is one view at the top of the `my-lineup` tab. It lists the user's build Tasks and QA Tasks, the user's own Issues that have no Task, and the unassigned Issues of the user's teams. So the user sees all of their own work on one Board, from a captured idea to a merged PR. The Board lists no review Task. It has no other view, so the header names no view, and `1`, `2`, and `3` do nothing.
+The Board is one pane at the top of the `my-lineup` tab. It lists the user's build Tasks, QA Tasks, and Leads, the user's own Issues that have no Task, and the unassigned Issues of the user's teams. So the user sees all of their own work on one Board, from a captured idea to a merged PR. The Board lists no review Task. It has two views, the Task view and the Project view, and the header names the view that shows. `1`, `2`, and `3` do nothing.
 
 ## PROD-BOARD-002: The groups and their default order
 
-The Board puts each row in one of eight groups. By default the groups show in this order: Needs you, Follow-up, Backlog, Team, Up next, Working, Waiting, and Done. Needs you comes first with the rows that wait for the user, and Follow-up comes next. The other groups follow the development cycle, from an idea to a merged PR. Backlog, Team, and Up next hold Issue rows. Needs you, Working, Waiting, and Done hold build Task rows and QA Task rows. Follow-up holds build Task rows.
+In the Task view, the Board puts each row in one of eight groups. By default the groups show in this order: Needs you, Follow-up, Backlog, Team, Up next, Working, Waiting, and Done. Needs you comes first with the rows that wait for the user, and Follow-up comes next. The other groups follow the development cycle, from an idea to a merged PR. Backlog, Team, and Up next hold Issue rows. Needs you, Working, Waiting, and Done hold build Task rows, QA Task rows, and Lead rows. Follow-up holds build Task rows.
 
 ## PROD-BOARD-003: A group heading shows the name and the count
 
@@ -36,7 +36,7 @@ The note of a build Task with a PR starts with the PR number and the first revie
 
 ## PROD-BOARD-009: The header shows the alerts and the live state
 
-The header shows `lineup` and its alerts in pink at the left: `reviews paused` while the review queues are paused, and the offline alert. At the right, it joins the live state with ` · `. `● N working` counts the Tasks in Working. `+R in reviews` counts the review Tasks in Needs you, and shows only when R is above 0. `D done since yesterday` counts the Tasks that reached Done since 00:00 yesterday, archived Tasks included. `WIP s/c` comes last, with ` +o over` in pink past the cap. A narrow header drops live items from the start, always keeps the WIP item, and then cuts with `…`.
+The header shows `lineup` and its alerts in pink at the left: `reviews paused` while the review queues are paused, and the offline alert. At the right, it joins the live state with ` · `. `● N working` counts the Tasks in Working. `+R in reviews` counts the review Tasks in Needs you, and shows only when R is above 0. `D done since yesterday` counts the Tasks that reached Done since 00:00 yesterday, archived Tasks included. Threshold counts such as `build 4/5` come last, pink past the threshold. A narrow header drops live items from the start, always keeps the threshold counts, and then cuts with `…`.
 
 ## PROD-BOARD-010: A band marks the selected row
 
@@ -56,7 +56,7 @@ On every row, `j` and `k` move the selection through the headings, the rows that
 
 ## PROD-BOARD-014: Mouse and touch work as the keys do
 
-The Board works by mouse and touch, for example from Rex on a phone. A tap on a heading opens or closes its group. A tap on a row selects it and opens a menu of the actions that its footer hints name. A tap on an action runs it as its key does, and `back` closes the menu. When an action asks yes or no, or hits the WIP cap, the question is a menu too. A tap on the detail pane goes back. The scroll wheel moves the selection as `j` and `k` do.
+The Board works by mouse and touch, for example from Rex on a phone. A tap on a heading opens or closes its group. A tap on a row selects it and opens a menu of the actions that its footer hints name. A tap on an action runs it as its key does, and `back` closes the menu. When an action asks yes or no, or passes a threshold, the question is a menu too. A tap on the detail pane goes back. The scroll wheel moves the selection as `j` and `k` do.
 
 ## PROD-BOARD-015: The filter narrows the rows
 
@@ -72,7 +72,7 @@ The Board paints its first screen from the cache in under 100 ms, and it renders
 
 ## PROD-BOARD-018: The my-lineup tab shows how many Tasks need the user
 
-While one or more build Tasks or QA Tasks are in Needs you, Rex shows a dot and a message on the `my-lineup` tab, for example `2 Tasks need you`. The count leaves out review Tasks and Follow-up rows. The Board sends the mark at start, and again each time such a Task joins or leaves Needs you or changes its Stage or its flag. When no such Task needs the user, the mark clears. The mark also clears when the Board quits. The Dock badge counts the `my-lineup` tab once, whatever the number of Tasks.
+While one or more build Tasks, QA Tasks, or Leads are in Needs you, Rex shows a dot and a message on the `my-lineup` tab, for example `2 Tasks need you`. The count leaves out review Tasks and Follow-up rows. The Board sends the mark at start, and again each time such a Task joins or leaves Needs you or changes its Stage or its flag. When no such Task needs the user, the mark clears. The mark also clears when the Board quits. The Dock badge counts the `my-lineup` tab once, whatever the number of Tasks.
 
 ## PROD-BOARD-019: The Board toasts Ready to land and Done
 
@@ -80,7 +80,7 @@ The Board sends a desktop toast when a build Task reaches Ready to land or Done,
 
 ## PROD-BOARD-020: A free slot names the next Issue
 
-When a build Task reaches Done and the started build Tasks are fewer than the WIP cap, the Board sends one more toast that names the first Up next row, for example `1 slot free, next ENG-611: Move the retry job`. One Board update sends at most one such toast. With no Up next row, the Board sends none. The Board does not start the Issue, so the user presses `s` to start it.
+When a build Task reaches Done and the started build Tasks are fewer than the `build` threshold, the Board sends one more toast that names the first Up next row, for example `1 slot free, next ENG-611: Move the retry job`. One Board update sends at most one such toast. The toast skips each Issue of a running Project. With no Up next row, the Board sends none. The Board does not start the Issue, so the user presses `s` to start it.
 
 ## PROD-BOARD-021: The Board shows its cache when the Scheduler is offline
 
@@ -109,3 +109,15 @@ Each toast from the Board names lineup once. Its banner shows the `my-lineup` se
 ## PROD-BOARD-027: A Follow-up row shows a short Tracker state
 
 The status word of a Follow-up row is its Tracker state in lowercase, but a word in all capitals stays as it is. If the word is wider than 12 cells, it drops one lead of `waiting for`, `ready for`, or `in`. If it is still wider, it ends with `…` at 12 cells. For example, `Waiting for Code Review` shows `code review`, and `Waiting for QA` shows `QA`. The strip shows the full Tracker state in place of the note.
+
+## PROD-BOARD-028: `v` switches between the Task view and the Project view
+
+`v` switches the Board between the Task view and the Project view, on every row. The Board keeps the view across restarts, until the user presses `v` again. The keys of each row, the strip, and the filter work the same in both views.
+
+## PROD-BOARD-029: The Project view groups the rows by Project
+
+The Project view has one group for each Project, with a heading such as `Billing · 3/5 merged`. A Project with more rows that need the user comes first. Each row shows one plain status word: `needs you`, `working`, `waiting`, `QA`, `blocked`, `next`, or `done`. The rows sort in that order, and the Lead comes first among equals. Work with no Project shows last, in `No Project`. The Project view has no Needs you group.
+
+## PROD-BOARD-030: A Lead and a Project Task show their own status words
+
+In the Task view, a Lead shows its Stage: `shaping`, `split ready`, `running`, or `project done`. A flagged Lead or Task can also show `threshold` or `dependency closed`, in pink. A Task whose question waits for its Lead shows `asked Lead`.

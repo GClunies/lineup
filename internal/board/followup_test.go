@@ -26,7 +26,7 @@ func shipped(id string) scheduler.TaskView {
 
 // shippedBoard is a Board with the one Task shipped(id), before any Issue loads.
 func shippedBoard(c Client, id string) Model {
-	return newModel(c, scheduler.BoardView{Cap: 5, Tasks: []scheduler.TaskView{shipped(id)}})
+	return newModel(c, scheduler.BoardView{Thresholds: builds(0, 5), Tasks: []scheduler.TaskView{shipped(id)}})
 }
 
 // waitingForQA is a Linear Issue of the user's in the started state "Waiting for QA".
@@ -151,7 +151,7 @@ func TestAFollowUpRowKeepsTheAgeAndTheXOfADoneTask(t *testing.T) {
 			f := &fakeClient{}
 			done := shipped("PD-1")
 			done.Tab = c.tab
-			m := feed(newModel(f, scheduler.BoardView{Cap: 5, Tasks: []scheduler.TaskView{done}}),
+			m := feed(newModel(f, scheduler.BoardView{Thresholds: builds(0, 5), Tasks: []scheduler.TaskView{done}}),
 				mineIssuesMsg{ws: acme, issues: []linear.Issue{waitingForQA("PD-1")}, live: true})
 			out := screen(m)
 			inOrder(t, out, "Follow-up 1\n", "PD-1")
@@ -180,7 +180,7 @@ func TestAFollowUpRowKeepsTheWorktreeNoteInTheStrip(t *testing.T) {
 	const kept = "worktree kept: uncommitted changes in /wt/PD-1"
 	task := shipped("PD-1")
 	task.Note, task.WorktreeNote = "#12 merged · "+kept, kept
-	m := newModel(&fakeClient{}, scheduler.BoardView{Cap: 5, Tasks: []scheduler.TaskView{task}})
+	m := newModel(&fakeClient{}, scheduler.BoardView{Thresholds: builds(0, 5), Tasks: []scheduler.TaskView{task}})
 	m = feed(m, mineIssuesMsg{ws: acme, issues: []linear.Issue{waitingForQA("PD-1")}, live: true})
 	if l := lineOf(t, screen(m), boardID("PD-1")); !strings.Contains(l, "  QA  ") || strings.Contains(l, "worktree") {
 		t.Errorf("row %q, want the status word QA alone", l)
@@ -227,7 +227,7 @@ func TestATrackerWordNeverPassesTwelveCells(t *testing.T) {
 func TestFollowUpRowsKeepTheStatusColumnShortAt113Columns(t *testing.T) {
 	review := waitingForQA("PD-714")
 	review.State.Name = "Waiting for Code Review"
-	m := newModel(&fakeClient{}, scheduler.BoardView{Cap: 5, Tasks: []scheduler.TaskView{shipped("PD-714"), shipped("PD-645")}})
+	m := newModel(&fakeClient{}, scheduler.BoardView{Thresholds: builds(0, 5), Tasks: []scheduler.TaskView{shipped("PD-714"), shipped("PD-645")}})
 	m = feed(m, mineIssuesMsg{ws: acme, live: true, issues: []linear.Issue{review, waitingForQA("PD-645")}})
 	m.sel = "PD-714"
 	out := viewAt(m, 113)

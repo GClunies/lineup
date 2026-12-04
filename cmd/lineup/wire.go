@@ -339,6 +339,8 @@ func (p harnessPort) Prompt(ctx context.Context, w scheduler.WorkerSpec) (string
 		info.ReviewWorktree = w.Worktree
 	case lifecycle.KindQA:
 		info.QAWorktree, info.MergeCommit, info.MergedAt, info.Recheck = w.Worktree, w.MergeCommit, w.MergedAt, w.Recheck
+	case lifecycle.KindLead:
+		info.Project, info.LeadRepos = p.leadInfo(w)
 	}
 	if w.Issue != nil {
 		info.IssueID, info.IssueTitle, info.IssueURL = w.Issue.Identifier, w.Issue.Title, w.Issue.URL
@@ -363,7 +365,12 @@ func (p harnessPort) Command(ctx context.Context, w scheduler.WorkerSpec, prompt
 		return nil, nil, err
 	}
 	var addDirs []string
-	if w.Kind != lifecycle.KindBuild {
+	switch w.Kind {
+	case lifecycle.KindBuild:
+	case lifecycle.KindLead:
+		// A Lead reads the other Repos of its Project (PROD-PROJ-017).
+		addDirs = w.Repos
+	default:
 		addDirs = []string{w.Worktree}
 	}
 	if prompt == "" && w.Conversation == "" {
@@ -375,6 +382,21 @@ func (p harnessPort) Command(ctx context.Context, w scheduler.WorkerSpec, prompt
 	}
 	argv, env := claude.Command(res.Claude, dir, res.Stages[w.Kind.FirstStage()], w.Kind, w.Conversation, w.Name, prompt, w.ReadOnly, addDirs...)
 	return argv, env, nil
+}
+
+// leadInfo is the Project of a Lead and its Repos by key, the Lead's own first.
+func (p harnessPort) leadInfo(w scheduler.WorkerSpec) (*claude.ProjectInfo, []claude.RepoInfo) {
+	var project *claude.ProjectInfo
+	if pr := w.Project; pr != nil {
+		_, slug, _ := linear.ParseProjectURL(pr.URL)
+		project = &claude.ProjectInfo{ID: pr.ID, SlugID: slug, Name: pr.Name, URL: pr.URL, Workspace: pr.Workspace, Teams: pr.TeamKeys}
+	}
+	var repos []claude.RepoInfo
+	for _, path := range append([]string{w.Repo}, w.Repos...) {
+		key, _ := p.cfg.RepoTracker(path)
+		repos = append(repos, claude.RepoInfo{Key: key, Path: path})
+	}
+	return project, repos
 }
 
 // HasConversation reports true when it cannot look, so a resume still tries.
@@ -509,7 +531,44 @@ func (m trackerMux) CreateFix(ctx context.Context, build *scheduler.Issue, repo,
 	return is, err
 }
 
+// projectTracker is a Tracker with Projects that lineup can shape.
+type projectTracker interface {
+	Project(ctx context.Context, ref string) (scheduler.Project, error)
+}
+
+// Project reads the Project from the Tracker of kind, Linear when kind is
+// empty. Only a Linear Project can be shaped now (PROD-PROJ-001).
+func (m trackerMux) Project(ctx context.Context, kind, ref string) (scheduler.Project, error) {
+	kind = cmp.Or(kind, scheduler.KindLinear)
+	t, err := m.of(kind)
+	if err != nil {
+		return scheduler.Project{}, err
+	}
+	pt, ok := t.(projectTracker)
+	if !ok {
+		return scheduler.Project{}, fmt.Errorf("lineup shapes only a Linear Project now, not a %s Project", cmp.Or(trackerNames[kind], kind))
+	}
+	p, err := pt.Project(ctx, ref)
+	p.Kind = kind
+	return p, err
+}
+
 type trackerPort struct{ cfg *config.Global }
+
+// Project finds the Linear Project that ref names in the signed-in
+// workspaces. Its overview is the Brief (PROD-PROJ-003).
+func (p *trackerPort) Project(ctx context.Context, ref string) (scheduler.Project, error) {
+	wss, err := linear.Workspaces()
+	if err != nil {
+		return scheduler.Project{}, err
+	}
+	ws, d, err := linear.FindProject(ctx, wss, ref)
+	if err != nil {
+		return scheduler.Project{}, err
+	}
+	return scheduler.Project{Kind: scheduler.KindLinear, Workspace: ws.URLKey, ID: d.ID, Name: d.Name, URL: d.URL,
+		TeamKeys: d.TeamKeys, Brief: d.Content, Issues: d.Issues}, nil
+}
 
 func (p *trackerPort) client(wsID string) (*linear.Client, linear.Workspace, error) {
 	wss, err := linear.Workspaces()
@@ -895,6 +954,24 @@ func (p configPort) PickedRepo(ctx context.Context, is scheduler.Issue, repo str
 
 func (p configPort) RepoTracker(repo string) (string, string) { return p.cfg.RepoTracker(repo) }
 
+// ReposForTeams lists the checkout of each Repo whose teams holds one of the
+// team keys, by Repo key. A Repo with no single checkout below the roots is
+// left out (PROD-PROJ-017).
+func (p configPort) ReposForTeams(teams []string) []string {
+	var keys []string
+	for _, team := range teams {
+		keys = append(keys, p.cfg.ReposForTeam(team)...)
+	}
+	slices.Sort(keys)
+	var out []string
+	for _, key := range slices.Compact(keys) {
+		if repo, ok := p.cfg.CheckoutFor(key); ok {
+			out = append(out, repo)
+		}
+	}
+	return out
+}
+
 func (p configPort) RepoPrefix(repo string) string { return p.cfg.RepoPrefix(repo) }
 
 func (p configPort) SetUp(repo string) (string, bool) { return p.cfg.SetUp(repo) }
@@ -918,7 +995,7 @@ func reviewQueues(g *config.Global) []scheduler.Queue {
 	var out []scheduler.Queue
 	for _, q := range g.ReviewQueues() {
 		f := q.PRFilter
-		out = append(out, scheduler.Queue{Name: q.Name, Slots: q.Slots, Filter: github.Filter{Base: github.QueuePRs,
+		out = append(out, scheduler.Queue{Name: q.Name, Filter: github.Filter{Base: github.QueuePRs,
 			Repo: f.Repo, Author: f.Author, AuthorTeam: f.AuthorTeam, ReviewRequested: f.ReviewRequested, Label: f.Label,
 			IncludeRegex: f.IncludeRegex, ExcludeRegex: f.ExcludeRegex}})
 	}

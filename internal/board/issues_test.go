@@ -88,7 +88,7 @@ func TestEachStateLandsInItsGroupOrInNone(t *testing.T) {
 
 // A Task's ID hides the Issue row with that ID, and no other row.
 func TestATaskHidesOnlyTheIssueWithItsID(t *testing.T) {
-	v := scheduler.BoardView{Cap: 5, Tasks: []scheduler.TaskView{tv("LOCAL-5", lifecycle.Working, "data", "The Task", "", time.Minute)}}
+	v := scheduler.BoardView{Thresholds: builds(0, 5), Tasks: []scheduler.TaskView{tv("LOCAL-5", lifecycle.Working, "data", "The Task", "", time.Minute)}}
 	m := feed(newModel(&fakeClient{}, v),
 		mineIssuesMsg{ws: acme, issues: []linear.Issue{mineIssue("ENG-5", "unstarted", 0)}, live: true},
 		mineLocalMsg{issues: []localissues.Issue{localIssue(5, localissues.Todo), localIssue(6, localissues.Todo)}})

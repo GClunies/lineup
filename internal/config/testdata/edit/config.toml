@@ -4,8 +4,6 @@ start_skills = ["kit:tdd"]
 local_tracker = false
 
 [defaults]
-# Five build Tasks at once.
-wip_cap = 5
 poll_interval = "30s"
 
 [defaults.budgets]
@@ -50,9 +48,13 @@ client_id = "test-client-id" # acme allows only the apps that it registered
 [linear.acme.status.ENG]
 started = "In Development"
 
-# At most 5 queue reviews run at once. Queues fill in config order.
+# At most 5 build Tasks and 5 queue reviews at once.
+[thresholds]
+build = 5
+review = 5
+
+# Queues fill in config order.
 [review]
-slots = 5
 
 [[review.queues]]
 name = "ENG teammates"

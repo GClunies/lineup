@@ -27,7 +27,6 @@ import (
 )
 
 const (
-	defaultWIPCap       = 5
 	defaultPollInterval = 30 * time.Second
 	defaultModel        = "claude-opus-5-5"
 	defaultEffort       = "high"
@@ -48,7 +47,6 @@ const (
 var trackerEvents = []string{"started", "in_review", "merged", "qa_passed", "closed"}
 
 type Resolved struct {
-	WIPCap int
 	// PR is false for a Task whose work ends without a pull request.
 	PR           bool
 	PollInterval time.Duration
@@ -122,12 +120,11 @@ func (f *landingBarFile) apply(b *lifecycle.LandingBar) error {
 	return nil
 }
 
-// qaFile is a [qa] table. The table of a layer holds enabled and max_wait,
-// and the top-level table holds only slots (PROD-CONFIG-003).
+// qaFile is a [qa] table. The table of a layer holds enabled and max_wait
+// (PROD-CONFIG-003).
 type qaFile struct {
 	Enabled *bool   `toml:"enabled"`
 	MaxWait *string `toml:"max_wait"`
-	Slots   *int    `toml:"slots"`
 }
 
 // checkTop refuses a key of a layer's [qa] table in the top-level table.
@@ -137,8 +134,35 @@ func (f qaFile) checkTop() error {
 		return errors.New("qa.enabled belongs in the [qa] table of [defaults] or of a Repo")
 	case f.MaxWait != nil:
 		return errors.New("qa.max_wait belongs in the [qa] table of [defaults] or of a Repo")
-	case f.Slots != nil && *f.Slots < 1:
-		return errors.New("qa.slots: slots must be at least 1")
+	}
+	return nil
+}
+
+// thresholdsFile is the [thresholds] table (PROD-LIFE-003).
+type thresholdsFile struct {
+	Projects *int `toml:"projects"`
+	Build    *int `toml:"build"`
+	Review   *int `toml:"review"`
+	QA       *int `toml:"qa"`
+}
+
+// values gives the key of the table for each kind.
+func (f thresholdsFile) values() map[lifecycle.ThresholdKind]*int {
+	return map[lifecycle.ThresholdKind]*int{
+		lifecycle.ThresholdProjects: f.Projects, lifecycle.ThresholdBuild: f.Build,
+		lifecycle.ThresholdReview: f.Review, lifecycle.ThresholdQA: f.QA,
+	}
+}
+
+// defaultThresholds apply to each kind that [thresholds] does not set.
+// projects and qa have none.
+var defaultThresholds = lifecycle.Thresholds{lifecycle.ThresholdBuild: 5, lifecycle.ThresholdReview: 3}
+
+func (f thresholdsFile) check() error {
+	for _, k := range lifecycle.ThresholdKinds {
+		if v := f.values()[k]; v != nil && *v < 1 {
+			return fmt.Errorf("thresholds.%s must be at least 1", k)
+		}
 	}
 	return nil
 }
@@ -160,7 +184,6 @@ type stageFile struct {
 
 // layer holds the keys that [defaults] and each [repos."<key>"] table share.
 type layer struct {
-	WIPCap       *int                 `toml:"wip_cap"`
 	PollInterval *string              `toml:"poll_interval"`
 	Budgets      *budgetsFile         `toml:"budgets"`
 	ReviewBot    *reviewBotFile       `toml:"review_bot"`
@@ -171,7 +194,7 @@ type layer struct {
 }
 
 // layerKeys are the keys of a layer.
-var layerKeys = []string{"wip_cap", "poll_interval", "budgets", "review_bot", "landing_bar", "merged", "stage"}
+var layerKeys = []string{"poll_interval", "budgets", "review_bot", "landing_bar", "merged", "stage"}
 
 // repoTable is a [repos."<key>"] table. Its key is owner/repo for one Repo,
 // or owner/* for every Repo of one owner.
@@ -228,10 +251,11 @@ type globalFile struct {
 	LocalTracker   bool   `toml:"local_tracker"`
 	LocalIssuesDir string `toml:"local_issues_dir"`
 	Review         struct {
-		Slots  *int        `toml:"slots"`
 		Queues []queueFile `toml:"queues"`
 	} `toml:"review"`
-	// QA is the top-level [qa] table, which holds only slots.
+	Thresholds thresholdsFile `toml:"thresholds"`
+	// QA is the top-level [qa] table, which holds no key. It names the
+	// table of a layer in the error of each key.
 	QA     qaFile     `toml:"qa"`
 	Board  boardFile  `toml:"board"`
 	Layout layoutFile `toml:"layout"`
@@ -327,21 +351,17 @@ type PRFilter struct {
 	ExcludeRegex    string   `toml:"exclude_regex"`
 }
 
-// ReviewQueue is a PR filter whose PRs lineup reviews without being asked. Slots
-// is how many of its review Tasks can be started at one time.
+// ReviewQueue is a PR filter whose PRs lineup reviews without being asked.
+// The review threshold counts the started reviews of every queue.
 type ReviewQueue struct {
 	Name string
 	PRFilter
-	Slots int
 }
 
 type queueFile struct {
 	Name string `toml:"name"`
 	PRFilter
-	Slots *int `toml:"slots"`
 }
-
-const defaultSlots = 3
 
 type Global struct {
 	file     globalFile
@@ -389,36 +409,25 @@ func (g *Global) GitHubBacklogLabel() string {
 	return backlogKey
 }
 
-// ReviewSlots is how many review Tasks of all queues together can be started
-// at one time, or 0 when review.slots is not set.
-func (g *Global) ReviewSlots() int {
-	if g.file.Review.Slots == nil {
-		return 0
-	}
-	return *g.file.Review.Slots
-}
-
-// ReviewQueues are the [[review.queues]] entries, in config order. A queue
-// with no slots of its own gets review.slots, else 3.
+// ReviewQueues are the [[review.queues]] entries, in config order.
 func (g *Global) ReviewQueues() []ReviewQueue {
 	var out []ReviewQueue
 	for _, q := range g.file.Review.Queues {
-		slots := cmp.Or(g.ReviewSlots(), defaultSlots)
-		if q.Slots != nil {
-			slots = *q.Slots
-		}
-		out = append(out, ReviewQueue{Name: q.Name, PRFilter: q.PRFilter, Slots: slots})
+		out = append(out, ReviewQueue{Name: q.Name, PRFilter: q.PRFilter})
 	}
 	return out
 }
 
-// QASlots is how many QA Tasks can be in Verifying at one time, or 0 for no
-// cap when qa.slots is not set (PROD-QA-007).
-func (g *Global) QASlots() int {
-	if g.file.QA.Slots == nil {
-		return 0
+// Thresholds is the threshold of each kind of work: each key of
+// [thresholds], else its default (PROD-LIFE-003).
+func (g *Global) Thresholds() lifecycle.Thresholds {
+	out := maps.Clone(defaultThresholds)
+	for k, v := range g.file.Thresholds.values() {
+		if v != nil {
+			out[k] = *v
+		}
 	}
-	return *g.file.QA.Slots
+	return out
 }
 
 // LocalIssuesDir is the Local Tracker's folder.
@@ -509,7 +518,10 @@ func parseGlobal(globalPath, data string) (*Global, error) {
 			return nil, fmt.Errorf("%s: github.labels: unknown event %q", globalPath, ev)
 		}
 	}
-	if err := validateReview(g.file.Review.Queues, g.file.Review.Slots); err != nil {
+	if err := validateReview(g.file.Review.Queues); err != nil {
+		return nil, fmt.Errorf("%s: %w", globalPath, err)
+	}
+	if err := g.file.Thresholds.check(); err != nil {
 		return nil, fmt.Errorf("%s: %w", globalPath, err)
 	}
 	if err := g.file.QA.checkTop(); err != nil {
@@ -525,8 +537,8 @@ func parseGlobal(globalPath, data string) (*Global, error) {
 }
 
 // oldForm says why the text needs lineup config migrate: its [[repos]]
-// tables, the first layer key at the top level, or the first trackers list.
-// "" means none of them.
+// tables, the first layer key at the top level, the first trackers list, or
+// the first old limit key. "" means none of them.
 func oldForm(text string) (string, error) {
 	var raw map[string]any
 	md, err := toml.Decode(text, &raw)
@@ -546,6 +558,9 @@ func oldForm(text string) (string, error) {
 		if t, _ := repos[key].(map[string]any); t["trackers"] != nil {
 			return fmt.Sprintf("repos.%q: the trackers list is gone, as a Repo takes Issues from one Tracker. Run lineup config migrate to rewrite it as tracker", key), nil
 		}
+	}
+	if old := oldLimits(raw); len(old) > 0 {
+		return old[0].why(), nil
 	}
 	return "", nil
 }
@@ -686,10 +701,7 @@ func (g *Global) SuggestPrefix(key string, teamKeys []string) string {
 // case. lineup restart passes the team keys of each Linear workspace.
 func (g *Global) CheckPrefixTeams(teamKeys []string) error { return g.checkPrefixes(teamKeys) }
 
-func validateReview(queues []queueFile, slots *int) error {
-	if slots != nil && *slots < 1 {
-		return errors.New("review.slots: slots must be at least 1")
-	}
+func validateReview(queues []queueFile) error {
 	names := map[string]bool{}
 	for i, q := range queues {
 		where := fmt.Sprintf("review.queues[%d]", i)
@@ -703,9 +715,6 @@ func validateReview(queues []queueFile, slots *int) error {
 		names[name] = true
 		if err := q.PRFilter.validate(where); err != nil {
 			return err
-		}
-		if q.Slots != nil && *q.Slots < 1 {
-			return fmt.Errorf("%s: slots must be at least 1", where)
 		}
 	}
 	return nil
@@ -826,9 +835,6 @@ func decodeStrict(text string, v any) error {
 }
 
 func (g *Global) validate(l *layer, where string) error {
-	if l.WIPCap != nil && *l.WIPCap < 1 {
-		return fmt.Errorf("%s: wip_cap must be at least 1", where)
-	}
 	if l.PollInterval != nil {
 		if _, err := parseInterval(*l.PollInterval); err != nil {
 			return fmt.Errorf("%s: %w", where, err)
@@ -852,9 +858,6 @@ func (g *Global) validate(l *layer, where string) error {
 		}
 	}
 	if q := l.QA; q != nil {
-		if q.Slots != nil {
-			return fmt.Errorf("%s: qa.slots belongs in the top-level [qa] table", where)
-		}
 		if q.MaxWait != nil {
 			if _, err := parseMaxWait(*q.MaxWait); err != nil {
 				return fmt.Errorf("%s: %w", where, err)
@@ -986,7 +989,6 @@ func (g *Global) Merged(repoPath string, overrides map[string]string) (Merged, e
 func (g *Global) Resolve(repoPath string, overrides map[string]string) (Resolved, error) {
 	layers := g.layers(repoPath)
 	res := Resolved{
-		WIPCap:       defaultWIPCap,
 		PR:           true,
 		PollInterval: defaultPollInterval,
 		Budgets:      lifecycle.Budgets{CIDebug: defaultBudget, Responding: defaultBudget},
@@ -996,9 +998,6 @@ func (g *Global) Resolve(repoPath string, overrides map[string]string) (Resolved
 	var bot reviewBotFile
 	res.Bar = DefaultBar()
 	for _, l := range layers {
-		if l.WIPCap != nil {
-			res.WIPCap = *l.WIPCap
-		}
 		if f := l.LandingBar; f != nil {
 			if err := f.apply(&res.Bar); err != nil {
 				return Resolved{}, err
@@ -1045,6 +1044,9 @@ func (g *Global) Resolve(repoPath string, overrides map[string]string) (Resolved
 			continue
 		}
 		sc := base
+		if skill, ok := ownSkills[st]; ok {
+			sc.Skill = skill
+		}
 		for _, l := range layers {
 			if s, ok := l.Stage[st.Key()]; ok {
 				apply(&sc, s)
@@ -1065,6 +1067,22 @@ func (g *Global) Resolve(repoPath string, overrides map[string]string) (Resolved
 		return Resolved{}, err
 	}
 	return res, nil
+}
+
+// ownSkills are the Stages whose skill has its own default. [stage.default]
+// sets no skill for them, so only their own [stage.<key>] table changes it.
+// A Lead grills the user by default (PROD-PROJ-002).
+var ownSkills = map[lifecycle.Stage]string{lifecycle.Shaping: "grilling"}
+
+// ownSkill is the own default skill of the stage key, when field is skill
+// and the Stage has one.
+func ownSkill(stageKey, field string) (string, bool) {
+	st, err := lifecycle.ParseStage(stageKey)
+	if field != "skill" || err != nil {
+		return "", false
+	}
+	skill, ok := ownSkills[st]
+	return skill, ok
 }
 
 func apply(sc *StageConfig, s stageFile) {

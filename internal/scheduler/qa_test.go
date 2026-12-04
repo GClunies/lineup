@@ -136,8 +136,8 @@ func TestAMergeWithQAOnAddsOneQATask(t *testing.T) {
 		}
 		return i >= 0
 	})
-	if pane.cwd != "/repos/acme/data.qa-pr-42" || !slices.Equal(pane.argv, reviewSide("https://github.com/acme/data/pull/42")) {
-		t.Fatalf("side pane = %+v, want the PR in the QA worktree", pane)
+	if pane.cwd != "/repos/acme/data.qa-pr-42" || !slices.Equal(pane.argv[:2], []string{"env", "REX_SESSION=session:qa"}) || pane.argv[len(pane.argv)-1] != "https://github.com/acme/data/pull/42" {
+		t.Fatalf("side pane = %+v, want the PR in the QA worktree, with the QA session in REX_SESSION", pane)
 	}
 
 	// A restart that sees the merge again runs the Effect again.
@@ -177,16 +177,17 @@ func TestARestartKeepsTheQASession(t *testing.T) {
 	}
 }
 
-// A QA Task takes no WIP slot, so a full cap does not hold it (PROD-QA-007).
-func TestAFullWIPCapDoesNotStopQA(t *testing.T) {
-	h, _ := newQA(t, qaConfig{}, func(d *Deps) { d.DefaultCap = 1 })
+// A QA Task never counts toward the build threshold, so a build count at its
+// threshold does not hold QA (PROD-QA-007).
+func TestTheBuildThresholdDoesNotHoldQA(t *testing.T) {
+	h, _ := newQA(t, qaConfig{}, func(d *Deps) { d.Thresholds[lifecycle.ThresholdBuild] = 1 })
 	h.working()
-	h.do(Request{Op: "add", Repo: "data", Text: "Fix the docs", OverCap: true})
+	h.do(Request{Op: "add", Repo: "data", Text: "Fix the docs", OverThreshold: true})
 	h.merge(buildKey, 42)
 	h.waitTab("claude verifying")
 	h.waitStage("QA-ENG-1", lifecycle.Verifying)
-	if v := h.do(Request{Op: "ls"}).(BoardView); v.Started != 1 || v.Cap != 1 {
-		t.Fatalf("started %d of %d, want the cap full with AH-1 alone", v.Started, v.Cap)
+	if b := h.do(Request{Op: "ls"}).(BoardView).Threshold(lifecycle.ThresholdBuild); b.Count != 1 || b.Threshold != 1 {
+		t.Fatalf("build %d/%d, want 1/1 with AH-1 alone", b.Count, b.Threshold)
 	}
 }
 
@@ -273,9 +274,10 @@ func TestAFailGoesToQAFailed(t *testing.T) {
 	}
 }
 
-// The QA slots hold a due check until a slot frees (PROD-QA-007).
-func TestFullQASlotsHoldADueCheck(t *testing.T) {
-	h, _ := newQA(t, qaConfig{}, func(d *Deps) { d.QASlots = 1 })
+// The qa threshold holds a due check until the qa count drops below it
+// (PROD-QA-007).
+func TestTheQAThresholdHoldsADueCheck(t *testing.T) {
+	h, _ := newQA(t, qaConfig{}, func(d *Deps) { d.Thresholds[lifecycle.ThresholdQA] = 1 })
 	h.checking()
 	h.do(Request{Op: "add", Repo: "data", Text: "Fix the docs"})
 	h.rex.exits(h.waitTab("wt lineup/ah-1-fix-the-docs"), 0)
@@ -392,10 +394,10 @@ func TestQAAcceptPassesAFailedCheck(t *testing.T) {
 	}
 }
 
-// Check again checks at once, whatever the slots say, with a new deadline
+// Check again checks at once, whatever the qa threshold says, with a new deadline
 // of max_wait from now (PROD-QA-010).
 func TestQARecheckChecksAtOnceWithANewDeadline(t *testing.T) {
-	h, c := newQA(t, qaConfig{maxWait: 6 * time.Hour}, func(d *Deps) { d.QASlots = 1 })
+	h, c := newQA(t, qaConfig{maxWait: 6 * time.Hour}, func(d *Deps) { d.Thresholds[lifecycle.ThresholdQA] = 1 })
 	qa := h.failed()
 	c.add(time.Hour)
 	h.do(Request{Op: "qa-recheck", Task: "QA-ENG-1"})

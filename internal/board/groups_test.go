@@ -186,7 +186,7 @@ func TestALostSelectionFallsBackToTheFirstRowNotAHeading(t *testing.T) {
 	if e.m.sel != "ENG-588" {
 		t.Fatalf("selection %q, want ENG-588", e.m.sel)
 	}
-	e.m = feed(e.m, boardMsg(scheduler.BoardView{Cap: 5}))
+	e.m = feed(e.m, boardMsg(scheduler.BoardView{Thresholds: builds(0, 5)}))
 	if e.m.sel != "ENG-9" {
 		t.Fatalf("with no Task, selection %q, want the first Issue row ENG-9", e.m.sel)
 	}
@@ -198,7 +198,7 @@ func TestTheInitialSelectionIsTheFirstRowNotAHeading(t *testing.T) {
 		t.Fatalf("selection %q, want ENG-9 and not the Backlog heading", e.m.sel)
 	}
 	done := tv("ENG-560", lifecycle.Done, "data", "Rename config options", "#4601", time.Hour)
-	m := New(scheduler.BoardView{Cap: 5, Tasks: []scheduler.TaskView{done}}, Options{Client: &fakeClient{}})
+	m := New(scheduler.BoardView{Thresholds: builds(0, 5), Tasks: []scheduler.TaskView{done}}, Options{Client: &fakeClient{}})
 	if m.sel != headingKey("Done") {
 		t.Fatalf("selection %q, want the only heading when every group is closed", m.sel)
 	}
@@ -244,7 +244,7 @@ func TestRowIDsHoldEachHeadingAndTheRowsOfOpenGroupsOnce(t *testing.T) {
 		closed := rapid.SliceOfDistinct(movable, same).Draw(t, "closed")
 		hidden := rapid.SliceOfDistinct(movable, same).Draw(t, "hidden")
 
-		m := newModel(&fakeClient{}, scheduler.BoardView{Cap: 5, Tasks: tasks})
+		m := newModel(&fakeClient{}, scheduler.BoardView{Thresholds: builds(0, 5), Tasks: tasks})
 		m.mine.loc = loc
 		m.mine.lin[acme.ID] = lin
 		m.lay = newSections(config.Board{Order: order, Collapsed: closed, Hidden: hidden})
@@ -301,7 +301,7 @@ func TestTheHeaderCountsNoGroupButWorking(t *testing.T) {
 			t.Errorf("header %q still shows %q", h, gone)
 		}
 	}
-	for _, want := range []string{"● 3 working", "WIP 4/5"} {
+	for _, want := range []string{"● 3 working", "build 4/5"} {
 		if !strings.Contains(h, want) {
 			t.Errorf("header %q lacks %q", h, want)
 		}

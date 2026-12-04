@@ -750,6 +750,14 @@ type fakeTracker struct {
 	// until the test closes it.
 	fixes []fixCall
 	gate  chan struct{}
+	// projectRefs logs the ref of each Project call, and projectErr fails
+	// each one. teams replaces the teams ENG and WEB of the Project, and
+	// brief and issues are its Brief and its Issues.
+	projectRefs []string
+	projectErr  error
+	teams       []string
+	brief       string
+	issues      []string
 }
 
 type fixCall struct {
@@ -781,6 +789,30 @@ func (t *fakeTracker) CreateFix(_ context.Context, build *Issue, repo, title, ab
 	}
 	return Issue{Kind: build.Tracker(), Identifier: "ENG-99", Title: title}, nil
 }
+
+// Project gives the Linear Project Payments for its name or its ID, and
+// Billing for any other ref.
+func (t *fakeTracker) Project(_ context.Context, _, ref string) (Project, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.projectRefs = append(t.projectRefs, ref)
+	if t.projectErr != nil {
+		return Project{}, t.projectErr
+	}
+	teams := t.teams
+	if teams == nil {
+		teams = []string{"ENG", "WEB"}
+	}
+	name := "Billing"
+	if ref == "Payments" || ref == "p-payments" {
+		name = "Payments"
+	}
+	slug := strings.ToLower(name)
+	return Project{Kind: KindLinear, Workspace: "acme", ID: "p-" + slug, Name: name,
+		URL: "https://linear.app/acme/project/" + slug + "-3f2a1b9c8d7e", TeamKeys: slices.Clone(teams),
+		Brief: t.brief, Issues: slices.Clone(t.issues)}, nil
+}
+
 func (t *fakeTracker) SetStatus(_ context.Context, _ Issue, event string) error {
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -814,6 +846,18 @@ func (fakeConfig) Merged(string, map[string]string) (Merged, error) {
 func (fakeConfig) RepoTracker(repo string) (string, string) {
 	base := filepath.Base(repo)
 	return "acme/" + base, cmp.Or(map[string]string{"issues": KindGitHub, "notes": KindLocal}[base], KindLinear)
+}
+
+// ReposForTeams has ENG on /repos/acme/data and WEB on /repos/acme/web.
+func (fakeConfig) ReposForTeams(teams []string) []string {
+	var out []string
+	for _, team := range teams {
+		if repo, ok := map[string]string{"ENG": "/repos/acme/data", "WEB": "/repos/acme/web"}[team]; ok {
+			out = append(out, repo)
+		}
+	}
+	slices.Sort(out)
+	return slices.Compact(out)
 }
 
 func (fakeConfig) RepoForGitHub(slug string) (string, bool) {
@@ -854,7 +898,7 @@ func newHarness(t *testing.T, dbPath string, seed func(*store.Store), opts ...fu
 	}
 	d := Deps{
 		Rex: h.rex, GitHub: h.gh, Worktrees: h.wt, Harness: h.hn, Tracker: h.tr, Config: fakeConfig{},
-		Store: st, DefaultCap: 5, PollInterval: 20 * time.Millisecond, StateHome: h.stateHome,
+		Store: st, Thresholds: lifecycle.Thresholds{lifecycle.ThresholdBuild: 5}, PollInterval: 20 * time.Millisecond, StateHome: h.stateHome,
 	}
 	for _, o := range opts {
 		o(&d)
@@ -1256,16 +1300,19 @@ func TestThePollOpPollsNow(t *testing.T) {
 	eventually(t, "a poll of ENG-1's branch", polled)
 }
 
-// A full WIP cap refuses an add, and the refused add leaves nothing: no Task,
-// no event, and no number of the ad hoc counter.
-func TestAnAddWithTheWIPCapFullFailsAndLeavesNothing(t *testing.T) {
+// An add at the build threshold asks first, and the add that asks leaves
+// nothing: no Task, no event, and no number of the ad hoc counter. The add
+// with the yes starts (PROD-LIFE-003).
+func TestAnAddAtTheBuildThresholdAsksAndLeavesNothing(t *testing.T) {
 	h := newHarness(t, filepath.Join(t.TempDir(), "state.db"), nil)
-	h.do(Request{Op: "cap", N: 1})
+	h.do(Request{Op: "threshold", Key: "build", N: 1})
 	h.do(Request{Op: "add", Issue: "ENG-1"})
 	adHoc := Request{Op: "add", Repo: "web", Text: "Fix map tooltip"}
 	for _, req := range []Request{{Op: "add", Issue: "ENG-2"}, adHoc} {
-		if _, err := h.s.Handle(context.Background(), req); err == nil || err.Error() != "wip cap full" {
-			t.Fatalf("add %+v over the cap: err = %v, want wip cap full", req, err)
+		_, err := h.s.Handle(context.Background(), req)
+		var over *lifecycle.OverThresholdError
+		if !errors.As(err, &over) || err.Error() != "over threshold: build 1/1" {
+			t.Fatalf("add %+v at the threshold: err = %v, want over threshold: build 1/1", req, err)
 		}
 	}
 	if ids := boardIDs(h.do(Request{Op: "ls"}).(BoardView)); !slices.Equal(ids, []string{"ENG-1"}) {
@@ -1282,15 +1329,14 @@ func TestAnAddWithTheWIPCapFullFailsAndLeavesNothing(t *testing.T) {
 		t.Fatalf("events of the refused add = %v, %v, want none", events, err)
 	}
 
-	adHoc.OverCap = true
+	adHoc.OverThreshold = true
 	v := h.do(adHoc).(TaskView)
-	if v.ID != "AH-1" || v.Stage != "Working" || !v.OverCap {
-		t.Fatalf("over-cap add = %+v, want ah-1 started in Working over the cap", v)
+	if v.ID != "AH-1" || v.Stage != "Working" {
+		t.Fatalf("add with the yes = %+v, want AH-1 started in Working", v)
 	}
 	h.waitTab("wt lineup/ah-1-fix-map-tooltip")
-	b := h.do(Request{Op: "ls"}).(BoardView)
-	if b.Started != 2 || b.OverCap != 1 || b.Cap != 1 {
-		t.Fatalf("board = %d started, %d over, cap %d", b.Started, b.OverCap, b.Cap)
+	if b := h.do(Request{Op: "ls"}).(BoardView).Threshold(lifecycle.ThresholdBuild); b.Count != 2 || b.Threshold != 1 {
+		t.Fatalf("build %d/%d, want 2/1", b.Count, b.Threshold)
 	}
 }
 

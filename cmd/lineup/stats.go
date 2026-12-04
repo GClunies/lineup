@@ -18,7 +18,7 @@ import (
 const statsUsage = "[--by day|week|month] [--since <duration or date>] [--repo <owner>/<repo>] [--kind build|review|qa] [--json]"
 
 // cmdStats prints what the Workers spent and produced in each day, week, or
-// month of a window, then the total (PROD-WORKER-017).
+// month of a window, then the total (PROD-WORKER-018).
 func cmdStats(c scheduler.Client, args []string, out io.Writer) error {
 	q := scheduler.StatsQuery{}
 	var since, kind string
@@ -63,7 +63,7 @@ func cmdStats(c scheduler.Client, args []string, out io.Writer) error {
 
 var countSince = regexp.MustCompile(`^([1-9][0-9]*)([dw])$`)
 
-// sinceTime is a time in the first day of the window (PROD-WORKER-018). A
+// sinceTime is a time in the first day of the window (PROD-WORKER-019). A
 // count of days, such as 7d, covers today and the days before it, and a
 // count of weeks, such as 2w, covers 7 days for each. A duration such as
 // 36h starts the window on the day it reaches back to.
