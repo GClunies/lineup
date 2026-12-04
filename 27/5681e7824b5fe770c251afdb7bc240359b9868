@@ -1,0 +1,21 @@
+docs/product-intent/palette.md
+  s_40e8db1970ff01::t_6bc6cb5ec08fda 40-43
+docs/product-intent/tabs.md
+  s_40e8db1970ff01::t_4152c73ea48246 84-87
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "275681e7824b5fe770c251afdb7bc240359b9868",
+  "prompts": {},
+  "sessions": {
+    "s_40e8db1970ff01": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4af15b0f-517b-4ed5-947e-bb3e6ec2d415",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
