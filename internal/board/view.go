@@ -245,14 +245,14 @@ func (m Model) selection() (title, facts string) {
 		return strings.Join(slices.DeleteFunc(fs, func(f string) bool { return f == "" }), " · ")
 	}
 	if g, ok := headingName(m.sel); ok {
-		count := m.countText(g, len(m.groupIDs(g)))
+		count := m.countText(g, len(m.place.rows[g]))
 		if count == "1" {
 			return g, "1 row"
 		}
 		return g, count + " rows"
 	}
 	if g, ok := moreName(m.sel); ok {
-		n := len(m.groupIDs(g))
+		n := len(m.place.rows[g])
 		return g, moreRows(n - m.limit(g, n))
 	}
 	if r, ok := m.currentIssue(); ok {
@@ -588,32 +588,39 @@ func (m Model) rowLines(w, h int) []rowLine {
 		count, more int
 		row         cellRow
 	}
+	tasks := map[string]scheduler.TaskView{}
+	for _, t := range m.tasks {
+		tasks[t.ID] = t
+	}
+	issues := map[string]issueRow{}
+	for _, is := range m.issues {
+		issues[is.ID] = is
+	}
+	// cells lays out the Task or Issue row id.
+	cells := func(id string) cellRow {
+		if t, ok := tasks[id]; ok {
+			r := cellRow{id: id, faded: t.Group == groupDone, alert: inNeedsYou(t)}
+			for i, c := range columns {
+				r.cells[i] = c.task(m, t)
+			}
+			return r
+		}
+		is := issues[id]
+		r := cellRow{id: id, faded: is.Group == groupBacklog || len(is.Blockers) > 0, alert: len(is.Blockers) > 0}
+		for i, c := range columns {
+			r.cells[i] = c.issue(is)
+		}
+		return r
+	}
 	var entries []entry
-	for _, g := range m.lay.order {
-		if !m.shown(g) {
+	for _, g := range m.place.order {
+		ids := m.place.rows[g]
+		if len(ids) == 0 || !m.shown(g) {
 			continue
 		}
-		var rows []cellRow
-		for _, t := range m.tasks {
-			if t.Group == g {
-				r := cellRow{id: t.ID, faded: g == groupDone, alert: inNeedsYou(t)}
-				for i, c := range columns {
-					r.cells[i] = c.task(m, t)
-				}
-				rows = append(rows, r)
-			}
-		}
-		for _, is := range m.issues {
-			if is.Group == g {
-				r := cellRow{id: is.ID, faded: g == groupBacklog || len(is.Blockers) > 0, alert: len(is.Blockers) > 0}
-				for i, c := range columns {
-					r.cells[i] = c.issue(is)
-				}
-				rows = append(rows, r)
-			}
-		}
-		if len(rows) == 0 {
-			continue
+		rows := make([]cellRow, len(ids))
+		for i, id := range ids {
+			rows[i] = cells(id)
 		}
 		entries = append(entries, entry{id: headingKey(g), heading: g, count: len(rows)})
 		if m.open(g) {

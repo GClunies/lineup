@@ -130,6 +130,7 @@ type Model struct {
 	issues  []issueRow           // the Issue rows of the work view, in group order
 	sel     string               // the ID of the selected Task or Issue row, or a heading's key
 	lay     sections             // the order of the sections, and which are closed or hidden
+	place   placement            // where the rows go on the screen
 	online  bool
 	status  string
 	statusE bool
@@ -221,6 +222,7 @@ func (m *Model) setBoard(v scheduler.BoardView) {
 		m.tasks = matching(q, m.tasks, func(t scheduler.TaskView) string { return t.ID + "  " + t.Title })
 		m.issues = matching(q, m.issues, func(r issueRow) string { return r.ID + "  " + r.Title })
 	}
+	m.place = m.taskPlacement()
 	m.keepSelection()
 }
 
@@ -241,7 +243,7 @@ func (m *Model) keepSelection() {
 // loss selects the first Task or Issue row, or the first heading when no
 // group is open.
 func (m Model) fallback(ids []string) string {
-	if g := m.groupOf(m.sel); g != "" {
+	if g := m.place.at[m.sel]; g != "" {
 		if m.shown(g) && !m.open(g) {
 			return headingKey(g)
 		}
@@ -250,26 +252,11 @@ func (m Model) fallback(ids []string) string {
 		}
 	}
 	for _, id := range ids {
-		if m.groupOf(id) != "" {
+		if m.place.at[id] != "" {
 			return id
 		}
 	}
 	return ids[0]
-}
-
-// groupOf names the group of the Task or Issue row id, or "" for no row.
-func (m Model) groupOf(id string) string {
-	for _, t := range m.tasks {
-		if t.ID == id {
-			return t.Group
-		}
-	}
-	for _, r := range m.issues {
-		if r.ID == id {
-			return r.Group
-		}
-	}
-	return ""
 }
 
 // open reports whether the group shows its rows. Under a filter every
@@ -290,30 +277,14 @@ func (m Model) limit(g string, n int) int {
 	return n
 }
 
-// groupIDs lists the IDs of the rows in group g.
-func (m Model) groupIDs(g string) []string {
-	var ids []string
-	for _, t := range m.tasks {
-		if t.Group == g {
-			ids = append(ids, t.ID)
-		}
-	}
-	for _, r := range m.issues {
-		if r.Group == g {
-			ids = append(ids, r.ID)
-		}
-	}
-	return ids
-}
-
 // rowIDs lists the selection stops in screen order. Each shown group with a
 // row has its heading, except Needs you, and then its rows when it is open,
 // up to its limit and then its more line (PROD-BOARD-013). Under a filter the
 // stops are the matching rows only.
 func (m Model) rowIDs() []string {
 	var ids []string
-	for _, g := range m.lay.order {
-		rows := m.groupIDs(g)
+	for _, g := range m.place.order {
+		rows := m.place.rows[g]
 		if len(rows) == 0 || !m.shown(g) {
 			continue
 		}
@@ -340,7 +311,7 @@ func (m Model) toggleGroup(g string) Model {
 // showAll shows every row of group g for this run, and selects the first row
 // that its limit hid (PROD-BOARD-024).
 func (m Model) showAll(g string) Model {
-	ids := m.groupIDs(g)
+	ids := m.place.rows[g]
 	m.sel = ids[m.limit(g, len(ids))]
 	m.lay = m.lay.withFull(g)
 	return m

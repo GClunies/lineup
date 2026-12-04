@@ -60,6 +60,34 @@ func newSections(b config.Board) sections {
 	return sections{order: b.Order, closed: set(b.Collapsed), hidden: set(b.Hidden), full: map[string]bool{}}
 }
 
+// placement is where the rows go on the screen: the sections in screen
+// order, the row IDs of each section in screen order, and the section of each
+// row. setBoard makes it.
+type placement struct {
+	order []string
+	rows  map[string][]string
+	at    map[string]string
+}
+
+// place puts the row id last in section s.
+func (p *placement) place(s, id string) {
+	p.rows[s] = append(p.rows[s], id)
+	p.at[id] = s
+}
+
+// taskPlacement puts each row in its group, the groups in the order of the
+// [board] table, and the Task rows of a group before its Issue rows.
+func (m Model) taskPlacement() placement {
+	p := placement{order: m.lay.order, rows: map[string][]string{}, at: map[string]string{}}
+	for _, t := range m.tasks {
+		p.place(t.Group, t.ID)
+	}
+	for _, r := range m.issues {
+		p.place(r.Group, r.ID)
+	}
+	return p
+}
+
 // rank is the place of group g in the order.
 func (l sections) rank(g string) int { return slices.Index(l.order, g) }
 
