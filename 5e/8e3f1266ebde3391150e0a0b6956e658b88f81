@@ -1,0 +1,28 @@
+internal/scheduler/ports.go
+  s_309045f8a9140f::t_492860f4adb5eb 294-296
+cmd/lineup/wire.go
+  s_309045f8a9140f::t_2d56308f898a5a 622
+internal/scheduler/record.go
+  s_309045f8a9140f::t_9fb6ab533f596d 239
+  s_309045f8a9140f::t_1b793a2734e12b 469
+internal/scheduler/lead_test.go
+  s_309045f8a9140f::t_d961ee65b262f3 233-236,241-246
+internal/board/issues.go
+  s_309045f8a9140f::t_457c2c06ed3346 289-290
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "5e8e3f1266ebde3391150e0a0b6956e658b88f81",
+  "prompts": {},
+  "sessions": {
+    "s_309045f8a9140f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "54bd2c28-882a-4d29-8b3d-eb2488acab3f",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
