@@ -1,0 +1,59 @@
+internal/board/model.go
+  s_309045f8a9140f::t_e866c7d5cfff5d 314
+  s_309045f8a9140f::t_18adca9d8b4f1e 286-287
+  s_309045f8a9140f::t_615176afd9b833 133
+  s_309045f8a9140f::t_ba5606424ca51d 225
+  s_309045f8a9140f::t_6fe69a01db6197 246
+  s_309045f8a9140f::t_e3daebd266bf2c 255
+internal/board/groups.go
+  s_309045f8a9140f::t_6b721efe5b6123 63-90
+internal/board/view.go
+  s_309045f8a9140f::t_d2d29e017d1f77 617-630,632,634,636-637,639-644,647-649
+  s_309045f8a9140f::t_a29314fb266255 252
+  s_309045f8a9140f::t_0b2ab3d4d1146a 259
+  s_2f08e958dfb2b3::t_d7b70027cc10d1 650
+internal/scheduler/ports.go
+  s_309045f8a9140f::t_492860f4adb5eb 296
+cmd/lineup/wire.go
+  s_309045f8a9140f::t_2d56308f898a5a 622
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "89a5e39c32d41db346ece517b484b66d978a2c4f",
+  "prompts": {},
+  "sessions": {
+    "s_017f56085e1360": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "09e8916c-ff6a-45d7-9a06-003106b3987d",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    },
+    "s_2f08e958dfb2b3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bcf14abb-87e6-401d-b123-330da826cba9",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    },
+    "s_309045f8a9140f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "54bd2c28-882a-4d29-8b3d-eb2488acab3f",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    },
+    "s_9f9241b6b9622f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "da579de7-0430-488d-8089-912a0a335810",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
