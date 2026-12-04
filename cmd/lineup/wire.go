@@ -333,7 +333,8 @@ func (p harnessPort) Prompt(ctx context.Context, w scheduler.WorkerSpec) (string
 	}
 	st := res.Stages[w.Stage]
 	info := claude.TaskInfo{ID: w.Task, Ask: w.Text, PRURL: w.PRURL, Branch: w.Branch, Repo: w.Repo, PR: res.PR,
-		ReviewCycle: w.ReviewCycle, Bar: w.Bar, Standing: w.Standing, Restart: w.Restart, Steers: w.Steers}
+		ReviewCycle: w.ReviewCycle, Bar: w.Bar, Standing: w.Standing, Restart: w.Restart, Steers: w.Steers,
+		Brief: w.Brief, Results: w.Results}
 	switch w.Kind {
 	case lifecycle.KindReview:
 		info.ReviewWorktree = w.Worktree
