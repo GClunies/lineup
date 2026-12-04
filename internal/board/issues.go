@@ -324,7 +324,7 @@ type (
 		err    error
 	}
 	// mineGitHubMsg is the user's own GitHub Issues, and none while the
-	// GitHub Tracker is off. A failed read can still hold Issues.
+	// GitHub Tracker is off. A failed read holds only the error.
 	mineGitHubMsg struct {
 		issues []github.OwnIssue
 		err    error
@@ -446,10 +446,9 @@ func (m Model) mineMsg(msg tea.Msg) (Model, tea.Cmd, bool) {
 		const prefix = "GitHub Issues: "
 		if msg.err != nil {
 			m.setStatus(prefix+msg.err.Error(), true)
-			if msg.issues == nil {
-				return m, nil, true
-			}
-		} else if m.statusE && strings.HasPrefix(m.status, prefix) {
+			return m, nil, true
+		}
+		if m.statusE && strings.HasPrefix(m.status, prefix) {
 			m.setStatus("", false)
 		}
 		m.mine.gh = msg.issues
