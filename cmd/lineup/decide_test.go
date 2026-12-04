@@ -123,8 +123,9 @@ func TestDecideListsTheTasksThatNeedYou(t *testing.T) {
 		// A check that waits at the qa threshold starts on the user's yes
 		// (PROD-QA-007).
 		"QA-ENG-4": {"start Start anyway", "open Open the tab"},
-		// The user approves a Lead's split in its tab (PROD-PROJ-006).
-		"LEAD-1": {"open Open the tab"},
+		// The user approves a Lead's split and runs its Project
+		// (PROD-PALETTE-009).
+		"LEAD-1": {"run Run the Project", "open Open the tab"},
 	}
 	got := listDecisions(t, decideBoard())
 	var ids []string
@@ -180,22 +181,31 @@ func TestEveryReasonHasAChoice(t *testing.T) {
 	}
 }
 
-// unflagged gives each Kind one list of choices, so each Kind must have one
-// Stage in Needs you with no flag.
-func TestEachKindHasOneStageInNeedsYouWithNoFlag(t *testing.T) {
-	for kind, want := range map[lifecycle.Kind]lifecycle.Stage{
-		lifecycle.KindBuild: lifecycle.ReadyToLand, lifecycle.KindReview: lifecycle.ReviewReady, lifecycle.KindQA: lifecycle.QAFailed,
-		lifecycle.KindLead: lifecycle.SplitReady,
-	} {
-		var got []lifecycle.Stage
-		for _, s := range lifecycle.Stages() {
-			if task := (lifecycle.Task{Kind: kind, Stage: s}); kind.Has(s) && task.Group() == lifecycle.GroupNeedsYou {
-				got = append(got, s)
-			}
+// unflagged gives each user Stage its own list of choices, so each Stage in
+// Needs you with no flag must have one.
+func TestEachStageInNeedsYouWithNoFlagHasChoices(t *testing.T) {
+	for _, s := range lifecycle.Stages() {
+		in := false
+		for _, kind := range []lifecycle.Kind{lifecycle.KindBuild, lifecycle.KindReview, lifecycle.KindQA, lifecycle.KindLead} {
+			task := lifecycle.Task{Kind: kind, Stage: s}
+			in = in || kind.Has(s) && task.Group() == lifecycle.GroupNeedsYou
 		}
-		if !slices.Equal(got, []lifecycle.Stage{want}) || len(unflagged[kind]) == 0 {
-			t.Errorf("%s Stages in Needs you with no flag: %v, want only %s, with the choices of unflagged", kind, got, want)
+		if _, ok := unflagged[s]; in != ok {
+			t.Errorf("%s: in Needs you with no flag %v, has choices %v", s, in, ok)
 		}
+	}
+}
+
+// PROD-PALETTE-009: a Lead in Project done offers Close the Lead, then Open
+// the tab.
+func TestALeadInProjectDoneOffersItsClose(t *testing.T) {
+	task := scheduler.TaskView{ID: "LEAD-1", Kind: lifecycle.KindLead, Stage: lifecycle.ProjectDone.String(), StageKey: lifecycle.ProjectDone.Key(), Live: true}
+	var got []string
+	for _, ch := range choicesOf(task) {
+		got = append(got, ch.ID+" "+ch.Title)
+	}
+	if want := []string{"close Close the Lead", "open Open the tab"}; !slices.Equal(got, want) {
+		t.Fatalf("choices %q, want %q", got, want)
 	}
 }
 
@@ -282,13 +292,13 @@ func TestDecideRefusesWhatTheTaskCannotDo(t *testing.T) {
 	}
 }
 
-// Start anyway starts a QA check. The threshold flag of another Kind starts
-// nothing, and the error names the Kind.
-func TestStartAnywayStartsOnlyAQACheck(t *testing.T) {
+// Start anyway starts a QA check or the waiting Issue of a Lead's run. The
+// threshold flag of another Kind starts nothing, and the error names the Kind.
+func TestStartAnywayStartsOnlyAQACheckOrARun(t *testing.T) {
 	held := needing("ENG-13", lifecycle.ReasonThreshold)
 	sched, got := fakeScheduler(t, map[string]scheduler.Response{"ls": dataReply(t, scheduler.BoardView{Tasks: []scheduler.TaskView{held}})})
 	var out bytes.Buffer
-	if err := cmdDecide(sched, []string{"ENG-13", "start"}, &out); err == nil || err.Error() != "ENG-13 is a build Task. Start anyway starts only a QA check" {
+	if err := cmdDecide(sched, []string{"ENG-13", "start"}, &out); err == nil || err.Error() != "ENG-13 is a build Task. Start anyway starts only a QA check or the run of a Lead" {
 		t.Errorf("err %v, want the error that names the Kind", err)
 	}
 	if reqs := got(); len(reqs) != 1 {
@@ -317,5 +327,53 @@ func TestReadyNamesEachPRThatIsReadyToLand(t *testing.T) {
 	out.Reset()
 	if err := cmdReady(c, nil, &out); err != nil || out.Len() != 0 {
 		t.Errorf("with no PR ready to land: %q, %v, want nothing", out.String(), err)
+	}
+}
+
+// PROD-PALETTE-009: a Lead in Split ready runs its Project, and a Lead
+// whose run waits at the threshold starts the waiting Issue anyway.
+func TestTheChoicesOfALeadRunItsProject(t *testing.T) {
+	split := needing("LEAD-1", "")
+	split.Kind, split.Title, split.Stage, split.StageKey = lifecycle.KindLead, "Billing", "Split ready", "split_ready"
+	waits := needing("LEAD-2", lifecycle.ReasonThreshold)
+	waits.Kind, waits.Title, waits.Stage, waits.StageKey = lifecycle.KindLead, "Payments", "Running", "running"
+	closed := needing("LEAD-3", lifecycle.ReasonDependencyClosed)
+	closed.Kind, closed.Stage, closed.StageKey = lifecycle.KindLead, "Running", "running"
+	v := scheduler.BoardView{Tasks: []scheduler.TaskView{split, waits, closed}}
+	want := map[string][]string{
+		"LEAD-1": {"run Run the Project", "open Open the tab"},
+		"LEAD-2": {"start Start anyway", "open Open the tab"},
+		"LEAD-3": {"open Open the tab"},
+	}
+	for _, task := range listDecisions(t, v).Tasks {
+		var got []string
+		for _, ch := range task.Choices {
+			got = append(got, ch.ID+" "+ch.Title)
+		}
+		if !slices.Equal(got, want[task.ID]) {
+			t.Errorf("%s: choices %q, want %q", task.ID, got, want[task.ID])
+		}
+	}
+	for _, c := range []struct {
+		args []string
+		want scheduler.Request
+		out  string
+	}{
+		{[]string{"LEAD-1", "run"}, scheduler.Request{Op: "run", Text: "LEAD-1"}, "Running Billing (LEAD-1).\n"},
+		{[]string{"LEAD-2", "start"}, scheduler.Request{Op: "run", Text: "LEAD-2", OverThreshold: true}, ""},
+	} {
+		sched, got := fakeScheduler(t, map[string]scheduler.Response{
+			"ls": dataReply(t, v), "run": dataReply(t, scheduler.TaskView{ID: "LEAD-1", Title: "Billing"}),
+		})
+		var out bytes.Buffer
+		if err := cmdDecide(sched, c.args, &out); err != nil {
+			t.Fatalf("%q: %v", c.args, err)
+		}
+		if reqs := got(); len(reqs) != 2 || !reflect.DeepEqual(reqs[1], c.want) {
+			t.Errorf("%q: requests %+v, want ls then %+v", c.args, reqs, c.want)
+		}
+		if out.String() != c.out {
+			t.Errorf("%q: out %q, want %q", c.args, out.String(), c.out)
+		}
 	}
 }

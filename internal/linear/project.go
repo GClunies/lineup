@@ -6,12 +6,14 @@ import (
 	"fmt"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
+	"time"
 )
 
-// ProjectDetail is a Project as a Lead needs it: its overview, which holds
-// the Brief, its teams, and the identifiers of its Issues. lineup reads no
-// milestone and no sub-issue of it (PROD-PROJ-001).
+// ProjectDetail is a Project as a Lead and its run need it: its overview,
+// which holds the Brief, its teams, and its Issues. lineup reads no milestone
+// and no sub-issue of it (PROD-PROJ-001).
 type ProjectDetail struct {
 	ID     string
 	SlugID string
@@ -20,15 +22,45 @@ type ProjectDetail struct {
 	// Content is the overview of the Project, as Markdown.
 	Content  string
 	TeamKeys []string
-	Issues   []string
+	// Issues are the Issues of the Project, the oldest first.
+	Issues []ProjectIssue
 }
 
-const projectDetailFields = `
+// ProjectIssue is an Issue of a Project. State is the type of its workflow
+// state: triage, backlog, unstarted, started, completed, canceled, or
+// duplicate.
+type ProjectIssue struct {
+	Identifier string
+	State      string
+	// BlockedBy are the Issues that block it through a "blocks" relation, in
+	// any Project. Linear's first 20 relations are read.
+	BlockedBy []Blocker
+}
+
+// Blocker is an Issue that blocks another, with the type of its state.
+type Blocker struct {
+	Identifier string
+	State      string
+}
+
+// projectIssues is the most Issues that a Project read takes. A Project
+// with more is an error, so that a run never misses an Issue. Linear refuses
+// a query whose complexity passes 10000, and 100 Issues with 20 relations
+// each cost about 7000.
+const projectIssues = 100
+
+var projectDetailFields = fmt.Sprintf(`
 fragment ProjectDetailFields on Project {
   id slugId name url content
   teams(first: 50) { nodes { key } }
-  issues(first: 250) { nodes { identifier } }
-}`
+  issues(first: %d) {
+    nodes {
+      identifier state { type }
+      inverseRelations(first: 20) { nodes { type issue { identifier state { type } } } }
+    }
+    pageInfo { hasNextPage }
+  }
+}`, projectIssues)
 
 type projectDetailWire struct {
 	ID      string `json:"id"`
@@ -43,20 +75,44 @@ type projectDetailWire struct {
 	} `json:"teams"`
 	Issues struct {
 		Nodes []struct {
-			Identifier string `json:"identifier"`
+			Identifier       string `json:"identifier"`
+			State            State  `json:"state"`
+			InverseRelations struct {
+				Nodes []struct {
+					Type  string `json:"type"`
+					Issue struct {
+						Identifier string `json:"identifier"`
+						State      State  `json:"state"`
+					} `json:"issue"`
+				} `json:"nodes"`
+			} `json:"inverseRelations"`
 		} `json:"nodes"`
+		PageInfo struct {
+			HasNextPage bool `json:"hasNextPage"`
+		} `json:"pageInfo"`
 	} `json:"issues"`
 }
 
-func (w projectDetailWire) detail() ProjectDetail {
+// detail reads the wire Project. Linear sends the newest Issue first, so
+// detail turns the order around.
+func (w projectDetailWire) detail() (ProjectDetail, error) {
 	p := ProjectDetail{ID: w.ID, SlugID: w.SlugID, Name: w.Name, URL: w.URL, Content: w.Content}
+	if w.Issues.PageInfo.HasNextPage {
+		return ProjectDetail{}, fmt.Errorf("the Linear Project %s has more than %d Issues, and lineup reads at most %d", w.Name, projectIssues, projectIssues)
+	}
 	for _, t := range w.Teams.Nodes {
 		p.TeamKeys = append(p.TeamKeys, t.Key)
 	}
-	for _, is := range w.Issues.Nodes {
-		p.Issues = append(p.Issues, is.Identifier)
+	for _, is := range slices.Backward(w.Issues.Nodes) {
+		pi := ProjectIssue{Identifier: is.Identifier, State: is.State.Type}
+		for _, r := range is.InverseRelations.Nodes {
+			if r.Type == "blocks" {
+				pi.BlockedBy = append(pi.BlockedBy, Blocker{Identifier: r.Issue.Identifier, State: r.Issue.State.Type})
+			}
+		}
+		p.Issues = append(p.Issues, pi)
 	}
-	return p
+	return p, nil
 }
 
 // Project reads one Project by its ID or by its slug ID, the end of its URL.
@@ -71,25 +127,65 @@ func (c *Client) Project(ctx context.Context, id string) (ProjectDetail, error) 
 	if res.Project == nil {
 		return ProjectDetail{}, fmt.Errorf("no Linear Project has the ID %s", id)
 	}
-	return res.Project.detail(), nil
+	return res.Project.detail()
 }
 
-// ProjectsNamed lists the Projects whose name is name, with case ignored.
+// ProjectsNamed lists the Projects whose name is name, with case ignored. It
+// reads only their ID, name, and URL, because the Issues of 20 Projects cost
+// more than Linear allows in one query.
 func (c *Client) ProjectsNamed(ctx context.Context, name string) ([]ProjectDetail, error) {
 	var res struct {
 		Projects struct {
-			Nodes []projectDetailWire `json:"nodes"`
+			Nodes []ProjectDetail `json:"nodes"`
 		} `json:"projects"`
 	}
-	q := `query($name: String!) { projects(first: 20, filter: { name: { eqIgnoreCase: $name } }) { nodes { ...ProjectDetailFields } } }` + projectDetailFields
+	q := `query($name: String!) { projects(first: 20, filter: { name: { eqIgnoreCase: $name } }) { nodes { id slugId name url } } }`
 	if err := c.query(ctx, q, map[string]any{"name": name}, &res); err != nil {
 		return nil, err
 	}
-	out := make([]ProjectDetail, len(res.Projects.Nodes))
-	for i, w := range res.Projects.Nodes {
-		out[i] = w.detail()
+	return res.Projects.Nodes, nil
+}
+
+// CompleteProject marks the Project completed (PROD-PROJ-014). It sets the
+// oldest Project status of the type completed, which is the one that Linear
+// gives each workspace. A workspace can add more, such as Will Not Do, and
+// their position does not rank them.
+func (c *Client) CompleteProject(ctx context.Context, id string) error {
+	var flow struct {
+		Organization struct {
+			ProjectStatuses []struct {
+				ID        string    `json:"id"`
+				Type      string    `json:"type"`
+				CreatedAt time.Time `json:"createdAt"`
+			} `json:"projectStatuses"`
+		} `json:"organization"`
 	}
-	return out, nil
+	if err := c.query(ctx, `query { organization { projectStatuses { id type createdAt } } }`, nil, &flow); err != nil {
+		return err
+	}
+	status, found := "", false
+	var at time.Time
+	for _, s := range flow.Organization.ProjectStatuses {
+		if s.Type == "completed" && (!found || s.CreatedAt.Before(at)) {
+			status, at, found = s.ID, s.CreatedAt, true
+		}
+	}
+	if !found {
+		return errors.New("the Linear workspace has no Project status of the type completed")
+	}
+	var res struct {
+		ProjectUpdate struct {
+			Success bool `json:"success"`
+		} `json:"projectUpdate"`
+	}
+	q := `mutation($id: String!, $input: ProjectUpdateInput!) { projectUpdate(id: $id, input: $input) { success } }`
+	if err := c.query(ctx, q, map[string]any{"id": id, "input": map[string]any{"statusId": status}}, &res); err != nil {
+		return err
+	}
+	if !res.ProjectUpdate.Success {
+		return errors.New("Linear refused the update of the Project")
+	}
+	return nil
 }
 
 // projectID is a Project's ID or its slug ID.
@@ -138,6 +234,7 @@ func FindProject(ctx context.Context, wss []Workspace, ref string) (Workspace, P
 		}
 		return Workspace{}, ProjectDetail{}, fmt.Errorf("project %s: %w", ref, errors.Join(errs...))
 	}
+	// A name query reads no Issues, so the one match is read again by its ID.
 	type match struct {
 		ws Workspace
 		p  ProjectDetail
@@ -155,7 +252,8 @@ func FindProject(ctx context.Context, wss []Workspace, ref string) (Workspace, P
 	}
 	switch {
 	case len(found) == 1:
-		return found[0].ws, found[0].p, nil
+		p, err := NewClient(found[0].ws).Project(ctx, found[0].p.ID)
+		return found[0].ws, p, err
 	case len(found) > 1:
 		urls := make([]string, len(found))
 		for i, m := range found {

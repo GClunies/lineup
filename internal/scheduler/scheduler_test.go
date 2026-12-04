@@ -774,12 +774,14 @@ type fakeTracker struct {
 	gate  chan struct{}
 	// projectRefs logs the ref of each Project call, and projectErr fails
 	// each one. teams replaces the teams ENG and WEB of the Project, and
-	// brief and issues are its Brief and its Issues.
+	// brief and issues are its Brief and its Issues. completed logs the ID
+	// of each CompleteProject call.
 	projectRefs []string
 	projectErr  error
 	teams       []string
 	brief       string
-	issues      []string
+	issues      []ProjectIssue
+	completed   []string
 }
 
 type fixCall struct {
@@ -787,12 +789,18 @@ type fixCall struct {
 	repo, title, about string
 }
 
+// Lookup gives each Issue the branch ada/eng-1-billing, except that an
+// Issue of the fake Project gets its own, such as ada/eng-7.
 func (t *fakeTracker) Lookup(_ context.Context, kind, id string) (Issue, error) {
 	t.mu.Lock()
 	t.kinds = append(t.kinds, kind)
 	title := cmp.Or(t.title, "Add billing model")
+	branch := "ada/eng-1-billing"
+	if slices.ContainsFunc(t.issues, func(is ProjectIssue) bool { return is.Identifier == id }) {
+		branch = "ada/" + strings.ToLower(id)
+	}
 	t.mu.Unlock()
-	return Issue{Kind: kind, Identifier: id, Title: title, BranchName: "ada/eng-1-billing", TeamKey: "ENG"}, nil
+	return Issue{Kind: kind, Identifier: id, Title: title, BranchName: branch, TeamKey: "ENG"}, nil
 }
 func (t *fakeTracker) Begin(context.Context, Issue) error { return nil }
 
@@ -833,6 +841,13 @@ func (t *fakeTracker) Project(_ context.Context, _, ref string) (Project, error)
 	return Project{Kind: KindLinear, Workspace: "acme", ID: "p-" + slug, Name: name,
 		URL: "https://linear.app/acme/project/" + slug + "-3f2a1b9c8d7e", TeamKeys: slices.Clone(teams),
 		Brief: t.brief, Issues: slices.Clone(t.issues)}, nil
+}
+
+func (t *fakeTracker) CompleteProject(_ context.Context, p Project) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.completed = append(t.completed, p.ID)
+	return nil
 }
 
 func (t *fakeTracker) SetStatus(_ context.Context, _ Issue, event string) error {

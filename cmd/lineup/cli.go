@@ -26,6 +26,7 @@ import (
 var clientCommands = map[string]func(c scheduler.Client, args []string, out io.Writer) error{
 	"add":        cmdAdd,
 	"shape":      cmdShape,
+	"run":        cmdRun,
 	"next-id":    cmdNextID,
 	"review":     cmdReview,
 	"reviews":    cmdReviews,
@@ -138,6 +139,30 @@ func cmdShape(c scheduler.Client, args []string, out io.Writer) error {
 		return err
 	}
 	fmt.Fprintf(out, "%s started in %s: %s\n", v.ID, v.Repo, v.Title)
+	return nil
+}
+
+// cmdRun runs a Project whose split the user approved, or stops the run
+// with --stop (PROD-PROJ-007, PROD-PROJ-008). The flag can come before or
+// after the Project.
+func cmdRun(c scheduler.Client, args []string, out io.Writer) error {
+	var stop bool
+	fs, err := parse("run", "[--stop] <project>", args, func(fs *flag.FlagSet) {
+		fs.BoolVar(&stop, "stop", false, "start no more Issues of the Project")
+	})
+	ref, err := positional(fs, err)
+	if err != nil {
+		return err
+	}
+	req, verb := scheduler.Request{Op: "run", Text: ref}, "Running"
+	if stop {
+		req.Op, verb = "run-stop", "Stopped"
+	}
+	var v scheduler.TaskView
+	if err := c.Do(req, &v); err != nil {
+		return err
+	}
+	fmt.Fprintf(out, "%s %s (%s).\n", verb, v.Title, v.ID)
 	return nil
 }
 

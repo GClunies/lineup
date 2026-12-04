@@ -2,7 +2,9 @@ package lifecycle
 
 import (
 	"errors"
+	"fmt"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -122,5 +124,196 @@ func TestALeadRerunsOnlyShaping(t *testing.T) {
 	}
 	if !KindLead.FirstStage().StartsWorker() || KindLead.FirstStage() != Shaping {
 		t.Fatalf("first stage %s", KindLead.FirstStage())
+	}
+}
+
+// PROD-PROJ-007, PROD-PROJ-008: the run moves a Lead from Split ready to
+// Running, and a second run changes nothing. The stop moves it back to Split
+// ready. Each fails in any other Stage, so the user learns why.
+func TestRunAndStopMoveALead(t *testing.T) {
+	cases := []struct {
+		name   string
+		from   Stage
+		signal Signal
+		to     Stage
+		err    string
+	}{
+		{"a run of Split ready starts the run", SplitReady, RunProject{}, Running, ""},
+		{"a second run changes nothing", Running, RunProject{}, Running, ""},
+		{"a run of Shaping fails", Shaping, RunProject{}, Shaping, "run is not allowed in Shaping"},
+		{"a run of Project done fails", ProjectDone, RunProject{}, ProjectDone, "run is not allowed in Project done"},
+		{"a stop moves it back to Split ready", Running, StopRun{}, SplitReady, ""},
+		{"a stop of Split ready fails", SplitReady, StopRun{}, SplitReady, "run-stop is not allowed in Split ready"},
+		{"a stop of Shaping fails", Shaping, StopRun{}, Shaping, "run-stop is not allowed in Shaping"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			b, task := leadIn(c.from)
+			effects, err := b.Apply(task.ID, c.signal)
+			if got := fmt.Sprint(err); c.err == "" && err != nil || c.err != "" && !strings.Contains(got, c.err) {
+				t.Fatalf("err = %v, want %q", err, c.err)
+			}
+			if task.Stage != c.to || len(effects) != 0 {
+				t.Errorf("stage %s effects %#v, want %s and none", task.Stage, effects, c.to)
+			}
+		})
+	}
+	for _, s := range []Signal{RunProject{}, StopRun{}} {
+		b := NewBoard(nil)
+		task, _, _ := b.Add("ENG-1", policy, false)
+		if _, err := b.Apply(task.ID, s); err == nil {
+			t.Errorf("a build Task took %s", s.Name())
+		}
+	}
+}
+
+// PROD-PROJ-006: Lineup owns Running, so a Lead there waits, and the user
+// owns Project done.
+func TestRunningWaitsAndProjectDoneNeedsTheUser(t *testing.T) {
+	_, running := leadIn(Running)
+	_, done := leadIn(ProjectDone)
+	if running.Group() != GroupWaiting || done.Group() != GroupNeedsYou {
+		t.Fatalf("Running in %s, Project done in %s", running.Group(), done.Group())
+	}
+	if Running.Agent() || ProjectDone.Agent() || !Running.NeedsWorker() || ProjectDone.NeedsWorker() {
+		t.Fatalf("Running agent %v needs worker %v; Project done agent %v needs worker %v",
+			Running.Agent(), Running.NeedsWorker(), ProjectDone.Agent(), ProjectDone.NeedsWorker())
+	}
+}
+
+// PROD-PROJ-007, PROD-LIFE-022, PROD-LIFE-023: the facts of each run step set
+// the Lead's run flag. A closed dependency comes before a wait at the
+// threshold, and the flag clears when its cause goes.
+func TestRunSeenSetsAndClearsTheRunFlag(t *testing.T) {
+	closed := "ENG-7 closed with no merge: ENG-9 waits"
+	waits := "build 5/5: ENG-9 waits"
+	steps := []struct {
+		seen   RunSeen
+		flag   Reason
+		detail string
+	}{
+		{RunSeen{}, "", ""},
+		{RunSeen{Waits: waits}, ReasonThreshold, waits},
+		{RunSeen{Waits: waits}, ReasonThreshold, waits},
+		{RunSeen{Closed: closed, Waits: waits}, ReasonDependencyClosed, closed},
+		{RunSeen{Closed: closed}, ReasonDependencyClosed, closed},
+		{RunSeen{Waits: waits}, ReasonThreshold, waits},
+		{RunSeen{}, "", ""},
+	}
+	b, task := leadIn(Running)
+	for i, s := range steps {
+		effects, err := b.Apply(task.ID, s.seen)
+		if err != nil || len(effects) != 0 {
+			t.Fatalf("step %d: effects %#v err %v", i, effects, err)
+		}
+		if task.Stage != Running || task.Flag != s.flag || task.FlagDetail != s.detail {
+			t.Fatalf("step %d: stage %s flag %q %q, want Running and %q %q", i, task.Stage, task.Flag, task.FlagDetail, s.flag, s.detail)
+		}
+	}
+}
+
+// PROD-LIFE-014: a run flag never replaces a flag that the Lead's Worker or
+// tab set, and a question replaces a run flag.
+func TestARunFlagGivesWayToTheWorkersFlags(t *testing.T) {
+	for _, r := range []Reason{ReasonTabClosed, ReasonQuestion, ReasonStopped} {
+		b, task := leadIn(Running)
+		task.Flag, task.FlagDetail = r, "the Worker's"
+		b.Apply(task.ID, RunSeen{Closed: "ENG-7 closed with no merge: ENG-9 waits"})
+		b.Apply(task.ID, RunSeen{})
+		if task.Flag != r || task.FlagDetail != "the Worker's" {
+			t.Errorf("%s: flag %q %q after run steps", r, task.Flag, task.FlagDetail)
+		}
+	}
+	b, task := leadIn(Running)
+	b.Apply(task.ID, RunSeen{Waits: "build 5/5: ENG-9 waits"})
+	b.Apply(task.ID, WorkerStatus{State: "blocked", Kind: "question", Detail: "which Repo?"})
+	if task.Flag != ReasonQuestion {
+		t.Fatalf("a question in Running: flag %q", task.Flag)
+	}
+}
+
+// PROD-PROJ-008: the stop and the run drop a run flag and keep any other.
+func TestRunAndStopDropOnlyTheRunFlag(t *testing.T) {
+	b, task := leadIn(Running)
+	b.Apply(task.ID, RunSeen{Waits: "build 5/5: ENG-9 waits"})
+	b.Apply(task.ID, StopRun{})
+	if task.Stage != SplitReady || task.Flag != "" {
+		t.Fatalf("after the stop: stage %s flag %q", task.Stage, task.Flag)
+	}
+	task.Flag = ReasonQuestion
+	b.Apply(task.ID, RunProject{})
+	if task.Stage != Running || task.Flag != ReasonQuestion {
+		t.Fatalf("after the run: stage %s flag %q, want Running and the question", task.Stage, task.Flag)
+	}
+}
+
+// PROD-PROJ-008, PROD-LIFE-015: the Lead answers for a running Project, so a
+// lost tab in Running flags it, in place of a run flag. The next run step
+// sets the run flag again once the tab is back.
+func TestALostTabInRunningFlagsTheLead(t *testing.T) {
+	b, task := leadIn(Running)
+	waits := RunSeen{Waits: "build 5/5: ENG-9 waits"}
+	b.Apply(task.ID, waits)
+	b.Apply(task.ID, TabClosed{})
+	if task.Stage != Running || task.Flag != ReasonTabClosed {
+		t.Fatalf("stage %s flag %q, want Running and tab closed", task.Stage, task.Flag)
+	}
+	b.Apply(task.ID, waits)
+	if task.Flag != ReasonTabClosed {
+		t.Fatalf("a run step replaced tab closed with %q", task.Flag)
+	}
+	b.Apply(task.ID, TabOpened{})
+	if task.Flag != "" {
+		t.Fatalf("the restored tab left flag %q", task.Flag)
+	}
+	b.Apply(task.ID, waits)
+	if task.Flag != ReasonThreshold {
+		t.Fatalf("the step after the restore set flag %q, want threshold", task.Flag)
+	}
+	b, task = leadIn(ProjectDone)
+	b.Apply(task.ID, TabClosed{})
+	if task.Flag != "" {
+		t.Fatalf("a lost tab in Project done set flag %q", task.Flag)
+	}
+}
+
+// PROD-PROJ-014: a done Project moves the Lead to Project done, where its
+// Worker writes the summary. A repeat changes nothing.
+func TestADoneProjectMovesTheLeadToProjectDone(t *testing.T) {
+	b, task := leadIn(Running)
+	b.Apply(task.ID, RunSeen{Waits: "build 5/5: ENG-9 waits"})
+	effects, err := b.Apply(task.ID, RunSeen{Done: true})
+	if err != nil || task.Stage != ProjectDone || task.Flag != "" {
+		t.Fatalf("stage %s flag %q err %v, want Project done and no flag", task.Stage, task.Flag, err)
+	}
+	if want := []Effect{PromptWorker{ProjectDone}}; !reflect.DeepEqual(effects, want) {
+		t.Fatalf("effects %#v, want %#v", effects, want)
+	}
+	for _, s := range []Signal{RunSeen{Done: true}, RunSeen{Waits: "build 5/5: ENG-9 waits"}} {
+		if effects, _ := b.Apply(task.ID, s); len(effects) != 0 || task.Stage != ProjectDone || task.Flag != "" {
+			t.Fatalf("%#v in Project done: effects %#v stage %s flag %q", s, effects, task.Stage, task.Flag)
+		}
+	}
+	for _, st := range []Stage{Shaping, SplitReady} {
+		b, task := leadIn(st)
+		if effects, _ := b.Apply(task.ID, RunSeen{Done: true}); len(effects) != 0 || task.Stage != st {
+			t.Errorf("RunSeen in %s: effects %#v stage %s", st, effects, task.Stage)
+		}
+	}
+}
+
+// PROD-PROJ-014: only the user's close in Project done completes the
+// Project in the Tracker.
+func TestOnlyACloseInProjectDoneCompletesTheProject(t *testing.T) {
+	for _, st := range []Stage{Shaping, SplitReady, Running, ProjectDone} {
+		b, task := leadIn(st)
+		effects, err := b.Apply(task.ID, TaskClosed{})
+		want := []Effect{Cleanup{}}
+		if st == ProjectDone {
+			want = append(want, CompleteProject{})
+		}
+		if err != nil || task.Stage != Done || task.Outcome != OutcomeClosed || !reflect.DeepEqual(effects, want) {
+			t.Errorf("close in %s: stage %s outcome %q effects %#v err %v, want Done closed %#v", st, task.Stage, task.Outcome, effects, err, want)
+		}
 	}
 }

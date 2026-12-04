@@ -30,10 +30,15 @@ func (h *harness) shaping() tab {
 }
 
 // writeProject leaves the Brief and the Issues in the fake Linear Project.
+// Each Issue is open, with no blocker.
 func (h *harness) writeProject(md string, issues ...string) {
+	var ps []ProjectIssue
+	for _, id := range issues {
+		ps = append(ps, ProjectIssue{Identifier: id, State: IssueOpen})
+	}
 	h.tr.mu.Lock()
 	defer h.tr.mu.Unlock()
-	h.tr.brief, h.tr.issues = md, issues
+	h.tr.brief, h.tr.issues = md, ps
 }
 
 // fullBrief has each heading of the Brief in order (PROD-PROJ-003).

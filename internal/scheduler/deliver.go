@@ -124,6 +124,10 @@ func (s *Scheduler) openWorker(ctx context.Context, r Record, stage lifecycle.St
 	var prompt string
 	if fresh {
 		spec.Conversation = uuid.NewV4().String()
+		if err := s.runSpec(ctx, r, &spec); err != nil {
+			s.fail(r.ID, "worker prompt", err)
+			return false
+		}
 		var err error
 		if prompt, err = s.d.Harness.Prompt(ctx, spec); err != nil {
 			s.fail(r.ID, "worker prompt", err)
@@ -221,6 +225,10 @@ func (s *Scheduler) typePrompt(ctx context.Context, r Record, stage lifecycle.St
 	spec.Restart, spec.Steers = false, nil
 	// A QA Worker gets a typed prompt only for a later check.
 	spec.Recheck = r.Kind == lifecycle.KindQA
+	if err := s.runSpec(ctx, r, &spec); err != nil {
+		s.fail(r.ID, "worker prompt", err)
+		return
+	}
 	prompt, err := s.d.Harness.Prompt(ctx, spec)
 	if err != nil {
 		s.fail(r.ID, "worker prompt", err)

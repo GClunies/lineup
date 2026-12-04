@@ -72,13 +72,15 @@ func TestEveryStageAndFlagHasAStatusOfAtMostTwoWords(t *testing.T) {
 		lifecycle.Reviewing: "reviewing", lifecycle.ReviewReady: "review ready",
 		lifecycle.QAWaiting: "QA waiting", lifecycle.Verifying: "verifying", lifecycle.QAFailed: "QA failed",
 		lifecycle.Shaping: "shaping", lifecycle.SplitReady: "split ready",
+		lifecycle.Running: "running", lifecycle.ProjectDone: "project done",
 	}
 	flags := map[lifecycle.Reason]string{
 		lifecycle.ReasonQuestion: "question", lifecycle.ReasonPermission: "permission", lifecycle.ReasonAuth: "auth",
 		lifecycle.ReasonError: "error", lifecycle.ReasonSetupFailed: "setup failed", lifecycle.ReasonStopped: "stopped",
 		lifecycle.ReasonBudgetSpent: "budget spent", lifecycle.ReasonTabClosed: "tab closed", lifecycle.ReasonWorkerSilent: "worker silent",
 		lifecycle.ReasonDraft: "draft", lifecycle.ReasonNoBotReview: "bot late", lifecycle.ReasonDrafts: "drafts",
-		lifecycle.ReasonPRClosed: "PR closed", lifecycle.ReasonThreshold: "threshold", "worker lost": "worker lost",
+		lifecycle.ReasonPRClosed: "PR closed", "worker lost": "worker lost",
+		lifecycle.ReasonThreshold: "threshold", lifecycle.ReasonDependencyClosed: "dependency closed",
 	}
 	check := func(name string, task scheduler.TaskView, want string) {
 		got := statusOf(t, task)

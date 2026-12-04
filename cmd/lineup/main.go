@@ -57,6 +57,10 @@ const usage = `usage: lineup [command]
                                --repo adds a Repo to those of the Project's teams. Past the
                                projects threshold it fails with over threshold, and
                                --over-threshold starts it anyway
+  lineup run [--stop] <project>
+                               run a Project whose split you approved, by its name, ID, URL,
+                               or Lead: start each Issue when its dependencies merge. Past
+                               the build threshold an Issue waits. --stop starts no more
   lineup next-id [<repo>]      print the ID of the Repo's next Local Issue, for example HOD-4
   lineup review [--over-threshold] <PR URL>
                                review someone else's PR; it posts only what you decide.

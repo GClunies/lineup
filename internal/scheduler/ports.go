@@ -212,6 +212,11 @@ type WorkerSpec struct {
 	// checkouts of its other Repos, which the Lead reads (PROD-PROJ-017).
 	Project *Project
 	Repos   []string
+	// Brief is the Brief of the Project whose run started a build Task, for
+	// its Working prompt (PROD-PROJ-009). Results are the lines of a Lead's
+	// summary in Project done (PROD-PROJ-014).
+	Brief   string
+	Results []string
 }
 
 type Harness interface {
@@ -308,21 +313,45 @@ func (is Issue) Tracker() string {
 	return is.Kind
 }
 
-// Project is a Tracker's Project, which a Lead shapes (PROD-PROJ-001). Brief
-// is its overview, and Issues are the identifiers of its Issues. A Record
-// stores neither, because the user can edit them in the Tracker at any time
-// (PROD-PROJ-003).
+// Project is a Tracker's Project, which a Lead shapes and runs
+// (PROD-PROJ-001). Brief is its overview, and Issues are its Issues, the
+// oldest first. A Record stores neither, because the user can edit them in
+// the Tracker at any time (PROD-PROJ-003).
 type Project struct {
 	Kind string `json:"kind"`
 	// Workspace is the URL key of the Linear workspace, such as acme, which
 	// the linear CLI takes as --workspace.
-	Workspace string   `json:"workspace,omitempty"`
-	ID        string   `json:"id"`
-	Name      string   `json:"name"`
-	URL       string   `json:"url"`
-	TeamKeys  []string `json:"team_keys,omitempty"`
-	Brief     string   `json:"-"`
-	Issues    []string `json:"-"`
+	Workspace string         `json:"workspace,omitempty"`
+	ID        string         `json:"id"`
+	Name      string         `json:"name"`
+	URL       string         `json:"url"`
+	TeamKeys  []string       `json:"team_keys,omitempty"`
+	Brief     string         `json:"-"`
+	Issues    []ProjectIssue `json:"-"`
+}
+
+// IssueState is the state of an Issue as a run reads it: open, completed,
+// or canceled. A duplicate is canceled.
+type IssueState string
+
+const (
+	IssueOpen      IssueState = "open"
+	IssueCompleted IssueState = "completed"
+	IssueCanceled  IssueState = "canceled"
+)
+
+// ProjectIssue is an Issue of a Project, with the Issues that block it in
+// any Project (PROD-PROJ-007).
+type ProjectIssue struct {
+	Identifier string
+	State      IssueState
+	BlockedBy  []Dependency
+}
+
+// Dependency is an Issue that blocks an Issue of a Project.
+type Dependency struct {
+	Identifier string
+	State      IssueState
 }
 
 type Tracker interface {
@@ -343,6 +372,8 @@ type Tracker interface {
 	// Project reads the Project that ref names, with its Brief and its
 	// Issues. ref is a name, an ID, or a URL. An empty kind is Linear.
 	Project(ctx context.Context, kind, ref string) (Project, error)
+	// CompleteProject marks the Project completed (PROD-PROJ-014).
+	CompleteProject(ctx context.Context, p Project) error
 }
 
 type Config interface {

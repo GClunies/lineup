@@ -208,16 +208,48 @@ func (b *Board) Apply(id string, s Signal) ([]Effect, error) {
 		if t.Stage == Done {
 			return []Effect{Cleanup{}}, nil
 		}
-		if t.Kind == KindQA || t.Kind == KindLead {
+		switch t.Kind {
+		case KindQA:
 			return t.finish(OutcomeClosed), nil
-		}
-		if t.Kind == KindReview {
+		case KindLead:
+			// The user's close of a Lead in Project done also completes the
+			// Project in the Tracker (PROD-PROJ-014).
+			complete := t.Stage == ProjectDone
+			effects := t.finish(OutcomeClosed)
+			if complete {
+				effects = append(effects, CompleteProject{})
+			}
+			return effects, nil
+		case KindReview:
 			if s.Skipped {
 				return t.finish(OutcomeSkipped), nil
 			}
 			return t.finish(OutcomeClosed), nil
 		}
 		return append([]Effect{Cleanup{}}, t.finish(OutcomeClosed)...), nil
+
+	case RunProject:
+		switch t.Stage {
+		case SplitReady:
+			t.runTo(Running)
+			return nil, nil
+		case Running:
+			return nil, nil
+		}
+		return nil, notAllowed
+
+	case StopRun:
+		if t.Stage != Running {
+			return nil, notAllowed
+		}
+		t.runTo(SplitReady)
+		return nil, nil
+
+	case RunSeen:
+		if t.Stage != Running {
+			return nil, nil
+		}
+		return t.runSeen(s), nil
 
 	case TabClosed:
 		if t.Stage == Done {
@@ -434,11 +466,13 @@ func (t *Task) measure(f PRFacts) {
 	t.Standing.Comments = t.Policy.Bar.newFeedback(f, *t.Taken)
 }
 
-// lostTab flags a Task in an agent Stage whose Worker has no tab. A flag that
-// the Worker's own state set gives way, because that Worker is gone. Any other
-// flag stays, because it holds without a Worker.
+// lostTab flags a Task in a Stage that needs the Worker, when the Worker has
+// no tab. A flag that the Worker's own state set gives way, because that
+// Worker is gone, and so does a run flag, which the next run step sets
+// again once the tab is back. Any other flag stays, because it holds without
+// a Worker.
 func (t *Task) lostTab(s TabClosed) {
-	if !t.Stage.Agent() || t.Flag != "" && !t.Flag.Transient() && t.Flag != ReasonTabClosed {
+	if !t.Stage.NeedsWorker() || t.Flag != "" && !t.Flag.Transient() && t.Flag != ReasonTabClosed && !t.RunFlag() {
 		return
 	}
 	var detail string
@@ -446,6 +480,49 @@ func (t *Task) lostTab(s TabClosed) {
 		detail = t.Stage.String() + " waits for the Worker"
 	}
 	t.flag(ReasonTabClosed, detail)
+}
+
+// RunFlag reports whether the Task is a Lead whose run set its flag. On a
+// Lead, only the run sets threshold and dependency closed, and only the run
+// clears them. A QA check that waits sets threshold on its own Task, which
+// is no run flag (PROD-LIFE-023).
+func (t *Task) RunFlag() bool {
+	return t.Kind == KindLead && (t.Flag == ReasonThreshold || t.Flag == ReasonDependencyClosed)
+}
+
+// runTo moves a Lead out of Split ready or Running. A run flag goes, because
+// only a running Project sets it. Any other flag stays, because the Lead's
+// Worker or tab set it (PROD-PROJ-008).
+func (t *Task) runTo(s Stage) {
+	flag, detail, ofRun := t.Flag, t.FlagDetail, t.RunFlag()
+	t.enter(s)
+	if !ofRun {
+		t.flag(flag, detail)
+	}
+}
+
+// runSeen measures the facts of a run. A Project whose work is done moves
+// the Lead to Project done, where the Lead shows its summary (PROD-PROJ-014).
+// Else a closed dependency flags the Lead before a wait at the threshold
+// does, and a run flag clears with its cause. A run flag never replaces a
+// flag that the Lead's Worker or tab set (PROD-LIFE-014, PROD-LIFE-023).
+func (t *Task) runSeen(s RunSeen) []Effect {
+	if s.Done {
+		t.runTo(ProjectDone)
+		return []Effect{PromptWorker{ProjectDone}}
+	}
+	var want Reason
+	var detail string
+	switch {
+	case s.Closed != "":
+		want, detail = ReasonDependencyClosed, s.Closed
+	case s.Waits != "":
+		want, detail = ReasonThreshold, s.Waits
+	}
+	if t.Flag == "" || t.RunFlag() {
+		t.flag(want, detail)
+	}
+	return nil
 }
 
 // afterContract is the Stage that a met Stage contract leads to. The other

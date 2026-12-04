@@ -24,6 +24,8 @@ const (
 	QAFailed
 	Shaping
 	SplitReady
+	Running
+	ProjectDone
 )
 
 // Kind is the sort of work that a Task does. A build Task makes the user's own
@@ -87,7 +89,8 @@ const (
 	OwnerCI
 	OwnerReviewers
 	OwnerNone
-	// OwnerClock is lineup's clock, which starts each due QA check.
+	// OwnerClock is lineup's clock, which starts each due QA check and each
+	// Issue of a run.
 	OwnerClock
 )
 
@@ -119,10 +122,13 @@ var stages = [...]struct {
 	QAWaiting:   {"QA waiting", "qa_waiting", OwnerClock, GroupWaiting, qa},
 	Verifying:   {"Verifying", "verifying", OwnerAgent, GroupWorking, qa},
 	QAFailed:    {"QA failed", "qa_failed", OwnerUser, GroupNeedsYou, qa},
-	// PROD-PROJ-006: the Lead writes the Brief and the split in Shaping, and
-	// the user approves the split in Split ready.
-	Shaping:    {"Shaping", "shaping", OwnerAgent, GroupWorking, lead},
-	SplitReady: {"Split ready", "split_ready", OwnerUser, GroupNeedsYou, lead},
+	// PROD-PROJ-006: the Lead writes the Brief and the split in Shaping, the
+	// user approves the split in Split ready, lineup runs its Issues in
+	// Running, and the user closes the Lead in Project done.
+	Shaping:     {"Shaping", "shaping", OwnerAgent, GroupWorking, lead},
+	SplitReady:  {"Split ready", "split_ready", OwnerUser, GroupNeedsYou, lead},
+	Running:     {"Running", "running", OwnerClock, GroupWaiting, lead},
+	ProjectDone: {"Project done", "project_done", OwnerUser, GroupNeedsYou, lead},
 }
 
 // Stages lists every Stage of every Kind.
@@ -142,6 +148,11 @@ func (s Stage) Key() string { return stages[s].key }
 func (s Stage) Owner() Owner { return stages[s].owner }
 
 func (s Stage) Agent() bool { return stages[s].owner == OwnerAgent }
+
+// NeedsWorker reports whether a Task in the Stage needs its Worker's tab, so
+// that a lost tab flags it: each agent Stage, and Running, where the Lead
+// answers for its Project (PROD-LIFE-015, PROD-PROJ-008).
+func (s Stage) NeedsWorker() bool { return s.Agent() || s == Running }
 
 // Started reports whether a Task in the Stage has started: a started build
 // Task counts toward the build threshold, and a started review Task toward
@@ -198,9 +209,14 @@ const (
 	// ReasonPRClosed is a build Task whose PR closed without a merge. The work
 	// is the user's: they reopen the PR or close the Task.
 	ReasonPRClosed Reason = "pr closed"
-	// ReasonThreshold is a start of lineup's own that waits past a threshold,
-	// such as a QA check that came due. The user's yes starts it.
+	// ReasonThreshold is a start of lineup's own that waits past a threshold:
+	// a QA check that came due, or the next Issue of a Lead's run. The detail
+	// names the count, and on a Lead the Issue that waits (PROD-LIFE-022).
+	// The user's yes starts it.
 	ReasonThreshold Reason = "threshold"
+	// ReasonDependencyClosed is a Lead whose running Project has a dependency
+	// that ended closed with no merge. The detail names it (PROD-PROJ-007).
+	ReasonDependencyClosed Reason = "dependency closed"
 )
 
 // reasonWorkerLost is the flag that a Record from before tab closed can carry.

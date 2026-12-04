@@ -37,8 +37,12 @@ var (
 	openTab   = choice{ID: "open", Title: "Open the tab", run: openWorker}
 	restore   = choice{ID: "open", Title: "Restore the Worker", run: openWorker}
 	closeTask = choice{ID: "close", Title: "Close the Task", run: closeIt}
-	merge     = choice{ID: "merge", Title: "Merge the PR", run: request("merge")}
-	rerun     = choice{ID: "rerun", Title: "Run the Stage again", run: func(c scheduler.Client, t scheduler.TaskView, _ string, _ io.Writer) error {
+	closeLead = choice{ID: "close", Title: "Close the Lead", run: closeIt}
+	runIt     = choice{ID: "run", Title: "Run the Project", run: func(c scheduler.Client, t scheduler.TaskView, _ string, out io.Writer) error {
+		return cmdRun(c, []string{t.ID}, out)
+	}}
+	merge = choice{ID: "merge", Title: "Merge the PR", run: request("merge")}
+	rerun = choice{ID: "rerun", Title: "Run the Stage again", run: func(c scheduler.Client, t scheduler.TaskView, _ string, _ io.Writer) error {
 		return c.Do(scheduler.Request{Op: "rerun", Task: t.ID, Stage: t.StageKey}, nil)
 	}}
 	answer = choice{ID: "answer", Title: "Answer here", TakesText: true, run: func(c scheduler.Client, t scheduler.TaskView, text string, _ io.Writer) error {
@@ -47,16 +51,20 @@ var (
 	fix         = choice{ID: "fix", Title: "Start a fix Task", run: startFix}
 	accept      = choice{ID: "accept", Title: "Accept the result", run: request("qa-accept")}
 	recheck     = choice{ID: "recheck", Title: "Check again", run: request("qa-recheck")}
-	startAnyway = choice{ID: "start", Title: "Start anyway", run: startCheck}
+	startAnyway = choice{ID: "start", Title: "Start anyway", run: startWaiting}
 )
 
-// startCheck starts a QA check that waits at the qa threshold, past the
-// threshold, because the user said yes (PROD-QA-007).
-func startCheck(c scheduler.Client, t scheduler.TaskView, _ string, _ io.Writer) error {
-	if t.Kind != lifecycle.KindQA {
-		return fmt.Errorf("%s is a %s Task. Start anyway starts only a QA check", t.ID, t.Kind)
+// startWaiting starts the work that waits at a threshold, past the threshold,
+// because the user said yes: a QA check (PROD-QA-007), or the Issue that
+// waits in a Lead's run (PROD-LIFE-022).
+func startWaiting(c scheduler.Client, t scheduler.TaskView, _ string, _ io.Writer) error {
+	switch t.Kind {
+	case lifecycle.KindQA:
+		return c.Do(scheduler.Request{Op: "rerun", Task: t.ID, Stage: lifecycle.Verifying.Key()}, nil)
+	case lifecycle.KindLead:
+		return c.Do(scheduler.Request{Op: "run", Text: t.ID, OverThreshold: true}, nil)
 	}
-	return c.Do(scheduler.Request{Op: "rerun", Task: t.ID, Stage: lifecycle.Verifying.Key()}, nil)
+	return fmt.Errorf("%s is a %s Task. Start anyway starts only a QA check or the run of a Lead", t.ID, t.Kind)
 }
 
 // startFix files the fix Issue of a failed QA Task and names it, because the
@@ -79,18 +87,22 @@ var choicesFor = map[lifecycle.Reason][]choice{
 	lifecycle.ReasonBudgetSpent: {rerun, openTab, closeTask},
 	lifecycle.ReasonPRClosed:    {closeTask, openTab},
 	lifecycle.ReasonSetupFailed: {openTab, closeTask},
-	lifecycle.ReasonThreshold:   {startAnyway, openTab},
+	// A QA check or a Lead's run sets threshold, and only a run sets
+	// dependency closed (PROD-PALETTE-009).
+	lifecycle.ReasonThreshold:        {startAnyway, openTab},
+	lifecycle.ReasonDependencyClosed: {openTab},
 }
 
 // unflagged lists the choices for a Task in Needs you with no flag, by its
-// Kind. Such a Task is in the one user Stage of its Kind: Ready to land,
-// Review ready, QA failed, or Split ready (PROD-PALETTE-001, PROD-QA-010,
-// PROD-PROJ-006).
-var unflagged = map[lifecycle.Kind][]choice{
-	lifecycle.KindBuild:  {merge, openTab},
-	lifecycle.KindReview: {openTab, closeTask},
-	lifecycle.KindQA:     {fix, accept, recheck, openTab},
-	lifecycle.KindLead:   {openTab},
+// Stage. Such a Task is in a user Stage: Ready to land, Review ready, QA
+// failed, Split ready, or Project done (PROD-PALETTE-001, PROD-QA-010,
+// PROD-PALETTE-009).
+var unflagged = map[lifecycle.Stage][]choice{
+	lifecycle.ReadyToLand: {merge, openTab},
+	lifecycle.ReviewReady: {openTab, closeTask},
+	lifecycle.QAFailed:    {fix, accept, recheck, openTab},
+	lifecycle.SplitReady:  {runIt, openTab},
+	lifecycle.ProjectDone: {closeLead, openTab},
 }
 
 // choicesOf lists the choices for t. A typed answer needs a Worker to read it.
@@ -98,7 +110,10 @@ func choicesOf(t scheduler.TaskView) []choice {
 	cs, ok := choicesFor[lifecycle.Reason(t.Flag)]
 	switch {
 	case t.Flag == "":
-		cs = unflagged[t.Kind]
+		st, err := lifecycle.ParseStage(t.StageKey)
+		if cs, ok = unflagged[st]; err != nil || !ok {
+			cs = []choice{openTab}
+		}
 	case !ok:
 		cs = []choice{openTab}
 	}

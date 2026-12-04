@@ -32,7 +32,7 @@ A Lead moves through four Stages. The agent owns Shaping, where the Lead writes 
 
 ## PROD-PROJ-008: The user stops and resumes a run
 
-`lineup run --stop <project>` starts no more Issues of the Project, and each started Task goes on to its end. `lineup run <project>` resumes the run. The user's close of the Lead also stops the run. A closed tab of the Lead does not stop the run. The Lead then gets the flag `tab closed`, and each question for it waits until `lineup open` restores it.
+`lineup run --stop <project>` starts no more Issues of the Project, and each started Task goes on to its end. The stop moves the Lead back to Split ready, where Run the Project or `lineup run <project>` resumes the run. The user's close of the Lead also stops the run. A closed tab of the Lead does not stop the run. The Lead then gets the flag `tab closed`, and each question for it waits until `lineup open` restores it.
 
 ## PROD-PROJ-009: Each Worker of a Project gets the Brief
 

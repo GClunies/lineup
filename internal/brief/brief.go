@@ -1,10 +1,15 @@
 // Package brief holds the shape of the Brief of a Project: its headings, in
 // order (PROD-PROJ-003). The Lead's prompt names them, and the Scheduler
 // checks that the Tracker holds them before a Lead leaves Shaping
-// (PROD-PROJ-018).
+// (PROD-PROJ-018). A run reads the skill of its Tasks from the Brief
+// (PROD-PROJ-007).
 package brief
 
-import "strings"
+import (
+	"regexp"
+	"slices"
+	"strings"
+)
 
 // Headings are the headings of a Brief, in order.
 var Headings = []string{"Goal", "Non-goals", "Done when", "Decisions", "Constraints", "A PR I would reject", "Checks", "Skill"}
@@ -33,3 +38,47 @@ func heading(line string) string {
 	}
 	return strings.TrimSpace(strings.TrimRight(strings.TrimSpace(rest), "#"))
 }
+
+// Section returns the body under the Brief heading name, up to the next
+// Brief heading, with the space around it trimmed. Other headings, such as
+// the Repos under Checks, stay in the body. It is "" when the Markdown has
+// no such heading.
+func Section(markdown, name string) string {
+	var body []string
+	in := false
+	for _, line := range strings.Split(markdown, "\n") {
+		if h := heading(line); h != "" && slices.ContainsFunc(Headings, func(b string) bool { return strings.EqualFold(h, b) }) {
+			if in {
+				break
+			}
+			in = strings.EqualFold(h, name)
+			continue
+		}
+		if in {
+			body = append(body, line)
+		}
+	}
+	return strings.TrimSpace(strings.Join(body, "\n"))
+}
+
+// Skill returns the skill name of the Skill section: its first word, without
+// a list marker, backticks, a leading slash, or a trailing stop. "none", "-",
+// an empty section, and a word that is no skill name give "". The Brief comes
+// from the Tracker, so only the characters of a skill name pass.
+func Skill(markdown string) string {
+	words := strings.Fields(Section(markdown, "Skill"))
+	if len(words) > 0 && (words[0] == "-" || words[0] == "*" || words[0] == "+") {
+		words = words[1:]
+	}
+	if len(words) == 0 {
+		return ""
+	}
+	name := strings.TrimRight(strings.TrimLeft(strings.Trim(words[0], "`"), "/"), ".,;")
+	if strings.EqualFold(name, "none") || !skillName.MatchString(name) {
+		return ""
+	}
+	return name
+}
+
+// skillName is the shape of a skill name, as in pr-review or pstack:poteto-mode.
+var skillName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:-]*$`)

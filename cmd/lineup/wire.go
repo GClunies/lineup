@@ -337,7 +337,8 @@ func (p harnessPort) Prompt(ctx context.Context, w scheduler.WorkerSpec) (string
 	}
 	st := res.Stages[w.Stage]
 	info := claude.TaskInfo{ID: w.Task, Ask: w.Text, PRURL: w.PRURL, Branch: w.Branch, Repo: w.Repo, PR: res.PR,
-		ReviewCycle: w.ReviewCycle, Bar: w.Bar, Standing: w.Standing, Restart: w.Restart, Steers: w.Steers}
+		ReviewCycle: w.ReviewCycle, Bar: w.Bar, Standing: w.Standing, Restart: w.Restart, Steers: w.Steers,
+		Brief: w.Brief, Results: w.Results}
 	switch w.Kind {
 	case lifecycle.KindReview:
 		info.ReviewWorktree = w.Worktree
@@ -535,26 +536,43 @@ func (m trackerMux) CreateFix(ctx context.Context, build *scheduler.Issue, repo,
 	return is, err
 }
 
-// projectTracker is a Tracker with Projects that lineup can shape.
+// projectTracker is a Tracker with Projects that lineup can shape and run.
 type projectTracker interface {
 	Project(ctx context.Context, ref string) (scheduler.Project, error)
+	CompleteProject(ctx context.Context, p scheduler.Project) error
 }
 
-// Project reads the Project from the Tracker of kind, Linear when kind is
-// empty. Only a Linear Project can be shaped now (PROD-PROJ-001).
-func (m trackerMux) Project(ctx context.Context, kind, ref string) (scheduler.Project, error) {
+// projects is the Tracker of kind, Linear when kind is empty, when it has
+// Projects. Only a Linear Project can be shaped now (PROD-PROJ-001).
+func (m trackerMux) projects(kind string) (projectTracker, string, error) {
 	kind = cmp.Or(kind, scheduler.KindLinear)
 	t, err := m.of(kind)
 	if err != nil {
-		return scheduler.Project{}, err
+		return nil, kind, err
 	}
 	pt, ok := t.(projectTracker)
 	if !ok {
-		return scheduler.Project{}, fmt.Errorf("lineup shapes only a Linear Project now, not a %s Project", cmp.Or(trackerNames[kind], kind))
+		return nil, kind, fmt.Errorf("lineup shapes only a Linear Project now, not a %s Project", cmp.Or(trackerNames[kind], kind))
+	}
+	return pt, kind, nil
+}
+
+func (m trackerMux) Project(ctx context.Context, kind, ref string) (scheduler.Project, error) {
+	pt, kind, err := m.projects(kind)
+	if err != nil {
+		return scheduler.Project{}, err
 	}
 	p, err := pt.Project(ctx, ref)
 	p.Kind = kind
 	return p, err
+}
+
+func (m trackerMux) CompleteProject(ctx context.Context, p scheduler.Project) error {
+	pt, _, err := m.projects(p.Kind)
+	if err != nil {
+		return err
+	}
+	return pt.CompleteProject(ctx, p)
 }
 
 type trackerPort struct{ cfg *config.Global }
@@ -570,8 +588,43 @@ func (p *trackerPort) Project(ctx context.Context, ref string) (scheduler.Projec
 	if err != nil {
 		return scheduler.Project{}, err
 	}
-	return scheduler.Project{Kind: scheduler.KindLinear, Workspace: ws.URLKey, ID: d.ID, Name: d.Name, URL: d.URL,
-		TeamKeys: d.TeamKeys, Brief: d.Content, Issues: d.Issues}, nil
+	out := scheduler.Project{Kind: scheduler.KindLinear, Workspace: ws.URLKey, ID: d.ID, Name: d.Name, URL: d.URL,
+		TeamKeys: d.TeamKeys, Brief: d.Content}
+	for _, is := range d.Issues {
+		pi := scheduler.ProjectIssue{Identifier: is.Identifier, State: issueState(is.State)}
+		for _, b := range is.BlockedBy {
+			pi.BlockedBy = append(pi.BlockedBy, scheduler.Dependency{Identifier: b.Identifier, State: issueState(b.State)})
+		}
+		out.Issues = append(out.Issues, pi)
+	}
+	return out, nil
+}
+
+// issueState maps the type of a Linear workflow state to the state that a
+// run reads. A duplicate ends with no merge, as a canceled Issue does.
+func issueState(stateType string) scheduler.IssueState {
+	switch stateType {
+	case "completed":
+		return scheduler.IssueCompleted
+	case "canceled", "duplicate":
+		return scheduler.IssueCanceled
+	}
+	return scheduler.IssueOpen
+}
+
+// CompleteProject marks the Linear Project completed in the workspace that
+// holds it (PROD-PROJ-014).
+func (p *trackerPort) CompleteProject(ctx context.Context, pr scheduler.Project) error {
+	wss, err := linear.Workspaces()
+	if err != nil {
+		return err
+	}
+	for _, ws := range wss {
+		if strings.EqualFold(ws.URLKey, pr.Workspace) {
+			return linear.NewClient(ws).CompleteProject(ctx, pr.ID)
+		}
+	}
+	return fmt.Errorf("not signed in to the Linear workspace %s: run `lineup login %s`", pr.Workspace, pr.Workspace)
 }
 
 func (p *trackerPort) client(wsID string) (*linear.Client, linear.Workspace, error) {
