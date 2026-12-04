@@ -346,10 +346,11 @@ const askContract = "If you must stop for the user, run `lineup ask %[1]s \"<one
 const noPRContract = "Do not push a branch or open a pull request. Say what you produced, then stop."
 
 // reviewContract keeps a review from writing to GitHub before the user decides.
+// A question at Step 5 that ends with no answer is asked again until the user answers (PROD-REVIEW-021).
 // %[1]s is the review worktree.
 const reviewContract = "Use the review worktree %[1]s as the worktree of `pr-review` Step 1. Check out each new head there, and keep it at Step 10. " +
 	"If the record holds findings at the current head, reuse them. If it holds an older review, review again at the current head. " +
-	"Do `pr-review` Steps 1 to 10. At Step 5, wait for the user's decisions, and write nothing to GitHub before them. The decisions approve the pushes and the post of Steps 6 to 9, so go on to them without asking again. " +
+	"Do `pr-review` Steps 1 to 10. At Step 5, wait for the user's decisions, and write nothing to GitHub before them. Ask for the decisions in this tab, not with `lineup ask`. If a question to the user ends with no answer, for example at a time limit, ask the same questions again, with the current picks first. Keep asking until the user answers. The decisions approve the pushes and the post of Steps 6 to 9, so go on to them without asking again. " +
 	"Leave the findings file of `pr-review` behind, also when there are no findings."
 
 var intros = map[lifecycle.Stage]string{
