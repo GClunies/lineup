@@ -81,3 +81,7 @@ Each review leaves a summary of the PR and its findings for the head that it rea
 ## PROD-REVIEW-020: The user starts the reviews that wait
 
 When a fill past the `review` threshold makes PRs wait, the Board header shows their count, for example `2 reviews wait`. The palette action Start Waiting Reviews… and `lineup reviews start` name each PR that waits. They ask the user once, and a yes starts each of those reviews past the threshold. The header line goes away when no PR waits.
+
+## PROD-REVIEW-021: A review asks again until the user decides
+
+A review Worker asks the user for the decisions on its findings in its tab. If the question ends with no answer, for example at a time limit, the Worker asks the same questions again, with the current picks first. It keeps asking until the user answers, and it writes nothing to GitHub before the answer.

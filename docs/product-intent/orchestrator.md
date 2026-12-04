@@ -20,7 +20,7 @@ Before each turn, the Orchestrator gets the output of `lineup ready`: one line f
 
 ## PROD-ORCH-005: A start past a threshold goes to the user
 
-Before each turn, the Orchestrator gets the count and the threshold of each kind of work. When the user asks it to start work past a threshold, it first asks the user with `AskUserQuestion`: start anyway, or do not start. It asks the same question when `lineup add`, `lineup shape`, `lineup run`, or `lineup review` fails with `over threshold`. The Orchestrator never passes `--over-threshold` without the user's pick.
+Before each turn, the Orchestrator gets the count and the threshold of each kind of work. When the user asks it to start work past a threshold, it first asks the user with `AskUserQuestion`: start anyway, or do not start. It asks the same question when `lineup add`, `lineup shape`, `lineup run`, `lineup review`, or `lineup reviews start` fails with `over threshold`. The Orchestrator never passes `--over-threshold` without the user's pick.
 
 ## PROD-ORCH-006: The Orchestrator plans in the Trackers that are on
 
@@ -44,7 +44,7 @@ When `lineup add` fails with `repo not set up: <owner>/<repo>`, the Orchestrator
 
 ## PROD-ORCH-011: The Orchestrator edits the review queues for the user
 
-When the user asks to add or change a review queue, the Orchestrator edits only `[review]` and `[[review.queues]]` in the config file. Then it runs `lineup restart scheduler`, which leaves the Orchestrator's session as it is. If the restart prints a load error, the Scheduler keeps the old file, and the Orchestrator fixes or undoes its edit. Then it shows the changed lines and `lineup reviews`. It also pauses, resumes, skips, and unskips through `lineup reviews`. It asks the user before a skip that ends an open review Task.
+When the user asks to add or change a review queue, the Orchestrator edits only `[review]` and `[[review.queues]]` in the config file. Then it runs `lineup restart scheduler`, which leaves the Orchestrator's session as it is. If the restart prints a load error, the Scheduler keeps the old file, and the Orchestrator fixes or undoes its edit. Then it shows the changed lines and `lineup reviews`. It also pauses, resumes, skips, unskips, and starts the reviews that wait through `lineup reviews`. It asks the user before a skip that ends an open review Task.
 
 ## PROD-ORCH-012: Each `lineup restart` starts a new Orchestrator session
 

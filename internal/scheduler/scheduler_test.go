@@ -221,6 +221,23 @@ func (f *fakeRex) Panes(_ context.Context, _, window string) ([]Pane, error) {
 	return out, nil
 }
 
+// WindowOf finds the tab of an open block. Rex finds no other block.
+func (f *fakeRex) WindowOf(_ context.Context, block string) (string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, t := range f.tabs {
+		if t.BlockID == block && !t.closed {
+			return t.WindowID, nil
+		}
+	}
+	for _, s := range f.splits {
+		if s.BlockID == block && !s.closed {
+			return s.window, nil
+		}
+	}
+	return "", fmt.Errorf("block target %q not found", block)
+}
+
 func (f *fakeRex) CloseWindow(_ context.Context, _, window string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -410,10 +427,12 @@ type fakeGitHub struct {
 	polled  []PRKey
 	reviews map[ReviewKey]ReviewSnapshot
 	// found is each queue search's rows, by queue name. searches logs each
-	// SearchPRs call, and a search waits for hold while hold is set.
+	// SearchPRs call, and a search waits for hold while hold is set. A search
+	// fails with searchErr while it is set.
 	found       map[string][]github.PullRequest
 	searches    [][]github.Search
 	hold        chan struct{}
+	searchErr   error
 	members     map[string][]string
 	memberCalls int
 }
@@ -428,6 +447,9 @@ func (g *fakeGitHub) SearchPRs(_ context.Context, ss []github.Search) (map[strin
 	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
+	if g.searchErr != nil {
+		return nil, g.searchErr
+	}
 	out := map[string][]github.PullRequest{}
 	for _, s := range ss {
 		out[s.Key] = slices.Clone(g.found[s.Key])
@@ -686,7 +708,7 @@ type fakeHarness struct {
 	// trusted lists each folder that Prepare trusted.
 	trusted    []string
 	specs      []WorkerSpec
-	usage      map[string]*Usage
+	usage      map[string]DailyUsage
 	usageCalls int
 	usageHold  chan struct{}
 }
@@ -704,7 +726,7 @@ func (h *fakeHarness) HasConversation(_ context.Context, w WorkerSpec) bool {
 	return !slices.Contains(h.gone, w.Conversation)
 }
 
-func (h *fakeHarness) Usage(_ context.Context, ws []WorkerSpec) []*Usage {
+func (h *fakeHarness) Usage(_ context.Context, ws []WorkerSpec) []DailyUsage {
 	h.mu.Lock()
 	h.usageCalls++
 	hold := h.usageHold
@@ -714,7 +736,7 @@ func (h *fakeHarness) Usage(_ context.Context, ws []WorkerSpec) []*Usage {
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	out := make([]*Usage, len(ws))
+	out := make([]DailyUsage, len(ws))
 	for i, w := range ws {
 		out[i] = h.usage[w.Conversation]
 	}

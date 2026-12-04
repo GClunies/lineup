@@ -113,6 +113,24 @@ type Record struct {
 	StageSince time.Time `json:"stage_since"`
 }
 
+// statusLine is the status line of the Task's Worker: the Task's ID, its
+// Stage, and its Project, for example ENG-590 · Working · Billing. A Task
+// outside a Project shows no Project (PROD-WORKER-017).
+func (r *Record) statusLine() string {
+	parts := []string{r.ID, r.Stage.String()}
+	project := ""
+	switch {
+	case r.Project != nil:
+		project = r.Project.Name
+	case r.Issue != nil:
+		project = r.Issue.ProjectName
+	}
+	if project != "" {
+		parts = append(parts, project)
+	}
+	return strings.Join(parts, " · ")
+}
+
 // tabLabelWidth is the most characters that a tab label holds, "…" included.
 const tabLabelWidth = 32
 
@@ -236,6 +254,7 @@ type TaskView struct {
 	Kind       lifecycle.Kind `json:"kind"`
 	Title      string         `json:"title"`
 	Repo       string         `json:"repo"`
+	Project    string         `json:"project,omitempty"` // the name of the Project that a Lead shapes, or of the Task's Issue
 	Stage      string         `json:"stage"`
 	StageKey   string         `json:"stage_key"`
 	Group      string         `json:"group"`
@@ -278,6 +297,30 @@ type Usage struct {
 	AgentSeconds int64 `json:"agent_seconds"`
 }
 
+func (u *Usage) add(v Usage) {
+	u.Input += v.Input
+	u.Output += v.Output
+	u.CacheWrite += v.CacheWrite
+	u.CacheRead += v.CacheRead
+	u.AgentSeconds += v.AgentSeconds
+}
+
+// DailyUsage is what a Task's Worker spent on each day, keyed by the local
+// date, for example 2026-11-20. A nil DailyUsage is unknown.
+type DailyUsage map[string]Usage
+
+// Total is what the Worker spent on all its days, or nil when it is unknown.
+func (d DailyUsage) Total() *Usage {
+	if d == nil {
+		return nil
+	}
+	var t Usage
+	for _, u := range d {
+		t.add(u)
+	}
+	return &t
+}
+
 // Lines are the usage lines of the detail pane and of lineup show, for
 // example "tokens  output 83.6k · input 268 · cache write 634k · cache read
 // 22.4M" and "agent time  5h 12m". A nil Usage is unknown.
@@ -287,12 +330,13 @@ func (u *Usage) Lines() []string {
 	}
 	return []string{
 		fmt.Sprintf("tokens  output %s · input %s · cache write %s · cache read %s",
-			tokenCount(u.Output), tokenCount(u.Input), tokenCount(u.CacheWrite), tokenCount(u.CacheRead)),
-		"agent time  " + agentTime(u.AgentSeconds),
+			TokenCount(u.Output), TokenCount(u.Input), TokenCount(u.CacheWrite), TokenCount(u.CacheRead)),
+		"agent time  " + AgentTime(u.AgentSeconds),
 	}
 }
 
-func tokenCount(n int64) string {
+// TokenCount is n in three digits, with k or M for a large count, for example 83.6k.
+func TokenCount(n int64) string {
 	switch {
 	case n < 1_000:
 		return strconv.FormatInt(n, 10)
@@ -310,7 +354,8 @@ func tokenCount(n int64) string {
 	return fmt.Sprintf("%.0fM", float64(n)/1e6)
 }
 
-func agentTime(s int64) string {
+// AgentTime is s seconds in its largest units, for example 5h 12m.
+func AgentTime(s int64) string {
 	switch {
 	case s >= 3600:
 		return fmt.Sprintf("%dh %dm", s/3600, s%3600/60)
@@ -334,7 +379,10 @@ type BoardView struct {
 	ReviewsPaused bool `json:"reviews_paused,omitempty"`
 	// Skips are the PRs that the user holds out of every review queue.
 	Skips []github.Skip `json:"skips,omitempty"`
-	Tasks []TaskView    `json:"tasks"`
+	// ReviewsWait are the PRs that a fill past the review threshold left
+	// waiting, first to start first (PROD-REVIEW-020).
+	ReviewsWait []WaitingReview `json:"reviews_wait,omitempty"`
+	Tasks       []TaskView      `json:"tasks"`
 	// Done is the time that each Task reached Done in the last 48 hours,
 	// archived Tasks included, so that the header counts the Tasks done since
 	// yesterday.
@@ -439,7 +487,10 @@ func (r *Record) view() TaskView {
 		v.Repo = r.Session
 	}
 	if r.Issue != nil {
-		v.IssueURL = r.Issue.URL
+		v.IssueURL, v.Project = r.Issue.URL, r.Issue.ProjectName
+	}
+	if r.Project != nil {
+		v.Project = r.Project.Name
 	}
 	if r.PR != nil {
 		v.PRNumber, v.PRURL = r.PR.Number, r.PR.URL

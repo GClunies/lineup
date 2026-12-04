@@ -9,12 +9,12 @@ end
 -- rex.exec runs a command with the Rex server's PATH.
 local LINEUP = "{{lineup}}"
 
-local function lineup(args)
+local function lineup(args, env)
   local argv = { LINEUP }
   for _, a in ipairs(args) do
     argv[#argv + 1] = a
   end
-  local r, err = rex.exec(argv, { timeout = 25 })
+  local r, err = rex.exec(argv, { timeout = 25, env = env })
   if r == nil then
     error(err, 0)
   end
@@ -94,15 +94,11 @@ end
 -- NOUNS name the work of each threshold kind, many of it.
 local NOUNS = { projects = "Projects", build = "build Tasks", review = "review Tasks", qa = "QA Tasks" }
 
--- add runs lineup add with args, and the add starts the Task. Past a
--- threshold, the add fails with "over threshold: build 5/5", and add asks once
--- whether to start the Task anyway (PROD-PALETTE-005). leave is the choice
--- that starts nothing.
-local function add(args, leave)
-  local cmd = { "add" }
-  for _, a in ipairs(args) do
-    cmd[#cmd + 1] = a
-  end
+-- start runs the lineup command cmd, for example { "add", "ENG-9" }, which
+-- starts a Task. Past a threshold, cmd fails with "over threshold: build 5/5",
+-- and start asks once whether to start the Task anyway (PROD-PALETTE-005).
+-- leave is the choice that starts nothing.
+local function start(cmd, leave)
   local ok, out = pcall(lineup, cmd)
   if ok then
     return out
@@ -237,7 +233,7 @@ rex.action{
     end
     issue = issue:match("^%s*(.-)%s*$")
     local out
-    out, reason = add({ issue }, "Do not start " .. issue)
+    out, reason = start({ "add", issue }, "Do not start " .. issue)
     return { task = issue, started = out ~= nil, out = out, reason = reason }
   end,
 }
@@ -274,7 +270,7 @@ rex.action{
       return { repo = repo, answered = false, reason = reason }
     end
     local out
-    out, reason = add({ "--repo", repo, text }, "Do not start it")
+    out, reason = start({ "add", "--repo", repo, text }, "Do not start it")
     return { task = out and out:match("^(%S+)"), started = out ~= nil, out = out, reason = reason }
   end,
 }
@@ -290,7 +286,9 @@ rex.action{
     if url == nil then
       return { answered = false, reason = reason }
     end
-    return { pr = url, out = lineup({ "review", url }) }
+    local out
+    out, reason = start({ "review", url }, "Do not start the review")
+    return { pr = url, started = out ~= nil, out = out, reason = reason }
   end,
 }
 
@@ -317,6 +315,30 @@ rex.action{
       return { task = task.id, closed = false, reason = reason or "kept" }
     end
     return { task = task.id, closed = true, out = lineup({ "close", task.id }) }
+  end,
+}
+
+rex.action{
+  name = "lineup_close_here",
+  title = "Close This Task",
+  description = "End the lineup Task of this tab, and close its tab and worktree.",
+  category = "Lineup",
+  keywords = "lineup close end stop cancel this task tab",
+  run = function(ctx, args)
+    if ctx.block_id == nil then
+      error("open the palette in a Task's tab", 0)
+    end
+    local yes, reason = rex.ui.pick{
+      title = "Close the Task of this tab?",
+      items = {
+        { id = "close", title = "Close the Task", subtitle = "End the Task, and close its tab and worktree" },
+        { id = "keep", title = "Keep the Task" },
+      },
+    }
+    if yes ~= "close" then
+      return { closed = false, reason = reason or "kept" }
+    end
+    return { closed = true, out = lineup({ "close" }, { REX_BLOCK = ctx.block_id }) }
   end,
 }
 
@@ -444,6 +466,39 @@ rex.action{
   keywords = "lineup reviews resume start unpause queue",
   run = function(ctx, args)
     return { out = lineup({ "reviews", "resume" }) }
+  end,
+}
+
+rex.action{
+  name = "lineup_reviews_start",
+  title = "Start Waiting Reviews…",
+  description = "Start the lineup reviews that wait at the review threshold.",
+  category = "Lineup",
+  keywords = "lineup reviews start waiting wait threshold queue",
+  run = function(ctx, args)
+    local wait = board().reviews_wait or {}
+    if #wait == 0 then
+      rex.ui.pick{ title = "No review waits", items = {} }
+      return { waiting = 0 }
+    end
+    -- The question names each PR, and a yes starts exactly those (PROD-REVIEW-020).
+    local names, cmd = {}, { "reviews", "start", "--over-threshold" }
+    for _, w in ipairs(wait) do
+      names[#names + 1] = w.repo:match("[^/]+$") .. "#" .. w.number .. " " .. w.title
+      cmd[#cmd + 1] = w.url
+    end
+    local one = #wait == 1
+    local yes, reason = rex.ui.pick{
+      title = "Start " .. (one and "1 waiting review" or (#wait .. " waiting reviews")) .. " past the review threshold?",
+      items = {
+        { id = "yes", title = one and "Start it" or "Start them", subtitle = table.concat(names, " · ") },
+        { id = "leave", title = one and "Leave it waiting" or "Leave them waiting" },
+      },
+    }
+    if yes ~= "yes" then
+      return { started = false, reason = reason or "left waiting" }
+    end
+    return { started = true, out = lineup(cmd) }
   end,
 }
 

@@ -1,0 +1,94 @@
+# 2026/12/04 14:15:33.267355 [TestTheProjectViewListsTheRowsOfTheTaskView] [rapid] draw tasks: 8
+# 2026/12/04 14:15:33.267360 [TestTheProjectViewListsTheRowsOfTheTaskView] [rapid] draw stage: 0
+# 2026/12/04 14:15:33.267363 [TestTheProjectViewListsTheRowsOfTheTaskView] [rapid] draw kind: 0
+# 2026/12/04 14:15:33.267364 [TestTheProjectViewListsTheRowsOfTheTaskView] [rapid] draw Task project: ""
+# 2026/12/04 14:15:33.267365 [TestTheProjectViewListsTheRowsOfTheTaskView] [rapid] draw stage: 0
+# 2026/12/04 14:15:33.267366 [TestTheProjectViewListsTheRowsOfTheTaskView] [rapid] draw kind: 0
+# 2026/12/04 14:15:33.267367 [TestTheProjectViewListsTheRowsOfTheTaskView] [rapid] draw Task project: ""
+# 2026/12/04 14:15:33.267367 [TestTheProjectViewListsTheRowsOfTheTaskView] [rapid] draw stage: 0
+# 2026/12/04 14:15:33.267368 [TestTheProjectViewListsTheRowsOfTheTaskView] [rapid] draw kind: 0
+# 2026/12/04 14:15:33.267368 [TestTheProjectViewListsTheRowsOfTheTaskView] [rapid] draw Task project: ""
+# 2026/12/04 14:15:33.267369 [TestTheProjectViewListsTheRowsOfTheTaskView] [rapid] draw stage: 0
+# 2026/12/04 14:15:33.267369 [TestTheProjectViewListsTheRowsOfTheTaskView] [rapid] draw kind: 0
+# 2026/12/04 14:15:33.267369 [TestTheProjectViewListsTheRowsOfTheTaskView] [rapid] draw Task project: ""
+# 2026/12/04 14:15:33.267369 [TestTheProjectViewListsTheRowsOfTheTaskView] [rapid] draw stage: 0
+# 2026/12/04 14:15:33.267370 [TestTheProjectViewListsTheRowsOfTheTaskView] [rapid] draw kind: 0
+# 2026/12/04 14:15:33.267370 [TestTheProjectViewListsTheRowsOfTheTaskView] [rapid] draw Task project: ""
+# 2026/12/04 14:15:33.267371 [TestTheProjectViewListsTheRowsOfTheTaskView] [rapid] draw stage: 0
+# 2026/12/04 14:15:33.267371 [TestTheProjectViewListsTheRowsOfTheTaskView] [rapid] draw kind: 0
+# 2026/12/04 14:15:33.267371 [TestTheProjectViewListsTheRowsOfTheTaskView] [rapid] draw Task project: ""
+# 2026/12/04 14:15:33.267372 [TestTheProjectViewListsTheRowsOfTheTaskView] [rapid] draw stage: 0
+# 2026/12/04 14:15:33.267372 [TestTheProjectViewListsTheRowsOfTheTaskView] [rapid] draw kind: 0
+# 2026/12/04 14:15:33.267372 [TestTheProjectViewListsTheRowsOfTheTaskView] [rapid] draw Task project: ""
+# 2026/12/04 14:15:33.267373 [TestTheProjectViewListsTheRowsOfTheTaskView] [rapid] draw stage: 0
+# 2026/12/04 14:15:33.267373 [TestTheProjectViewListsTheRowsOfTheTaskView] [rapid] draw kind: 0
+# 2026/12/04 14:15:33.267373 [TestTheProjectViewListsTheRowsOfTheTaskView] [rapid] draw Task project: ""
+# 2026/12/04 14:15:33.267373 [TestTheProjectViewListsTheRowsOfTheTaskView] [rapid] draw Issues: 1
+# 2026/12/04 14:15:33.267374 [TestTheProjectViewListsTheRowsOfTheTaskView] [rapid] draw Issue project: ""
+# 2026/12/04 14:15:33.267374 [TestTheProjectViewListsTheRowsOfTheTaskView] [rapid] draw Issue state: "unstarted"
+# 2026/12/04 14:15:33.267376 [TestTheProjectViewListsTheRowsOfTheTaskView] [rapid] draw hidden: []string{"Up next"}
+# 2026/12/04 14:15:33.267972 [TestTheProjectViewListsTheRowsOfTheTaskView] the Project view lists [APP-0 ENG-0 ENG-1 ENG-2 ENG-3 ENG-4 ENG-5 ENG-6 ENG-7], want the rows [ENG-0 ENG-1 ENG-2 ENG-3 ENG-4 ENG-5 ENG-6 ENG-7] of the Task view
+# 
+v0.4.8#14139182148126738625
+0x0
+0x9867f1f40f739
+0x8
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x1
+0x0
+0x0
+0x0
+0x0
+0x5555555555555
+0x38e38e38e38e4
+0x2
+0x0

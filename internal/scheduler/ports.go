@@ -51,6 +51,8 @@ type Rex interface {
 	// Panes returns the blocks of a tab. A block whose process Rex cannot
 	// read has no Program.
 	Panes(ctx context.Context, session, window string) ([]Pane, error)
+	// WindowOf returns the tab that holds the block, in any session.
+	WindowOf(ctx context.Context, block string) (string, error)
 	// IdleShell reports whether a block holds only a plain tab's shell, with
 	// nothing in its foreground. Rex restores every block that way after a
 	// restart, so lineup's program in it is gone.
@@ -225,10 +227,11 @@ type Harness interface {
 	// resume finds it. A resume of a missing conversation exits after a few seconds,
 	// and Rex then closes the tab with its error.
 	HasConversation(ctx context.Context, w WorkerSpec) bool
-	// Usage is what the conversation of each spec spent, in the order of ws.
-	// An entry is nil when the usage is unknown: the Task has no
-	// conversation, or the Harness holds no transcript of it that it can read.
-	Usage(ctx context.Context, ws []WorkerSpec) []*Usage
+	// Usage is what the conversation of each spec spent on each local day,
+	// in the order of ws. An entry is nil when the usage is unknown: the Task
+	// has no conversation, or the Harness holds no transcript of it that it
+	// can read.
+	Usage(ctx context.Context, ws []WorkerSpec) []DailyUsage
 }
 
 // The kinds of Tracker that an Issue can come from.
@@ -290,6 +293,9 @@ type Issue struct {
 	BranchName string `json:"branch_name"`
 	TeamKey    string `json:"team_key"`
 	ProjectID  string `json:"project_id,omitempty"`
+	// ProjectName is the name of the Issue's Project in the Tracker, or ""
+	// for an Issue outside a Project (PROD-WORKER-017).
+	ProjectName string `json:"project_name,omitempty"`
 	// RepoHint is the Repo that a local Issue names in its repo field.
 	RepoHint string `json:"repo_hint,omitempty"`
 }

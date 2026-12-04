@@ -58,13 +58,25 @@ const usage = `usage: lineup [command]
                                projects threshold it fails with over threshold, and
                                --over-threshold starts it anyway
   lineup next-id [<repo>]      print the ID of the Repo's next Local Issue, for example HOD-4
-  lineup review <PR URL>       review someone else's PR; it posts only what you decide
+  lineup review [--over-threshold] <PR URL>
+                               review someone else's PR; it posts only what you decide.
+                               Past the review threshold it fails with over threshold,
+                               and --over-threshold starts it anyway
   lineup reviews [--json]      list each review queue: its started reviews and the PRs that wait
   lineup reviews pause | resume
                                stop or restart every review queue fill
+  lineup reviews start [--over-threshold] [<PR>...]
+                               name each PR that waits at the review threshold, or each
+                               named PR that waits. Without --over-threshold it fails with
+                               over threshold, and --over-threshold starts them
   lineup ls [--json]           list the Tasks
   lineup ready                 name each Task whose PR is ready to land
   lineup show [--json] <task>
+  lineup stats [--by day|week|month] [--since <duration or date>]
+         [--repo <owner>/<repo>] [--kind build|review|qa] [--json]
+                               print, for each day of the last 7 days, the Tasks started
+                               and Done, the PRs merged, the tokens, and the agent time.
+                               --since takes 30d, 2w, 36h, or a date such as 2026-11-01
   lineup decide [--json]       list the Tasks that need you, with your choices for each
   lineup decide <task> <choice> ["<text>"]
                                do one of those choices, for example lineup decide ENG-34 close
@@ -73,6 +85,8 @@ const usage = `usage: lineup [command]
                                a Worker's question for the user, on the Task's row
   lineup ask --drafts <n> <task>
                                a Responding Worker's Draft replies wait for the user
+  lineup statusline            print this Worker's Task, Stage, and Project, for its status
+                               line; nothing outside a Worker
   lineup qa <task> wait <when> "<reason>"
                                a QA Worker's next check, at a duration such as 2h, a
                                clock time such as 03:00, or an RFC 3339 time
@@ -85,7 +99,8 @@ const usage = `usage: lineup [command]
   lineup rerun <task> <stage>  type the Stage's prompt into the Worker again, for example for ci_debug
   lineup open <task>           focus the Task's tab, or restore its closed Worker
   lineup merge <task>
-  lineup close <task>          end the Task, and close its tab and worktree
+  lineup close [<task>]        end the Task, and close its tab and worktree. With no
+                               <task>, end the Task of this tab or this folder
   lineup archive <task>        close a Done Task's tab and worktree, and hide it from the Board
 `
 

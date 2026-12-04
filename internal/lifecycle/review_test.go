@@ -9,7 +9,7 @@ import (
 
 func reviewIn(stage Stage, queue string) (*Board, *Task) {
 	b := NewBoard(Thresholds{ThresholdReview: 1})
-	t, _, _ := b.AddReview("R", queue, policy)
+	t, _, _ := b.AddReview("R", queue, policy, false)
 	t.Stage = stage
 	return b, t
 }
@@ -61,49 +61,58 @@ func TestReviewTransitions(t *testing.T) {
 	}
 }
 
-// refusesReview reports whether the Board refuses a review Task of the queue
-// at the review threshold and holds nothing new.
+// refusesReview reports whether the Board refuses a review Task of the queue,
+// with no yes, at the review threshold and holds nothing new.
 func refusesReview(b *Board, id, queue string) bool {
-	task, effects, err := b.AddReview(id, queue, policy)
+	task, effects, err := b.AddReview(id, queue, policy, false)
 	_, held := b.Tasks[id]
 	var over *OverThresholdError
 	return errors.As(err, &over) && over.Kind == ThresholdReview && task == nil && effects == nil && !held
 }
 
-func TestAQueueReviewStartsOnlyUnderTheReviewThreshold(t *testing.T) {
+// PROD-REVIEW-004: a review past the threshold starts only with the user's
+// yes, and a review that the user asked for counts as a queue's review does.
+func TestAReviewPastTheReviewThresholdStartsOnlyWithAYes(t *testing.T) {
 	b := NewBoard(Thresholds{ThresholdReview: 1})
-	first, effects, err := b.AddReview("R-1", "platform", policy)
+	first, effects, err := b.AddReview("R-1", "platform", policy, false)
 	if err != nil || first.Stage != Reviewing || first.Kind != KindReview || !reflect.DeepEqual(effects, []Effect{PromptWorker{Reviewing}}) {
 		t.Fatalf("first add: task %+v, effects %#v, err %v", first, effects, err)
 	}
-	if !refusesReview(b, "R-2", "platform") {
-		t.Fatal("a second queue review past the threshold started")
+	for _, queue := range []string{"platform", ""} {
+		if !refusesReview(b, "R-2", queue) {
+			t.Fatalf("a review of queue %q past the threshold started with no yes", queue)
+		}
 	}
-	if asked, _, err := b.AddReview("R-3", "", policy); err != nil || asked.Stage != Reviewing {
-		t.Fatalf("a review with no queue: %+v err %v", asked, err)
+	asked, effects, err := b.AddReview("R-3", "", policy, true)
+	if err != nil || asked.Stage != Reviewing || !reflect.DeepEqual(effects, []Effect{PromptWorker{Reviewing}}) || b.Count(ThresholdReview) != 2 {
+		t.Fatalf("a review with the user's yes: %+v effects %#v err %v, review %d", asked, effects, err, b.Count(ThresholdReview))
 	}
 	b.Apply("R-1", PRReviewed{})
-	if second, _, err := b.AddReview("R-2", "platform", policy); err != nil || second.Stage != Reviewing {
+	if !refusesReview(b, "R-2", "platform") {
+		t.Fatal("a queue review started while the user's review holds the threshold")
+	}
+	b.Apply("R-3", PRReviewed{})
+	if second, _, err := b.AddReview("R-2", "platform", policy, false); err != nil || second.Stage != Reviewing {
 		t.Fatalf("add after the count dropped: %+v err %v", second, err)
 	}
 }
 
-// ARCH-REVIEW-002: one count holds the queue reviews of every queue.
+// ARCH-REVIEW-002: one count holds the reviews of every queue and of the user.
 func TestTheReviewThresholdCountsEveryQueue(t *testing.T) {
 	b := NewBoard(Thresholds{ThresholdReview: 2})
-	a, _, _ := b.AddReview("R-1", "first", policy)
-	c, _, _ := b.AddReview("R-2", "second", policy)
-	if !refusesReview(b, "R-3", "first") {
-		t.Fatal("a review past the threshold started")
+	a, _, _ := b.AddReview("R-1", "first", policy, false)
+	c, _, _ := b.AddReview("R-2", "", policy, false)
+	if c == nil || b.Count(ThresholdReview) != 2 {
+		t.Fatalf("a review with no queue: %+v, review %d, want 2", c, b.Count(ThresholdReview))
 	}
-	if asked, _, err := b.AddReview("R-4", "", policy); err != nil || asked.Stage != Reviewing {
-		t.Fatalf("a review with no queue: %+v err %v", asked, err)
+	if !refusesReview(b, "R-3", "second") {
+		t.Fatal("a review past the threshold started")
 	}
 	b.Apply("R-1", PRReviewed{})
 	if a.Stage != Done {
 		t.Fatalf("R-1 stage %s, want Done", a.Stage)
 	}
-	if full, _, err := b.AddReview("R-3", "first", policy); err != nil || full.Stage != Reviewing || c.Stage != Reviewing {
+	if full, _, err := b.AddReview("R-3", "second", policy, false); err != nil || full.Stage != Reviewing || c.Stage != Reviewing {
 		t.Fatalf("add after the count dropped: %+v err %v", full, err)
 	}
 }
@@ -112,7 +121,7 @@ func TestTheReviewThresholdCountsEveryQueue(t *testing.T) {
 // while it has no Worker.
 func TestAReviewReadyTaskCountsWithoutItsWorker(t *testing.T) {
 	b := NewBoard(Thresholds{ThresholdReview: 1})
-	ready, _, _ := b.AddReview("R-1", "platform", policy)
+	ready, _, _ := b.AddReview("R-1", "platform", policy, false)
 	b.Apply("R-1", WorkerDone{ContractMet: true})
 	for _, s := range []Signal{TabClosed{}, WorkerExited{Code: 0}, WorkerExited{Code: 130}} {
 		if effects, err := b.Apply("R-1", s); err != nil || effects != nil {
@@ -131,13 +140,13 @@ func TestReviewsNeverCountTowardBuild(t *testing.T) {
 	b := NewBoard(Thresholds{ThresholdBuild: 1})
 	b.Add("B-1", policy, false)
 	for _, queue := range []string{"", "platform"} {
-		review, _, err := b.AddReview("R-"+queue, queue, policy)
+		review, _, err := b.AddReview("R-"+queue, queue, policy, false)
 		if err != nil || review.Stage != Reviewing {
 			t.Fatalf("review add at the build threshold: %+v err %v", review, err)
 		}
 	}
-	if b.Count(ThresholdBuild) != 1 || b.Count(ThresholdReview) != 1 {
-		t.Fatalf("build %d review %d, want the build Task and the queue review", b.Count(ThresholdBuild), b.Count(ThresholdReview))
+	if b.Count(ThresholdBuild) != 1 || b.Count(ThresholdReview) != 2 {
+		t.Fatalf("build %d review %d, want the build Task and both reviews", b.Count(ThresholdBuild), b.Count(ThresholdReview))
 	}
 }
 
