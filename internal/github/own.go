@@ -1,11 +1,9 @@
 package github
 
 import (
-	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -15,13 +13,13 @@ import (
 type OwnIssue struct {
 	Issue
 	Assignees []string
-	// Blockers are the Issues that the body's Blocked by lines name, in
-	// the order of the body.
+	// Blockers are the Issues that the native blocked-by links of the
+	// Issue name, in any repository, in the order that GitHub returns them.
 	Blockers []Blocker
 }
 
 // Blocker is an Issue that blocks an OwnIssue. ID is owner/name#number.
-// Open is false only when GitHub reports the Issue closed or its PR merged.
+// Open is false once GitHub reports the Issue closed.
 type Blocker struct {
 	ID   string
 	Open bool
@@ -30,7 +28,7 @@ type Blocker struct {
 // ownLimit is the most Issues that each search reads.
 const ownLimit = 200
 
-const ownFields = "repository,number,title,body,url,state,labels,assignees,author,isPullRequest"
+const ownFields = "id,repository,number,title,body,url,state,labels,assignees,author,isPullRequest"
 
 type ghUser struct {
 	Login string `json:"login"`
@@ -38,6 +36,8 @@ type ghUser struct {
 
 type ghOwn struct {
 	ghIssue
+	// Node is the GraphQL node ID that the blocker read takes.
+	Node       string `json:"id"`
 	Repository struct {
 		NameWithOwner string `json:"nameWithOwner"`
 	} `json:"repository"`
@@ -60,14 +60,14 @@ func (g ghOwn) mine(login string) bool {
 }
 
 // OwnIssues lists the open Issues of the account login that are its own,
-// in every repository, with the state of each blocker. It runs two
-// searches, one for the assigned Issues and one for the unassigned Issues
-// that login opened, then one GraphQL call for the state of every blocker.
-// A search hit does not prove a blocker open, as the search index returns
-// an Issue for a few seconds after it closes. A failed blocker read still
-// returns the Issues, with each blocker open, and the error.
+// in every repository, with their blockers. It runs two searches, one for
+// the assigned Issues and one for the unassigned Issues that login opened,
+// then one GraphQL call per 100 Issues for their native blocked-by links.
+// A failed blocker read returns no Issues and the error, so that no Issue
+// shows unblocked by mistake.
 func (c *Client) OwnIssues(ctx context.Context, login string) ([]OwnIssue, error) {
 	var own []OwnIssue
+	var nodes []string
 	seen := map[string]bool{}
 	for _, filter := range [][]string{{"--assignee", login}, {"--author", login, "--no-assignee"}} {
 		args := append([]string{"search", "issues", "--state", "open", "--limit", strconv.Itoa(ownLimit), "--json", ownFields}, filter...)
@@ -89,87 +89,66 @@ func (c *Client) OwnIssues(ctx context.Context, login string) ([]OwnIssue, error
 				is.Assignees = append(is.Assignees, a.Login)
 			}
 			own = append(own, is)
+			nodes = append(nodes, g.Node)
 		}
 	}
-	var blockers []string
+	blockers, err := c.blockedBy(ctx, nodes)
+	if err != nil {
+		return nil, err
+	}
 	for i := range own {
-		for _, id := range BlockedBy(own[i].Repo, own[i].Body) {
-			own[i].Blockers = append(own[i].Blockers, Blocker{ID: id, Open: true})
-			if !slices.Contains(blockers, id) {
-				blockers = append(blockers, id)
-			}
-		}
+		own[i].Blockers = blockers[nodes[i]]
 	}
-	if len(blockers) == 0 {
-		return own, nil
-	}
-	closed, err := c.closedIssues(ctx, blockers)
-	for i := range own {
-		for j, b := range own[i].Blockers {
-			own[i].Blockers[j].Open = !closed[b.ID]
-		}
-	}
-	return own, err
+	return own, nil
 }
 
-var (
-	blockedLine = regexp.MustCompile(`(?im)^[\s>*-]*blocked by\b(.*)$`)
-	issueRef    = regexp.MustCompile(`(?:\b([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+))?#([1-9][0-9]*)\b`)
-)
+// blockedByQuery reads the native blocked-by links of each Issue node.
+const blockedByQuery = `query($ids: [ID!]!) {
+  nodes(ids: $ids) {
+    ... on Issue { id blockedBy(first: 100) { nodes { number state repository { nameWithOwner } } } }
+  }
+}`
 
-// BlockedBy lists the Issues that the body's Blocked by lines name, as
-// owner/name#number. A bare #12 is in repo, the Issue's own repository.
-func BlockedBy(repo, body string) []string {
-	var ids []string
-	for _, line := range blockedLine.FindAllStringSubmatch(body, -1) {
-		for _, m := range issueRef.FindAllStringSubmatch(line[1], -1) {
-			id := cmp.Or(m[1], repo) + "#" + m[2]
-			if !slices.Contains(ids, id) {
-				ids = append(ids, id)
-			}
+// nodesLimit is the most IDs that one nodes(ids:) query takes.
+const nodesLimit = 100
+
+// blockedBy reads the blockers of each Issue node, by node ID, in the order
+// that GitHub returns them. gh fails when a node does not resolve.
+func (c *Client) blockedBy(ctx context.Context, nodes []string) (map[string][]Blocker, error) {
+	blockers := map[string][]Blocker{}
+	for chunk := range slices.Chunk(nodes, nodesLimit) {
+		args := []string{"api", "graphql", "-f", "query=" + blockedByQuery}
+		for _, id := range chunk {
+			args = append(args, "-f", "ids[]="+id)
 		}
-	}
-	return ids
-}
-
-// closedIssues reads the state of each Issue in one GraphQL call. It
-// reports the closed Issues, and the merged or closed PRs, since #12 can
-// name a PR. An ID that GitHub does not return is absent.
-func (c *Client) closedIssues(ctx context.Context, ids []string) (map[string]bool, error) {
-	var decl, body strings.Builder
-	var vars []string
-	for i, id := range ids {
-		repo, n, err := ParseIssueID(id)
+		out, err := c.run(ctx, args...)
 		if err != nil {
 			return nil, err
 		}
-		owner, name, _ := strings.Cut(repo, "/")
-		fmt.Fprintf(&decl, "$o%[1]d: String!, $n%[1]d: String!, $p%[1]d: Int!, ", i)
-		fmt.Fprintf(&body, "i%[1]d: repository(owner: $o%[1]d, name: $n%[1]d) { issueOrPullRequest(number: $p%[1]d) { ... on Issue { state } ... on PullRequest { state } } }\n", i)
-		vars = append(vars, "-f", fmt.Sprintf("o%d=%s", i, owner), "-f", fmt.Sprintf("n%d=%s", i, name), "-F", fmt.Sprintf("p%d=%d", i, n))
-	}
-	query := "query(" + strings.TrimSuffix(decl.String(), ", ") + ") {\n" + body.String() + "}"
-	args := append([]string{"api", "graphql", "-f", "query=" + query}, vars...)
-	// gh exits with an error when one repository is missing, and still prints the others.
-	out, err := c.run(ctx, args...)
-	if err != nil && !json.Valid(out) {
-		return nil, err
-	}
-	var resp struct {
-		Data map[string]*struct {
-			Item *struct {
-				State string `json:"state"`
-			} `json:"issueOrPullRequest"`
-		} `json:"data"`
-	}
-	if err := json.Unmarshal(out, &resp); err != nil {
-		return nil, fmt.Errorf("parse GraphQL response: %w", err)
-	}
-	closed := map[string]bool{}
-	for i, id := range ids {
-		if r := resp.Data["i"+strconv.Itoa(i)]; r != nil && r.Item != nil {
-			closed[id] = r.Item.State == "CLOSED" || r.Item.State == "MERGED"
+		var resp struct {
+			Data struct {
+				Nodes []struct {
+					ID        string `json:"id"`
+					BlockedBy struct {
+						Nodes []struct {
+							Number     int    `json:"number"`
+							State      string `json:"state"`
+							Repository struct {
+								NameWithOwner string `json:"nameWithOwner"`
+							} `json:"repository"`
+						} `json:"nodes"`
+					} `json:"blockedBy"`
+				} `json:"nodes"`
+			} `json:"data"`
+		}
+		if err := json.Unmarshal(out, &resp); err != nil {
+			return nil, fmt.Errorf("parse GraphQL response: %w", err)
+		}
+		for _, n := range resp.Data.Nodes {
+			for _, b := range n.BlockedBy.Nodes {
+				blockers[n.ID] = append(blockers[n.ID], Blocker{ID: b.Repository.NameWithOwner + "#" + strconv.Itoa(b.Number), Open: b.State == "OPEN"})
+			}
 		}
 	}
-	return closed, nil
+	return blockers, nil
 }
