@@ -92,7 +92,8 @@ const usage = `usage: lineup [command]
   lineup rerun <task> <stage>  type the Stage's prompt into the Worker again, for example for ci_debug
   lineup open <task>           focus the Task's tab, or restore its closed Worker
   lineup merge <task>
-  lineup close <task>          end the Task, and close its tab and worktree
+  lineup close [<task>]        end the Task, and close its tab and worktree. With no
+                               <task>, end the Task of this tab or this folder
   lineup archive <task>        close a Done Task's tab and worktree, and hide it from the Board
 `
 

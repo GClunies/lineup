@@ -550,14 +550,24 @@ func cmdOpen(c scheduler.Client, args []string, out io.Writer) error {
 	return nil
 }
 
-// cmdClose ends the Task. It prints why lineup kept the Task's worktree, if
-// lineup kept it (PROD-TABS-020).
+// cmdClose ends the Task. With no ID, it ends the Task of the tab or the
+// folder where it runs (PROD-TABS-021). It prints why lineup kept the Task's
+// worktree, if lineup kept it (PROD-TABS-020).
 func cmdClose(c scheduler.Client, args []string, out io.Writer) error {
-	if len(args) != 1 {
-		return fmt.Errorf("%w: lineup close <task>", errUsage)
+	req := scheduler.Request{Op: "close"}
+	switch len(args) {
+	case 0:
+		req.Block = os.Getenv("REX_BLOCK")
+		if d, err := os.Getwd(); err == nil {
+			req.Dir, _ = filepath.EvalSymlinks(d)
+		}
+	case 1:
+		req.Task = args[0]
+	default:
+		return fmt.Errorf("%w: lineup close [<task>]", errUsage)
 	}
 	var why string
-	if err := c.Do(scheduler.Request{Op: "close", Task: args[0]}, &why); err != nil {
+	if err := c.Do(req, &why); err != nil {
 		return err
 	}
 	if why != "" {

@@ -9,12 +9,12 @@ end
 -- rex.exec runs a command with the Rex server's PATH.
 local LINEUP = "{{lineup}}"
 
-local function lineup(args)
+local function lineup(args, env)
   local argv = { LINEUP }
   for _, a in ipairs(args) do
     argv[#argv + 1] = a
   end
-  local r, err = rex.exec(argv, { timeout = 25 })
+  local r, err = rex.exec(argv, { timeout = 25, env = env })
   if r == nil then
     error(err, 0)
   end
@@ -317,6 +317,30 @@ rex.action{
       return { task = task.id, closed = false, reason = reason or "kept" }
     end
     return { task = task.id, closed = true, out = lineup({ "close", task.id }) }
+  end,
+}
+
+rex.action{
+  name = "lineup_close_here",
+  title = "Close This Task",
+  description = "End the lineup Task of this tab, and close its tab and worktree.",
+  category = "Lineup",
+  keywords = "lineup close end stop cancel this task tab",
+  run = function(ctx, args)
+    if ctx.block_id == nil then
+      error("open the palette in a Task's tab", 0)
+    end
+    local yes, reason = rex.ui.pick{
+      title = "Close the Task of this tab?",
+      items = {
+        { id = "close", title = "Close the Task", subtitle = "End the Task, and close its tab and worktree" },
+        { id = "keep", title = "Keep the Task" },
+      },
+    }
+    if yes ~= "close" then
+      return { closed = false, reason = reason or "kept" }
+    end
+    return { closed = true, out = lineup({ "close" }, { REX_BLOCK = ctx.block_id }) }
   end,
 }
 

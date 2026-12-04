@@ -51,6 +51,8 @@ type Rex interface {
 	// Panes returns the blocks of a tab. A block whose process Rex cannot
 	// read has no Program.
 	Panes(ctx context.Context, session, window string) ([]Pane, error)
+	// WindowOf returns the tab that holds the block, in any session.
+	WindowOf(ctx context.Context, block string) (string, error)
 	// IdleShell reports whether a block holds only a plain tab's shell, with
 	// nothing in its foreground. Rex restores every block that way after a
 	// restart, so lineup's program in it is gone.
