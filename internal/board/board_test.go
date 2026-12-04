@@ -935,16 +935,17 @@ func TestTheHeaderShowsTheLiveStateAtTheRight(t *testing.T) {
 // other live items (PROD-BOARD-009, PROD-REVIEW-020).
 func TestTheHeaderCountsTheReviewsThatWait(t *testing.T) {
 	gap := func(n int) string { return strings.Repeat(" ", n) }
+	const left = " lineup   Task view"
 	wait := scheduler.WaitingReview{Queue: "team", URL: "https://github.com/acme/data/pull/9", Repo: "acme/data", Number: 9, Title: "Fix the legend"}
 	for _, c := range []struct {
 		waiting, width int
 		want           string
 	}{
-		{2, 104, " lineup" + gap(2) + "● 2 working · +3 in reviews · 2 reviews wait · 4 done since yesterday · build 6/12 · review 4/3"},
-		{2, 74, " lineup" + gap(2) + "2 reviews wait · 4 done since yesterday · build 6/12 · review 4/3"},
-		{2, 73, " lineup" + gap(18) + "4 done since yesterday · build 6/12 · review 4/3"},
-		{1, 104, " lineup" + gap(2) + "● 2 working · +3 in reviews · 1 review waits · 4 done since yesterday · build 6/12 · review 4/3"},
-		{0, 104, " lineup" + gap(19) + "● 2 working · +3 in reviews · 4 done since yesterday · build 6/12 · review 4/3"},
+		{2, 116, left + gap(2) + "● 2 working · +3 in reviews · 2 reviews wait · 4 done since yesterday · build 6/12 · review 4/3"},
+		{2, 86, left + gap(2) + "2 reviews wait · 4 done since yesterday · build 6/12 · review 4/3"},
+		{2, 85, left + gap(18) + "4 done since yesterday · build 6/12 · review 4/3"},
+		{1, 116, left + gap(2) + "● 2 working · +3 in reviews · 1 review waits · 4 done since yesterday · build 6/12 · review 4/3"},
+		{0, 116, left + gap(19) + "● 2 working · +3 in reviews · 4 done since yesterday · build 6/12 · review 4/3"},
 	} {
 		m := headerBoard()
 		m.width = c.width
