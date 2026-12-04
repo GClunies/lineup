@@ -1,0 +1,40 @@
+cmd/lineup/review_test.go
+  s_017f56085e1360::t_b1bb4d0962c62c 395-418,420-433,435-442,448-450,452-453,456-464,466-487
+  s_017f56085e1360::t_192d2968790923 451
+  s_017f56085e1360::t_c4cfffac8cd097 443-447
+  s_017f56085e1360::t_56ec764762fde2 419,434,454-455,465
+cmd/lineup/main.go
+  s_017f56085e1360::t_6ada454e164f7d 68-71
+cmd/lineup/cli.go
+  s_017f56085e1360::t_c74fc5a9481cba 12
+  s_017f56085e1360::t_a02751ab39db65 219-220,223,229-230
+  s_017f56085e1360::t_08752de1110cf8 370
+  s_017f56085e1360::t_d43fc86f43e464 98,100,109-120
+  s_017f56085e1360::t_82280475480d34 346,361,365,377
+  s_017f56085e1360::t_18dbbd0390d73f 121,312-345,347-360,362-364,366-369,371-376,378-381
+  s_006a32cec29c0e::t_9989d4ac20882b 122
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "c9a3ba3bb675ebeccff9716b4414b6e4271c8a37",
+  "prompts": {},
+  "sessions": {
+    "s_006a32cec29c0e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "7993869a-86ad-43bb-8ae7-7c5a1ae308f4",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    },
+    "s_017f56085e1360": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "09e8916c-ff6a-45d7-9a06-003106b3987d",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
