@@ -1,0 +1,79 @@
+internal/board/view.go
+  s_9f9241b6b9622f::t_80e053b8ccd5ce 465-466
+internal/board/view_test.go
+  s_9f9241b6b9622f::t_615c82c6cc00d0 83
+  s_9f9241b6b9622f::t_5197932cd50bbc 75
+cmd/lineup/decide.go
+  s_9f9241b6b9622f::t_2505b370e86ac3 40
+  s_9f9241b6b9622f::t_f87fc2a4b66f5f 92-95
+  s_9f9241b6b9622f::t_2bbf80678966a2 76-84
+internal/lifecycle/lead_test.go
+  s_9f9241b6b9622f::t_f01b6c5c020a27 5,7,129-308
+internal/lifecycle/property_test.go
+  s_9f9241b6b9622f::t_979b06b5d46638 322-323,329,331-334,341-344,351-366
+  s_9f9241b6b9622f::t_33a436e34813d2 26-33,368
+  s_006a32cec29c0e::t_38e8480794bf78 367,369
+docs/architecture-intent/lifecycle.md
+  s_9f9241b6b9622f::t_883ddea58ce4fe 57-63
+  s_9f9241b6b9622f::t_876d01398e9ae7 49
+  s_9f9241b6b9622f::t_aed5ba2eeda1b0 22
+internal/board/board_test.go
+  s_9f9241b6b9622f::t_f2601ab06d25f5 75
+internal/lifecycle/signal.go
+  s_9f9241b6b9622f::t_91816be88adb4e 235-236
+  s_9f9241b6b9622f::t_e77465da3e47d2 231-234
+  s_9f9241b6b9622f::t_e245aa271b897e 98-107
+  s_9f9241b6b9622f::t_024a880c92efcc 26-34
+  s_9f9241b6b9622f::t_6d60d2e406e386 178-180
+  s_9f9241b6b9622f::t_c7d2c14c60f371 146-148
+  s_9f9241b6b9622f::t_146f392279f28c 227-230
+internal/lifecycle/board.go
+  s_9f9241b6b9622f::t_9725b38bcfebdb 486-500,502-517
+  s_9f9241b6b9622f::t_efc25fa7e90af2 501
+  s_9f9241b6b9622f::t_58bf08fef9af02 469-471,473
+  s_9f9241b6b9622f::t_33acf4c33ccbf7 483-485
+  s_9f9241b6b9622f::t_85ba3ab8dbfa3a 213-214,216-225,233-254
+  s_9b23e65d5527b2::t_d0de4fa4ab2ef2 255
+internal/lifecycle/stage.go
+  s_9f9241b6b9622f::t_80ac269093729a 220-223
+  s_9f9241b6b9622f::t_86c3f1247c60a5 125-131
+  s_9f9241b6b9622f::t_9ca856681274e1 152-156
+  s_9f9241b6b9622f::t_21a32a88b736d7 92-93
+  s_9f9241b6b9622f::t_a53cc705b76818 212-217
+  s_9f9241b6b9622f::t_326877de41f2e7 27-28
+cmd/lineup/decide_test.go
+  s_9f9241b6b9622f::t_435a9bf432544b 178-185,187-188,193-203
+  s_006a32cec29c0e::t_910d63eb287ecf 204-205
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "e12ef1636ef3924e22d12f4c3220028a5476533e",
+  "prompts": {},
+  "sessions": {
+    "s_006a32cec29c0e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "7993869a-86ad-43bb-8ae7-7c5a1ae308f4",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    },
+    "s_9b23e65d5527b2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "5c2b50c9-b9a5-44c7-9751-6468f47d99f5",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    },
+    "s_9f9241b6b9622f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "da579de7-0430-488d-8089-912a0a335810",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
