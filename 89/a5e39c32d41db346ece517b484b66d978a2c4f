@@ -12,6 +12,7 @@ internal/board/view.go
   s_309045f8a9140f::t_a29314fb266255 252
   s_309045f8a9140f::t_0b2ab3d4d1146a 259
   s_2f08e958dfb2b3::t_d7b70027cc10d1 650
+  s_309045f8a9140f::t_28ab1a2f83d71a 635
 internal/scheduler/ports.go
   s_309045f8a9140f::t_492860f4adb5eb 296
 cmd/lineup/wire.go
