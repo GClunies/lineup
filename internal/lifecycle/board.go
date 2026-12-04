@@ -468,9 +468,11 @@ func (t *Task) measure(f PRFacts) {
 
 // lostTab flags a Task in a Stage that needs the Worker, when the Worker has
 // no tab. A flag that the Worker's own state set gives way, because that
-// Worker is gone. Any other flag stays, because it holds without a Worker.
+// Worker is gone, and so does a run flag, which the next run step sets
+// again once the tab is back. Any other flag stays, because it holds without
+// a Worker.
 func (t *Task) lostTab(s TabClosed) {
-	if !t.Stage.NeedsWorker() || t.Flag != "" && !t.Flag.Transient() && t.Flag != ReasonTabClosed {
+	if !t.Stage.NeedsWorker() || t.Flag != "" && !t.Flag.Transient() && t.Flag != ReasonTabClosed && !t.Flag.OfRun() {
 		return
 	}
 	var detail string
@@ -486,7 +488,7 @@ func (t *Task) lostTab(s TabClosed) {
 func (t *Task) runTo(s Stage) {
 	flag, detail := t.Flag, t.FlagDetail
 	t.enter(s)
-	if !flag.ofRun() {
+	if !flag.OfRun() {
 		t.flag(flag, detail)
 	}
 }
@@ -509,7 +511,7 @@ func (t *Task) runSeen(s RunSeen) []Effect {
 	case s.Waits != "":
 		want, detail = ReasonThreshold, s.Waits
 	}
-	if t.Flag == "" || t.Flag.ofRun() {
+	if t.Flag == "" || t.Flag.OfRun() {
 		t.flag(want, detail)
 	}
 	return nil

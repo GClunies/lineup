@@ -57,7 +57,7 @@ Not: Bot rounds that spend the Responding budget.
 
 ## ARCH-LIFE-011: One level Signal carries the facts of a run
 
-Each run step of a Lead in Running sends `run-seen` with the facts of its Project: the Project is done, a dependency closed with no merge, or an Issue waits at a threshold. Done moves the Lead to Project done. Else the reducer sets `dependency closed` before `threshold`, and a run flag clears when its cause goes. A run flag never replaces a flag that the Worker or the tab set. A second `run-seen` with the same facts changes nothing.
+Each run step of a Lead in Running sends `run-seen` with the facts of its Project: the Project is done, a dependency closed with no merge, or an Issue waits at a threshold. Done moves the Lead to Project done. Else the reducer sets `dependency closed` before `threshold`, and a run flag clears when its cause goes. A run flag never replaces a flag that the Worker or the tab set, and a lost tab replaces a run flag. A second `run-seen` with the same facts changes nothing.
 
 Because: A restart loses a wait that no new edge repeats, so each step measures the facts again.
 Not: Edge Signals for each merge and each close, which a restart misses.

@@ -217,9 +217,9 @@ const (
 	ReasonDependencyClosed Reason = "dependency closed"
 )
 
-// ofRun reports whether the run of a Project sets the reason. Only the run
+// OfRun reports whether the run of a Project sets the reason. Only the run
 // sets it and clears it (PROD-LIFE-023).
-func (r Reason) ofRun() bool { return r == ReasonThreshold || r == ReasonDependencyClosed }
+func (r Reason) OfRun() bool { return r == ReasonThreshold || r == ReasonDependencyClosed }
 
 // reasonWorkerLost is the flag that a Record from before tab closed can carry.
 const reasonWorkerLost Reason = "worker lost"

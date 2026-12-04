@@ -248,16 +248,27 @@ func TestRunAndStopDropOnlyTheRunFlag(t *testing.T) {
 }
 
 // PROD-PROJ-008, PROD-LIFE-015: the Lead answers for a running Project, so a
-// lost tab in Running flags it.
+// lost tab in Running flags it, in place of a run flag. The next run step
+// sets the run flag again once the tab is back.
 func TestALostTabInRunningFlagsTheLead(t *testing.T) {
 	b, task := leadIn(Running)
+	waits := RunSeen{Waits: "build 5/5: ENG-9 waits"}
+	b.Apply(task.ID, waits)
 	b.Apply(task.ID, TabClosed{})
 	if task.Stage != Running || task.Flag != ReasonTabClosed {
 		t.Fatalf("stage %s flag %q, want Running and tab closed", task.Stage, task.Flag)
 	}
+	b.Apply(task.ID, waits)
+	if task.Flag != ReasonTabClosed {
+		t.Fatalf("a run step replaced tab closed with %q", task.Flag)
+	}
 	b.Apply(task.ID, TabOpened{})
 	if task.Flag != "" {
 		t.Fatalf("the restored tab left flag %q", task.Flag)
+	}
+	b.Apply(task.ID, waits)
+	if task.Flag != ReasonThreshold {
+		t.Fatalf("the step after the restore set flag %q, want threshold", task.Flag)
 	}
 	b, task = leadIn(ProjectDone)
 	b.Apply(task.ID, TabClosed{})
