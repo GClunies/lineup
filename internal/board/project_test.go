@@ -1,0 +1,427 @@
+package board
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
+	"github.com/muesli/termenv"
+	"pgregory.net/rapid"
+
+	"github.com/gclunies/lineup/internal/config"
+	"github.com/gclunies/lineup/internal/lifecycle"
+	"github.com/gclunies/lineup/internal/linear"
+	"github.com/gclunies/lineup/internal/localissues"
+	"github.com/gclunies/lineup/internal/scheduler"
+)
+
+// inProject is a Linear Issue of the user's in the Project, in a state of type typ.
+func inProject(id, project, typ string, blockedBy ...string) linear.Issue {
+	is := mineIssue(id, typ, 2, blockedBy...)
+	is.Project = &linear.Project{ID: "p-" + project, Name: project}
+	return is
+}
+
+// projectBoard is a Board in the Project view, 120 columns wide and 40 high.
+// Billing holds its Lead and the build Tasks ENG-1, ENG-2, and the merged
+// ENG-3 in Follow-up, whose QA Task QA-ENG-3 waits, and the Issue rows ENG-4
+// and ENG-5, which ENG-4 blocks. Payments holds two build Tasks that need the user,
+// audit and Cache one Issue row each, and Search only its Lead. WEB-1 and
+// LOCAL-1 have no Project.
+func projectBoard(t *testing.T) Model {
+	t.Helper()
+	ready := tv("ENG-2", lifecycle.ReadyToLand, "data", "Ship the invoice", "#2 ✓ approved · ready to land", time.Hour)
+	merged := tv("ENG-3", lifecycle.Done, "data", "Bill the trial", "#3 merged", time.Hour)
+	merged.Outcome = string(lifecycle.OutcomeMerged)
+	qa := tv("QA-ENG-3", lifecycle.QAWaiting, "data", "Bill the trial", "", time.Hour)
+	qa.Kind = lifecycle.KindQA
+	asks := tv("PAY-1", lifecycle.Working, "data", "Refund the card", "question", time.Hour)
+	asks.Flag, asks.Group = "question", "Needs you"
+	search := lead(lifecycle.Shaping)
+	search.ID, search.Title, search.Project = "LEAD-2", "Search", "Search"
+	v := scheduler.BoardView{Thresholds: builds(3, 5), Tasks: []scheduler.TaskView{
+		tv("ENG-1", lifecycle.Working, "data", "Draft the invoice", "", time.Hour),
+		lead(lifecycle.Shaping),
+		ready, merged, qa, asks,
+		tv("PAY-2", lifecycle.ReadyToLand, "data", "Charge the card", "#9 ✓ approved · ready to land", time.Hour),
+		search,
+		tv("WEB-1", lifecycle.Working, "web", "Fix the map", "", time.Hour),
+	}}
+	m := newModel(&fakeClient{}, v)
+	m.width, m.height = 120, 40
+	m.layout()
+	m = feed(m, mineIssuesMsg{ws: acme, live: true, issues: []linear.Issue{
+		inProject("ENG-1", "Billing", "started"), inProject("ENG-2", "Billing", "started"), inProject("ENG-3", "Billing", "started"), inProject("PAY-1", "Payments", "started"),
+		inProject("PAY-2", "Payments", "started"), inProject("ENG-4", "Billing", "unstarted"), inProject("ENG-5", "Billing", "unstarted", "ENG-4"),
+		inProject("AUD-1", "audit", "unstarted"), inProject("CAC-1", "Cache", "backlog"),
+	}}, mineLocalMsg{issues: []localissues.Issue{localIssue(1, localissues.Todo)}})
+	m, _ = press(m, "v")
+	return m
+}
+
+// headings are the headings on screen, top to bottom, without the closed mark.
+func headings(m Model) []string {
+	var out []string
+	for _, l := range m.rowLines(m.width, m.bodyHeight()) {
+		if g, ok := headingName(l.id); ok && g != "" {
+			out = append(out, strings.TrimSuffix(strings.TrimSpace(strings.TrimPrefix(ansi.Strip(l.text), "▸")), " …"))
+		}
+	}
+	return out
+}
+
+// rowsOf lists the row IDs on screen under the heading that starts with g, in screen order.
+func rowsOf(m Model, g string) []string {
+	var out []string
+	in := false
+	for _, l := range m.rowLines(m.width, m.bodyHeight()) {
+		if h, ok := headingName(l.id); ok {
+			in = h == g
+			continue
+		}
+		if in && l.id != "" {
+			out = append(out, l.id)
+		}
+	}
+	return out
+}
+
+// rowText is the line of the row id on screen, with its escape codes.
+func rowText(t *testing.T, m Model, id string) string {
+	t.Helper()
+	for _, l := range m.rowLines(m.width, m.bodyHeight()) {
+		if l.id == id {
+			return l.text
+		}
+	}
+	t.Fatalf("no row %s on screen:\n%s", id, screen(m))
+	return ""
+}
+
+// wordOf is the status word on the row of id: its third cell.
+func wordOf(t *testing.T, m Model, id string) string {
+	t.Helper()
+	l := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(ansi.Strip(rowText(t, m, id))), "▸"))
+	return regexp.MustCompile(`\s{2,}`).Split(l, -1)[2]
+}
+
+// v switches the Board between the Task view and the Project view, and the
+// header names the view that shows. The footer names the view that v
+// switches to (PROD-BOARD-001, PROD-BOARD-028).
+func TestVSwitchesTheViewAndTheHeaderNamesIt(t *testing.T) {
+	m := newModel(&fakeClient{}, fixture())
+	m.width = 160
+	for _, want := range []struct{ shows, next string }{{"Task view", "Project view"}, {"Project view", "Task view"}, {"Task view", "Project view"}} {
+		if h := ansi.Strip(m.header()); !strings.HasPrefix(h, " lineup   "+want.shows+"  ") {
+			t.Fatalf("header %q, want lineup and then %s", h, want.shows)
+		}
+		if f := footerAt(m, 160); !strings.Contains(f, "v "+want.next+"   z agent") {
+			t.Fatalf("footer %q, want v %s before z", f, want.next)
+		}
+		m, _ = press(m, "v")
+	}
+}
+
+// v writes the view to the view file, so a new Board opens on it. A broken
+// file or no file opens the Task view (PROD-BOARD-028).
+func TestTheBoardKeepsTheViewAcrossRestarts(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "board-view.json")
+	open := func() Model { return New(fixture(), Options{Client: &fakeClient{}, ViewFile: path}) }
+	if m := open(); m.view != viewTask {
+		t.Fatalf("with no file the Board opens on %s, want the Task view", m.view)
+	}
+	m, cmd := press(open(), "v")
+	if cmd == nil {
+		t.Fatal("v wrote no file")
+	}
+	m = run(m, cmd)
+	if m.status != "" {
+		t.Fatalf("the write failed: %s", m.status)
+	}
+	if again := open(); again.view != viewProject || !strings.Contains(ansi.Strip(again.header()), "Project view") {
+		t.Fatalf("a new Board opens on %s, want the Project view", again.view)
+	}
+	run(press(open(), "v"))
+	if again := open(); again.view != viewTask {
+		t.Fatalf("after a second v a new Board opens on %s, want the Task view", again.view)
+	}
+	if err := os.WriteFile(path, []byte("{"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if again := open(); again.view != viewTask {
+		t.Fatalf("a broken file opens %s, want the Task view", again.view)
+	}
+}
+
+// A failed write of the view file shows as the Board message, and the view
+// still switches.
+func TestAFailedWriteOfTheViewShowsAnError(t *testing.T) {
+	dir := t.TempDir()
+	m := New(fixture(), Options{Client: &fakeClient{}, ViewFile: filepath.Join(dir, "file", "board-view.json")})
+	if err := os.WriteFile(filepath.Join(dir, "file"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	m = run(press(m, "v"))
+	if m.view != viewProject || !m.statusE || !strings.HasPrefix(m.status, "Board view: ") {
+		t.Fatalf("view %s, status %q (error %v), want the Project view and the write error", m.view, m.status, m.statusE)
+	}
+}
+
+// The Project view has one group for each Project. The Projects with more
+// rows that need the user come first, then the names in any case, and No
+// Project comes last. A heading counts the merged build Tasks of a Project
+// among its build Tasks and Issue rows, and No Project counts its rows
+// (PROD-BOARD-029).
+func TestTheProjectViewGroupsTheRowsByProject(t *testing.T) {
+	m := projectBoard(t)
+	want := []string{"Payments · 0/2 merged", "Billing · 1/5 merged", "audit · 0/1 merged", "Cache · 0/1 merged", "Search", "No Project 2"}
+	if got := headings(m); !slices.Equal(got, want) {
+		t.Fatalf("headings %q, want %q:\n%s", got, want, screen(m))
+	}
+	if hasHeading(screen(m), "Needs you") || hasHeading(screen(m), "Working") {
+		t.Fatalf("the Project view shows a group of the Task view:\n%s", screen(m))
+	}
+	if got := rowsOf(m, noProject); !slices.Equal(got, []string{"WEB-1", "LOCAL-1"}) {
+		t.Fatalf("No Project holds %v, want WEB-1 and LOCAL-1", got)
+	}
+}
+
+// A Task with no Project of its own takes the Project of its Linear Issue,
+// and a QA Task takes the Project of its build Task. The rows sort by their
+// word, and the Lead comes first among equals (PROD-BOARD-029).
+func TestTheProjectViewSortsTheRowsByTheirWord(t *testing.T) {
+	m := projectBoard(t)
+	want := []string{"ENG-2", "LEAD-1", "ENG-1", "QA-ENG-3", "ENG-5", "ENG-4", "ENG-3"}
+	if got := rowsOf(m, "Billing"); !slices.Equal(got, want) {
+		t.Fatalf("Billing holds %v, want %v:\n%s", got, want, screen(m))
+	}
+	words := []string{"needs you", "working", "working", "QA", "blocked", "next", "done"}
+	for i, id := range want {
+		if got := wordOf(t, m, id); got != words[i] {
+			t.Errorf("%s shows %q, want %q", id, got, words[i])
+		}
+	}
+	for id, w := range map[string]string{"PAY-1": "needs you", "PAY-2": "needs you", "WEB-1": "working", "LOCAL-1": "next", "CAC-1": "next", "LEAD-2": "working"} {
+		if got := wordOf(t, m, id); got != w {
+			t.Errorf("%s shows %q, want %q", id, got, w)
+		}
+	}
+}
+
+// A row that needs the user and a blocked row show their word in pink, and a
+// done row and a Backlog row fade (PROD-BOARD-029).
+func TestTheProjectViewColorsTheWords(t *testing.T) {
+	before := lipgloss.ColorProfile()
+	t.Cleanup(func() { lipgloss.SetColorProfile(before) })
+	lipgloss.SetColorProfile(termenv.TrueColor)
+	const pink, gray = "38;2;243;163;181", "38;2;154;163;173"
+	sgr := regexp.MustCompile(`\x1b\[([0-9;]*)m`)
+	m := projectBoard(t)
+	m.sel = headingKey("Search")
+	for _, c := range []struct {
+		id, word    string
+		pink, faded bool
+	}{
+		{"ENG-2", "needs you", true, false},
+		{"ENG-5", "blocked", true, true},
+		{"ENG-1", "working", false, false},
+		{"ENG-3", "done", false, true},
+		{"CAC-1", "next", false, true},
+	} {
+		l := rowText(t, m, c.id)
+		at := strings.Index(l, c.word)
+		if at < 0 {
+			t.Fatalf("the %s row lacks %q: %q", c.id, c.word, l)
+		}
+		last := ""
+		if codes := sgr.FindAllStringSubmatch(l[:at], -1); len(codes) > 0 {
+			last = codes[len(codes)-1][1]
+		}
+		if strings.Contains(last, pink) != c.pink {
+			t.Errorf("the %s row shows %q in %q, want pink %v", c.id, c.word, last, c.pink)
+		}
+		if faded := strings.Contains(l[:strings.Index(l, c.id)], gray); faded != c.faded {
+			t.Errorf("the %s row fades %v, want %v: %q", c.id, faded, c.faded, l)
+		}
+	}
+}
+
+// The filter narrows the rows of the Project view, as it does in the Task
+// view, and esc gives them back (PROD-BOARD-015, PROD-BOARD-028).
+func TestTheFilterNarrowsTheProjectView(t *testing.T) {
+	m := projectBoard(t)
+	before := screen(m)
+	m, _ = press(m, "/")
+	for _, r := range "card" {
+		m, _ = press(m, string(r))
+	}
+	if got := headings(m); !slices.Equal(got, []string{"Payments · 0/2 merged"}) {
+		t.Fatalf("headings %q under the filter, want Payments alone:\n%s", got, screen(m))
+	}
+	if ids := m.rowIDs(); !slices.Equal(ids, []string{"PAY-1", "PAY-2"}) {
+		t.Fatalf("stops %v, want the matches PAY-1 and PAY-2 and no heading", ids)
+	}
+	m, _ = press(m, "esc")
+	if after := screen(m); after != before {
+		t.Fatalf("esc did not give the rows back:\n%s\nwant\n%s", after, before)
+	}
+}
+
+// d hides the rows of Done in the Project view too, and shows them again
+// (PROD-BOARD-005, PROD-BOARD-028).
+func TestDHidesTheDoneRowsInTheProjectView(t *testing.T) {
+	v := fixture()
+	m := newModel(&fakeClient{}, v)
+	m, _ = press(m, "v")
+	if !strings.Contains(screen(m), "ENG-560") {
+		t.Fatalf("the Project view lacks the Done row ENG-560:\n%s", screen(m))
+	}
+	m, _ = press(m, "d")
+	if strings.Contains(screen(m), "ENG-560") {
+		t.Fatalf("d did not hide ENG-560:\n%s", screen(m))
+	}
+	m, _ = press(m, "d")
+	if !strings.Contains(screen(m), "ENG-560") {
+		t.Fatalf("a second d did not show ENG-560:\n%s", screen(m))
+	}
+}
+
+// enter on a Project heading closes the Project and opens it again, and the
+// Task view keeps its own groups: a Project named Done does not close the
+// Task view's Done (PROD-BOARD-005, PROD-BOARD-028).
+func TestEnterOnAProjectHeadingClosesAndOpensIt(t *testing.T) {
+	m := projectBoard(t)
+	m.sel = headingKey("Billing")
+	m, _ = press(m, "enter")
+	if out := screen(m); !strings.Contains(out, "▸Billing · 1/5 merged …") || strings.Contains(out, "ENG-4 ") {
+		t.Fatalf("enter did not close Billing:\n%s", out)
+	}
+	if f := footerAt(m, 120); !strings.Contains(f, "\n Billing\n 7 rows\n") || !strings.Contains(f, "enter open") {
+		t.Fatalf("the strip on the closed heading:\n%s", f)
+	}
+	m, _ = press(m, "enter")
+	if out := screen(m); !strings.Contains(out, "ENG-4 ") {
+		t.Fatalf("a second enter did not open Billing:\n%s", out)
+	}
+
+	done := tv("ENG-7", lifecycle.Working, "data", "Close the books", "", time.Hour)
+	m = feed(newModel(&fakeClient{}, scheduler.BoardView{Thresholds: builds(0, 5), Tasks: []scheduler.TaskView{done, fixture().Tasks[1]}}),
+		mineIssuesMsg{ws: acme, live: true, issues: []linear.Issue{inProject("ENG-7", "Done", "started")}})
+	m = openAll(m)
+	m, _ = press(m, "v")
+	m.sel = headingKey("Done")
+	m, _ = press(m, "enter", "v")
+	if out := screen(m); !strings.Contains(out, "ENG-560") {
+		t.Fatalf("closing the Project Done closed the Task view's Done:\n%s", out)
+	}
+}
+
+// A capture in the Project view opens No Project, where the new local Issue
+// lands, and selects the new row (PROD-BOARD-005).
+func TestNInTheProjectViewOpensNoProjectAndSelectsTheNewRow(t *testing.T) {
+	e, _ := captureEnv(t)
+	e.m = feed(e.m, boardMsg(fixture()))
+	e.press("v")
+	e.m.sel = headingKey(noProject)
+	e.press("enter")
+	if out := screen(e.m); strings.Contains(out, "LOCAL-1") || !strings.Contains(out, "No Project 8 …") {
+		t.Fatalf("enter did not close No Project:\n%s", out)
+	}
+	e.press("n", "Retry failed loads", "enter")
+	if out := screen(e.m); e.m.sel != "LOCAL-2" || !strings.Contains(out, "Retry failed loads") {
+		t.Fatalf("selection %q, want the new row LOCAL-2 on screen:\n%s", e.m.sel, out)
+	}
+}
+
+// The keys of a row work the same in the Project view: enter opens a Task,
+// and s on an Issue row opens the skill picker (PROD-BOARD-028).
+func TestTheKeysOfARowWorkTheSameInTheProjectView(t *testing.T) {
+	m := projectBoard(t)
+	f := m.client.(*fakeClient)
+	m.sel = "ENG-1"
+	m, cmd := press(m, "enter")
+	run(m, cmd)
+	if got := f.ops(); !slices.Equal(got, []string{"open"}) {
+		t.Fatalf("enter on ENG-1 sent %v, want open", got)
+	}
+	m.sel = "ENG-4"
+	if fs := footerAt(m, 120); !strings.Contains(fs, " ENG-4 · Up next") || !strings.Contains(fs, "s start") {
+		t.Fatalf("the strip of ENG-4 in the Project view:\n%s", fs)
+	}
+	m, _ = press(m, "s")
+	if m.mode != modeSkill {
+		t.Fatalf("s on ENG-4 left mode %d, want the skill picker", m.mode)
+	}
+}
+
+// v keeps the selected row when it is on screen in the other view, and
+// selects the first row when it is not.
+func TestVKeepsTheSelectedRow(t *testing.T) {
+	m := projectBoard(t)
+	m.sel = "ENG-5"
+	m, _ = press(m, "v")
+	if m.view != viewTask || m.sel != "ENG-5" {
+		t.Fatalf("view %s, selection %s, want the Task view on ENG-5", m.view, m.sel)
+	}
+	m.sel = headingKey("Working")
+	m, _ = press(m, "v")
+	if ids := m.rowIDs(); m.sel != ids[1] || ids[0] != headingKey("Payments") {
+		t.Fatalf("selection %s, want the first row of %v", m.sel, ids)
+	}
+}
+
+// For any rows, the Project view lists the rows that the Task view lists with
+// every group open, each once, and No Project comes last.
+func TestTheProjectViewListsTheRowsOfTheTaskView(t *testing.T) {
+	rapid.Check(t, func(t *rapid.T) {
+		stages := []lifecycle.Stage{lifecycle.Working, lifecycle.CIRunning, lifecycle.ReadyToLand, lifecycle.Done, lifecycle.QAWaiting, lifecycle.Shaping, lifecycle.SplitReady}
+		projects := []string{"", "Billing", "billing", "Done", "No Project", "Team"}
+		var tasks []scheduler.TaskView
+		var lin []linear.Issue
+		for i := range rapid.IntRange(0, 10).Draw(t, "tasks") {
+			task := tv(fmt.Sprintf("ENG-%d", i), rapid.SampledFrom(stages).Draw(t, "stage"), "data", "t", "", 0)
+			task.Kind = rapid.SampledFrom([]lifecycle.Kind{lifecycle.KindBuild, lifecycle.KindQA, lifecycle.KindLead, lifecycle.KindReview}).Draw(t, "kind")
+			if p := rapid.SampledFrom(projects).Draw(t, "Task project"); task.Kind == lifecycle.KindLead {
+				task.Project = p
+			} else if p != "" {
+				lin = append(lin, inProject(task.ID, p, rapid.SampledFrom([]string{"started", "unstarted"}).Draw(t, "Task state")))
+			}
+			tasks = append(tasks, task)
+		}
+		for i := range rapid.IntRange(0, 10).Draw(t, "Issues") {
+			p := rapid.SampledFrom(projects).Draw(t, "Issue project")
+			is := mineIssue(fmt.Sprintf("APP-%d", i), rapid.SampledFrom([]string{"unstarted", "backlog", "triage"}).Draw(t, "Issue state"), 1)
+			if p != "" {
+				is.Project = &linear.Project{Name: p}
+			}
+			lin = append(lin, is)
+		}
+		hidden := rapid.SliceOfDistinct(rapid.SampledFrom([]string{"Follow-up", "Backlog", "Up next", "Working", "Waiting", "Done"}), func(g string) string { return g }).Draw(t, "hidden")
+		m := newModel(&fakeClient{}, scheduler.BoardView{Thresholds: builds(0, 5), Tasks: tasks})
+		m.mine.lin[acme.ID] = lin
+		m.lay = newSections(config.Board{Order: config.DefaultBoard().Order, Hidden: hidden})
+		m.setBoard(m.board)
+		rows := func(m Model) []string {
+			return slices.DeleteFunc(m.rowIDs(), func(id string) bool {
+				_, heading := headingName(id)
+				return heading
+			})
+		}
+		want := rows(m)
+		m, _ = press(m, "v")
+		got := rows(m)
+		if !slices.Equal(slices.Sorted(slices.Values(got)), slices.Sorted(slices.Values(want))) {
+			t.Fatalf("the Project view lists %v, want the rows %v of the Task view", got, want)
+		}
+		if i := slices.Index(m.place.order, noProject); i >= 0 && i != len(m.place.order)-1 {
+			t.Fatalf("No Project is not last in %v", m.place.order)
+		}
+	})
+}

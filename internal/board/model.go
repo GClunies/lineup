@@ -73,6 +73,9 @@ type Options struct {
 	// Destinations is destinations.json in the state folder. It keeps the
 	// last Destinations that the user picked. Empty keeps them for this run.
 	Destinations string
+	// ViewFile is board-view.json in the state folder. It keeps the view that
+	// v picked across restarts (PROD-BOARD-028). Empty keeps it for this run.
+	ViewFile string
 	// Board is the layout of the sections. The zero value is the default.
 	Board config.Board
 	// ConfigErr is a problem with the config file. The Board shows it on its
@@ -129,8 +132,10 @@ type Model struct {
 	tasks   []scheduler.TaskView // the Task rows, in group order
 	issues  []issueRow           // the Issue rows of the work view, in group order
 	sel     string               // the ID of the selected Task or Issue row, or a heading's key
-	lay     sections             // the order of the sections, and which are closed or hidden
-	place   placement            // where the rows go on the screen
+	view    view                 // the view that shows
+	lay     sections             // the Task view's order of the groups, and which are closed or hidden
+	proj    sections             // the Project view's closed Projects
+	place   placement            // where the rows of the view go on the screen
 	online  bool
 	status  string
 	statusE bool
@@ -189,6 +194,8 @@ func New(v scheduler.BoardView, opts Options) Model {
 	m.mine = mine{lin: map[string][]linear.Issue{}, team: map[string][]linear.Issue{}, wss: map[string]linear.Workspace{}, fresh: map[string]bool{}}
 	m.box = newCaptureBox()
 	m.lay = newSections(opts.Board)
+	m.proj = sections{closed: map[string]bool{}}
+	m.view = readView(opts.ViewFile)
 	m.dests = destinations{linear: map[string][]destination{}, errs: map[string]string{}}
 	m.setBoard(v)
 	m.alerted = map[string]string{}
@@ -223,6 +230,9 @@ func (m *Model) setBoard(v scheduler.BoardView) {
 		m.issues = matching(q, m.issues, func(r issueRow) string { return r.ID + "  " + r.Title })
 	}
 	m.place = m.taskPlacement()
+	if m.view == viewProject {
+		m.place = m.projectPlacement(m.place)
+	}
 	m.keepSelection()
 }
 
@@ -259,28 +269,37 @@ func (m Model) fallback(ids []string) string {
 	return ids[0]
 }
 
+// secs is the state of the sections of the view that shows. Each view keeps
+// its own, so a Project named Done never closes the Task view's Done.
+func (m *Model) secs() *sections {
+	if m.view == viewProject {
+		return &m.proj
+	}
+	return &m.lay
+}
+
 // open reports whether the group shows its rows. Under a filter every
 // group with a match shows them.
-func (m Model) open(g string) bool { return m.query() != "" || !m.lay.closed[g] }
+func (m Model) open(g string) bool { return m.query() != "" || !m.secs().closed[g] }
 
 // shown reports whether the group shows at all. Under a filter every group
 // with a match shows, a hidden one too.
-func (m Model) shown(g string) bool { return m.query() != "" || !m.lay.hidden[g] }
+func (m Model) shown(g string) bool { return m.query() != "" || !m.secs().hidden[g] }
 
-// limit is how many of the n rows of open group g show. An open Team shows
-// at most teamRows until the user asks for every row, and the filter shows
-// every match (PROD-BOARD-024).
+// limit is how many of the n rows of open group g show. An open Team of the
+// Task view shows at most teamRows until the user asks for every row, and the
+// filter shows every match (PROD-BOARD-024).
 func (m Model) limit(g string, n int) int {
-	if g == groupTeam && !m.lay.full[g] && m.query() == "" {
+	if m.view == viewTask && g == groupTeam && !m.lay.full[g] && m.query() == "" {
 		return min(n, teamRows)
 	}
 	return n
 }
 
 // rowIDs lists the selection stops in screen order. Each shown group with a
-// row has its heading, except Needs you, and then its rows when it is open,
-// up to its limit and then its more line (PROD-BOARD-013). Under a filter the
-// stops are the matching rows only.
+// row has its heading, except the Task view's Needs you, and then its rows
+// when it is open, up to its limit and then its more line (PROD-BOARD-013).
+// Under a filter the stops are the matching rows only.
 func (m Model) rowIDs() []string {
 	var ids []string
 	for _, g := range m.place.order {
@@ -288,7 +307,7 @@ func (m Model) rowIDs() []string {
 		if len(rows) == 0 || !m.shown(g) {
 			continue
 		}
-		if g != groupNeedsYou && m.query() == "" {
+		if (m.view == viewProject || g != groupNeedsYou) && m.query() == "" {
 			ids = append(ids, headingKey(g))
 		}
 		if m.open(g) {
@@ -304,7 +323,8 @@ func (m Model) rowIDs() []string {
 
 // toggleGroup opens the group if it is closed, and closes it if it is open.
 func (m Model) toggleGroup(g string) Model {
-	m.lay = m.lay.withClosed(g, m.open(g))
+	s := m.secs()
+	*s = s.withClosed(g, m.open(g))
 	return m
 }
 
@@ -318,14 +338,23 @@ func (m Model) showAll(g string) Model {
 }
 
 // toggleDone hides Done if it shows, and shows it, open, if it is hidden.
+// The Project view hides and shows the rows of Done too.
 func (m Model) toggleDone() Model {
 	hide := !m.lay.hidden[groupDone]
 	m.lay = m.lay.withHidden(groupDone, hide)
 	if !hide {
 		m.lay = m.lay.withClosed(groupDone, false)
 	}
-	m.keepSelection()
+	m.setBoard(m.board)
 	return m
+}
+
+// switchView shows the other view, and keeps it in the view file
+// (PROD-BOARD-028).
+func (m Model) switchView() (tea.Model, tea.Cmd) {
+	m.view = m.view.other()
+	m.setBoard(m.board)
+	return m, m.saveView()
 }
 
 // restorable reports whether open gives the Task a Worker: a started Task
@@ -387,6 +416,10 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.afterDetail(msg)
 	case statusesMsg:
 		return m.openStatuses(msg), nil
+	case viewSavedMsg:
+		if msg.err != nil {
+			m.setStatus("Board view: "+msg.err.Error(), true)
+		}
 	case tea.KeyMsg:
 		m.mouse = false
 		return m.key(msg)
@@ -479,6 +512,8 @@ func (m Model) boardKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m.move(-1), nil
 	case "d":
 		return m.toggleDone(), nil
+	case "v":
+		return m.switchView()
 	case "/":
 		return m.startFilter()
 	case "esc":

@@ -430,7 +430,9 @@ func (m Model) boxMsg(msg tea.Msg) (Model, tea.Cmd, bool) {
 		}
 		m.setStatus("added "+msg.id, false)
 		if msg.to.local() {
-			m.lay = m.lay.withClosed(groupBacklog, false).withHidden(groupBacklog, false) // a new local Issue is in the backlog
+			// A new local Issue is in the backlog, and it has no Project.
+			m.lay = m.lay.withClosed(groupBacklog, false).withHidden(groupBacklog, false)
+			m.proj = m.proj.withClosed(noProject, false)
 			m.want = msg.id
 			return m, m.loadMine(), true
 		}
