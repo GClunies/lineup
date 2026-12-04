@@ -49,6 +49,9 @@ func (g GitHub) load() tea.Msg {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	is, err := c.OwnIssues(ctx, login)
+	if err != nil {
+		return mineGitHubMsg{err: err}
+	}
 	var cs []config.Checkout
 	if g.Checkouts != nil {
 		cs = g.Checkouts()
@@ -56,7 +59,7 @@ func (g GitHub) load() tea.Msg {
 	is = slices.DeleteFunc(is, func(o github.OwnIssue) bool {
 		return !slices.ContainsFunc(cs, func(c config.Checkout) bool { return strings.EqualFold(c.Key, o.Repo) })
 	})
-	return mineGitHubMsg{issues: is, err: err}
+	return mineGitHubMsg{issues: is}
 }
 
 // issueRows makes the Issue rows from every Tracker that the Board reads, in

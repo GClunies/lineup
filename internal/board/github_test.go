@@ -17,7 +17,8 @@ import (
 )
 
 // fakeGH is a gh that answers the user's own Issues from the output that
-// internal/github recorded. While the file fail exists, each search fails.
+// internal/github recorded. While the file fail exists, each call whose
+// arguments start with its text fails.
 type fakeGH struct {
 	bin, fail string
 }
@@ -31,13 +32,12 @@ func newFakeGH(t *testing.T) fakeGH {
 	}
 	g := fakeGH{bin: filepath.Join(dir, "gh"), fail: filepath.Join(dir, "fail")}
 	script := `#!/bin/sh
+if [ -f "` + g.fail + `" ]; then
+  case "$*" in "$(cat "` + g.fail + `")"*) echo "HTTP 401: Bad credentials" >&2; exit 1 ;; esac
+fi
 case "$*" in
-"search issues"*)
-  if [ -f "` + g.fail + `" ]; then echo "HTTP 401: Bad credentials" >&2; exit 1; fi
-  case "$*" in
-  *--assignee*) cat "` + filepath.Join(td, "own_assigned.json") + `" ;;
-  *) cat "` + filepath.Join(td, "own_authored.json") + `" ;;
-  esac ;;
+"search issues"*--assignee*) cat "` + filepath.Join(td, "own_assigned.json") + `" ;;
+"search issues"*) cat "` + filepath.Join(td, "own_authored.json") + `" ;;
 "api graphql"*) cat "` + filepath.Join(td, "own_blockers.json") + `" ;;
 *) echo "unexpected: $*" >&2; exit 1 ;;
 esac
@@ -48,13 +48,15 @@ esac
 	return g
 }
 
-func (g fakeGH) failing(t *testing.T, on bool) {
+// failing makes each call that starts with call fail. An empty call ends
+// the failures.
+func (g fakeGH) failing(t *testing.T, call string) {
 	t.Helper()
-	if !on {
+	if call == "" {
 		os.Remove(g.fail)
 		return
 	}
-	if err := os.WriteFile(g.fail, nil, 0o600); err != nil {
+	if err := os.WriteFile(g.fail, []byte(call), 0o600); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -90,6 +92,8 @@ func githubRows(m Model) map[string]issueRow {
 	return rows
 }
 
+// Native links block #11 and #14, and the Blocked by line in the body of
+// #12 blocks nothing (PROD-ISSUE-006).
 func TestTheBoardShowsTheUsersOwnGitHubIssues(t *testing.T) {
 	e, _, _ := githubEnv(t)
 	rows := githubRows(e.m)
@@ -110,9 +114,9 @@ func TestTheBoardShowsTheUsersOwnGitHubIssues(t *testing.T) {
 		level                 int
 	}{
 		{"assigned, with the backlog label", "octo/sandbox#10", groupBacklog, "", 0},
-		{"blocked by an open Issue, its other blocker closed", "octo/sandbox#11", groupUpNext, "blocked by #12", 1},
-		{"opened by the user, with no assignee", "octo/sandbox#12", groupUpNext, "", 0},
-		{"its only blocker closed", "octo/sandbox#14", groupUpNext, "unblocked", 0},
+		{"blocked by open Issues in its repo and another, a third blocker closed", "octo/sandbox#11", groupUpNext, "blocked by #12, upstream/tool#5", 1},
+		{"opened by the user, with no assignee, a Blocked by line in its body", "octo/sandbox#12", groupUpNext, "", 0},
+		{"its only blocker, in another repo, closed", "octo/sandbox#14", groupUpNext, "unblocked", 0},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			r, ok := rows[c.id]
@@ -133,8 +137,8 @@ func TestTheBoardShowsTheUsersOwnGitHubIssues(t *testing.T) {
 		t.Errorf("the sandbox#14 row must show unblocked: %q", l)
 	}
 	e.m.sel = "octo/sandbox#11"
-	if f := footerAt(e.m, 200); !strings.Contains(f, "\n sandbox#11 · Up next · sandbox · blocked by #12\n") {
-		t.Errorf("the strip must name the blocker as #12:\n%s", f)
+	if f := footerAt(e.m, 200); !strings.Contains(f, "\n sandbox#11 · Up next · sandbox · blocked by #12, upstream/tool#5\n") {
+		t.Errorf("the strip must name the blocker in the repo as #12 and the other as upstream/tool#5:\n%s", f)
 	}
 }
 
@@ -236,27 +240,34 @@ func TestGitHubRowsShowOnlyWhileTheTrackerIsOn(t *testing.T) {
 	}
 }
 
+// A failed search or blocker read keeps the last GitHub rows, so #11 stays
+// blocked, and the footer shows the error until a good read (PROD-ISSUE-008).
 func TestAFailedGitHubReadShowsAStatusAndKeepsTheRows(t *testing.T) {
-	e, g, _ := githubEnv(t)
-	g.failing(t, true)
-	e.m = drain(e.m, e.m.loadMine())
-	if !e.m.statusE || !strings.Contains(e.m.status, "GitHub Issues: ") || !strings.Contains(e.m.status, "Bad credentials") {
-		t.Fatalf("status %q", e.m.status)
-	}
-	if len(githubRows(e.m)) != 4 || !slices.ContainsFunc(e.m.issues, func(r issueRow) bool { return r.ID == "ENG-9" }) {
-		t.Fatalf("rows after the failure: %v", rowIDs(e.m.issues))
-	}
-	g.failing(t, false)
-	e.m = drain(e.m, e.m.loadMine())
-	if e.m.status != "" {
-		t.Fatalf("status %q after a good read", e.m.status)
+	for _, call := range []string{"search issues", "api graphql"} {
+		t.Run(call, func(t *testing.T) {
+			e, g, _ := githubEnv(t)
+			g.failing(t, call)
+			e.m = drain(e.m, e.m.loadMine())
+			if !e.m.statusE || !strings.Contains(e.m.status, "GitHub Issues: ") || !strings.Contains(e.m.status, "Bad credentials") {
+				t.Fatalf("status %q", e.m.status)
+			}
+			rows := githubRows(e.m)
+			if len(rows) != 4 || rows["octo/sandbox#11"].status() != "blocked" || !slices.ContainsFunc(e.m.issues, func(r issueRow) bool { return r.ID == "ENG-9" }) {
+				t.Fatalf("rows after the failure: %v, #11 %q", rowIDs(e.m.issues), rows["octo/sandbox#11"].status())
+			}
+			g.failing(t, "")
+			e.m = drain(e.m, e.m.loadMine())
+			if e.m.status != "" {
+				t.Fatalf("status %q after a good read", e.m.status)
+			}
+		})
 	}
 }
 
 func TestAFailedFirstGitHubReadLeavesTheOtherRows(t *testing.T) {
 	e, _ := mineEnv(t)
 	g := newFakeGH(t)
-	g.failing(t, true)
+	g.failing(t, "search issues")
 	e.m.opts.GitHub = GitHub{Login: func() (string, bool, error) { return "octo", true, nil }, Client: &github.Client{Bin: g.bin}}
 	e.m = drain(e.m, e.m.loadMine())
 	if !strings.Contains(e.m.status, "GitHub Issues: ") || len(githubRows(e.m)) != 0 || len(e.m.issues) == 0 {
@@ -265,25 +276,25 @@ func TestAFailedFirstGitHubReadLeavesTheOtherRows(t *testing.T) {
 }
 
 // staleGH is a gh whose search still returns octo/sandbox#19 after it
-// closes, as GitHub's search index does for a few seconds. #20 is blocked
-// by #19. The file closed makes #19 closed in the search hit and in
-// GraphQL (PROD-ISSUE-006).
+// closes, as GitHub's search index does for a few seconds. A native link
+// makes #19 block #20. The file closed makes #19 closed in the search hit
+// and in GraphQL (PROD-ISSUE-006).
 type staleGH struct{ bin, closed string }
 
 func newStaleGH(t *testing.T) staleGH {
 	t.Helper()
 	dir := t.TempDir()
 	g := staleGH{bin: filepath.Join(dir, "gh"), closed: filepath.Join(dir, "closed")}
-	hit := func(n int, state, body string) string {
-		return fmt.Sprintf(`{"assignees":[{"login":"octo"}],"author":{"login":"octo"},"body":%q,"isPullRequest":false,"labels":[],"number":%d,"state":%q,"repository":{"nameWithOwner":"octo/sandbox"},"title":"Issue %d","url":"https://github.com/octo/sandbox/issues/%d"}`, body, n, state, n, n)
+	hit := func(n int, state string) string {
+		return fmt.Sprintf(`{"assignees":[{"login":"octo"}],"author":{"login":"octo"},"body":"","id":"I_%d","isPullRequest":false,"labels":[],"number":%d,"state":%q,"repository":{"nameWithOwner":"octo/sandbox"},"title":"Issue %d","url":"https://github.com/octo/sandbox/issues/%d"}`, n, n, state, n, n)
 	}
 	script := `#!/bin/sh
 state=open; gql=OPEN
 if [ -f "` + g.closed + `" ]; then state=closed; gql=CLOSED; fi
 case "$*" in
-"search issues"*--assignee*) echo '[` + hit(20, "open", "Blocked by #19") + `,` + hit(19, "'$state'", "") + `]' ;;
+"search issues"*--assignee*) echo '[` + hit(20, "open") + `,` + hit(19, "'$state'") + `]' ;;
 "search issues"*) echo '[]' ;;
-"api graphql"*) echo '{"data":{"i0":{"issueOrPullRequest":{"state":"'$gql'"}}}}' ;;
+"api graphql"*) echo '{"data":{"nodes":[{"id":"I_20","blockedBy":{"nodes":[{"number":19,"state":"'$gql'","repository":{"nameWithOwner":"octo/sandbox"}}]}},{"id":"I_19","blockedBy":{"nodes":[]}}]}}' ;;
 *) echo "unexpected: $*" >&2; exit 1 ;;
 esac
 `
