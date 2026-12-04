@@ -38,8 +38,16 @@ var (
 	restore   = choice{ID: "open", Title: "Restore the Worker", run: openWorker}
 	closeTask = choice{ID: "close", Title: "Close the Task", run: closeIt}
 	closeLead = choice{ID: "close", Title: "Close the Lead", run: closeIt}
-	merge     = choice{ID: "merge", Title: "Merge the PR", run: request("merge")}
-	rerun     = choice{ID: "rerun", Title: "Run the Stage again", run: func(c scheduler.Client, t scheduler.TaskView, _ string, _ io.Writer) error {
+	runIt     = choice{ID: "run", Title: "Run the Project", run: func(c scheduler.Client, t scheduler.TaskView, _ string, out io.Writer) error {
+		return cmdRun(c, []string{t.ID}, out)
+	}}
+	// startAnyway is the yes to the Issue that waits at the threshold in a
+	// Lead's run (PROD-LIFE-022).
+	startAnyway = choice{ID: "start", Title: "Start anyway", run: func(c scheduler.Client, t scheduler.TaskView, _ string, _ io.Writer) error {
+		return c.Do(scheduler.Request{Op: "run", Text: t.ID, OverThreshold: true}, nil)
+	}}
+	merge = choice{ID: "merge", Title: "Merge the PR", run: request("merge")}
+	rerun = choice{ID: "rerun", Title: "Run the Stage again", run: func(c scheduler.Client, t scheduler.TaskView, _ string, _ io.Writer) error {
 		return c.Do(scheduler.Request{Op: "rerun", Task: t.ID, Stage: t.StageKey}, nil)
 	}}
 	answer = choice{ID: "answer", Title: "Answer here", TakesText: true, run: func(c scheduler.Client, t scheduler.TaskView, text string, _ io.Writer) error {
@@ -70,6 +78,9 @@ var choicesFor = map[lifecycle.Reason][]choice{
 	lifecycle.ReasonBudgetSpent: {rerun, openTab, closeTask},
 	lifecycle.ReasonPRClosed:    {closeTask, openTab},
 	lifecycle.ReasonSetupFailed: {openTab, closeTask},
+	// A Lead's run sets these two (PROD-PALETTE-009).
+	lifecycle.ReasonThreshold:        {startAnyway, openTab},
+	lifecycle.ReasonDependencyClosed: {openTab},
 }
 
 // unflagged lists the choices for a Task in Needs you with no flag, by its
@@ -80,7 +91,7 @@ var unflagged = map[lifecycle.Stage][]choice{
 	lifecycle.ReadyToLand: {merge, openTab},
 	lifecycle.ReviewReady: {openTab, closeTask},
 	lifecycle.QAFailed:    {fix, accept, recheck, openTab},
-	lifecycle.SplitReady:  {openTab},
+	lifecycle.SplitReady:  {runIt, openTab},
 	lifecycle.ProjectDone: {closeLead, openTab},
 }
 

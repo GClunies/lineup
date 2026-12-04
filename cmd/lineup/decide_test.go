@@ -118,8 +118,9 @@ func TestDecideListsTheTasksThatNeedYou(t *testing.T) {
 		// those of its reason (PROD-QA-010).
 		"QA-ENG-1": {"fix Start a fix Task", "accept Accept the result", "recheck Check again", "open Open the tab"},
 		"QA-ENG-2": {"open Restore the Worker", "close Close the Task"},
-		// The user approves a Lead's split in its tab (PROD-PROJ-006).
-		"LEAD-1": {"open Open the tab"},
+		// The user approves a Lead's split and runs its Project
+		// (PROD-PALETTE-009).
+		"LEAD-1": {"run Run the Project", "open Open the tab"},
 	}
 	got := listDecisions(t, decideBoard())
 	var ids []string
@@ -306,5 +307,53 @@ func TestReadyNamesEachPRThatIsReadyToLand(t *testing.T) {
 	out.Reset()
 	if err := cmdReady(c, nil, &out); err != nil || out.Len() != 0 {
 		t.Errorf("with no PR ready to land: %q, %v, want nothing", out.String(), err)
+	}
+}
+
+// PROD-PALETTE-009: a Lead in Split ready runs its Project, and a Lead
+// whose run waits at the threshold starts the waiting Issue anyway.
+func TestTheChoicesOfALeadRunItsProject(t *testing.T) {
+	split := needing("LEAD-1", "")
+	split.Kind, split.Title, split.Stage, split.StageKey = lifecycle.KindLead, "Billing", "Split ready", "split_ready"
+	waits := needing("LEAD-2", lifecycle.ReasonThreshold)
+	waits.Kind, waits.Title, waits.Stage, waits.StageKey = lifecycle.KindLead, "Payments", "Running", "running"
+	closed := needing("LEAD-3", lifecycle.ReasonDependencyClosed)
+	closed.Kind, closed.Stage, closed.StageKey = lifecycle.KindLead, "Running", "running"
+	v := scheduler.BoardView{Tasks: []scheduler.TaskView{split, waits, closed}}
+	want := map[string][]string{
+		"LEAD-1": {"run Run the Project", "open Open the tab"},
+		"LEAD-2": {"start Start anyway", "open Open the tab"},
+		"LEAD-3": {"open Open the tab"},
+	}
+	for _, task := range listDecisions(t, v).Tasks {
+		var got []string
+		for _, ch := range task.Choices {
+			got = append(got, ch.ID+" "+ch.Title)
+		}
+		if !slices.Equal(got, want[task.ID]) {
+			t.Errorf("%s: choices %q, want %q", task.ID, got, want[task.ID])
+		}
+	}
+	for _, c := range []struct {
+		args []string
+		want scheduler.Request
+		out  string
+	}{
+		{[]string{"LEAD-1", "run"}, scheduler.Request{Op: "run", Text: "LEAD-1"}, "Running Billing (LEAD-1).\n"},
+		{[]string{"LEAD-2", "start"}, scheduler.Request{Op: "run", Text: "LEAD-2", OverThreshold: true}, ""},
+	} {
+		sched, got := fakeScheduler(t, map[string]scheduler.Response{
+			"ls": dataReply(t, v), "run": dataReply(t, scheduler.TaskView{ID: "LEAD-1", Title: "Billing"}),
+		})
+		var out bytes.Buffer
+		if err := cmdDecide(sched, c.args, &out); err != nil {
+			t.Fatalf("%q: %v", c.args, err)
+		}
+		if reqs := got(); len(reqs) != 2 || !reflect.DeepEqual(reqs[1], c.want) {
+			t.Errorf("%q: requests %+v, want ls then %+v", c.args, reqs, c.want)
+		}
+		if out.String() != c.out {
+			t.Errorf("%q: out %q, want %q", c.args, out.String(), c.out)
+		}
 	}
 }
