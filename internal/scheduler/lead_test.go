@@ -235,6 +235,23 @@ func TestAShapeAtTheProjectsThresholdAsksAndLeavesNothing(t *testing.T) {
 	}
 }
 
+// A Lead's view names its Project, and a Task's view names the Project of
+// its Issue, so the Board can group them (PROD-BOARD-029). A Task with no
+// Issue names none.
+func TestTheViewOfATaskNamesItsProject(t *testing.T) {
+	h := newHarness(t, filepath.Join(t.TempDir(), "state.db"), nil)
+	if v := h.shape("Billing", ""); v.Project != "Billing" {
+		t.Fatalf("shaped = %+v, want the Project Billing", v)
+	}
+	withIssue := &Record{Task: lifecycle.Task{ID: "ENG-1"}, Issue: &Issue{Identifier: "ENG-1", ProjectID: "p1", ProjectName: "Billing"}}
+	if v := withIssue.view(); v.Project != "Billing" {
+		t.Fatalf("a Task of a Billing Issue names the Project %q", v.Project)
+	}
+	if v := (&Record{Task: lifecycle.Task{ID: "ENG-2"}}).view(); v.Project != "" {
+		t.Fatalf("a Task with no Issue names the Project %q", v.Project)
+	}
+}
+
 // seedLead stores LEAD-1 in Shaping. A Lead that had a Worker has its
 // conversation and a tab that is gone now.
 func seedLead(hadWorker bool) func(*store.Store) {

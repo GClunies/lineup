@@ -63,6 +63,15 @@ func (h *harness) qa(key, when, text string) error {
 	return err
 }
 
+// flagOf is the Task's flag, or "" while the Task is not on the Board yet.
+func (h *harness) flagOf(id string) string {
+	d, err := h.s.show(context.Background(), id)
+	if err != nil {
+		return ""
+	}
+	return d.Flag
+}
+
 func (h *harness) statuses() []string {
 	h.tr.mu.Lock()
 	defer h.tr.mu.Unlock()
@@ -136,8 +145,8 @@ func TestAMergeWithQAOnAddsOneQATask(t *testing.T) {
 		}
 		return i >= 0
 	})
-	if pane.cwd != "/repos/acme/data.qa-pr-42" || !slices.Equal(pane.argv, reviewSide("https://github.com/acme/data/pull/42")) {
-		t.Fatalf("side pane = %+v, want the PR in the QA worktree", pane)
+	if pane.cwd != "/repos/acme/data.qa-pr-42" || !slices.Equal(pane.argv[:2], []string{"env", "REX_SESSION=session:qa"}) || pane.argv[len(pane.argv)-1] != "https://github.com/acme/data/pull/42" {
+		t.Fatalf("side pane = %+v, want the PR in the QA worktree, with the QA session in REX_SESSION", pane)
 	}
 
 	// A restart that sees the merge again runs the Effect again.
@@ -274,8 +283,9 @@ func TestAFailGoesToQAFailed(t *testing.T) {
 	}
 }
 
-// The qa threshold holds a due check until the qa count drops below it
-// (PROD-QA-007).
+// The qa threshold holds a due check with the flag threshold until the qa
+// count drops below it. Each tick sends the held check qa-due again, and only
+// the first one writes an event (PROD-QA-007, ARCH-QA-003).
 func TestTheQAThresholdHoldsADueCheck(t *testing.T) {
 	h, _ := newQA(t, qaConfig{}, func(d *Deps) { d.Thresholds[lifecycle.ThresholdQA] = 1 })
 	h.checking()
@@ -284,11 +294,21 @@ func TestTheQAThresholdHoldsADueCheck(t *testing.T) {
 	eventually(t, "AH-1 live", func() bool { return h.task("AH-1").Live })
 	h.merge(PRKey{Repo: "acme/data", Branch: "lineup/ah-1-fix-the-docs"}, 43)
 	h.waitStage("AH-1", lifecycle.Done)
+	eventually(t, "QA-AH-1 held", func() bool { return h.flagOf("QA-AH-1") == "threshold" })
 	h.still("QA-AH-1", lifecycle.QAWaiting)
+	if v := h.task("QA-AH-1"); v.Stage != "QA waiting" || v.Group != "Needs you" || v.Note != "threshold: qa 1/1" {
+		t.Fatalf("held task = %+v, want QA waiting in Needs you with the note threshold: qa 1/1", v)
+	}
+	if dues := slices.DeleteFunc(h.events("QA-AH-1"), func(s string) bool { return s != "qa-due" }); len(dues) != 1 {
+		t.Fatalf("the held check wrote %d qa-due events, want 1", len(dues))
+	}
 	if err := h.qa("wait", "1h", "the DAG has not run"); err != nil {
 		t.Fatal(err)
 	}
 	h.waitStage("QA-AH-1", lifecycle.Verifying)
+	if v := h.task("QA-AH-1"); v.Flag != "" {
+		t.Fatalf("the started check kept the flag %q", v.Flag)
+	}
 	eventually(t, "a QA tab for each QA Task", func() bool { return len(h.rex.open("claude verifying")) == 2 })
 	var adhoc WorkerSpec
 	for _, w := range h.qaSpecs() {
@@ -298,6 +318,39 @@ func TestTheQAThresholdHoldsADueCheck(t *testing.T) {
 	}
 	if adhoc.Issue != nil || adhoc.Text != "Fix the docs" {
 		t.Fatalf("ad hoc QA spec = %+v, want the request in place of an Issue", adhoc)
+	}
+}
+
+// Each check that comes due at the qa threshold waits with the flag
+// threshold. When the count drops, the earliest next check starts first,
+// though its Task came later (ARCH-QA-003).
+func TestTheEarliestHeldCheckStartsFirst(t *testing.T) {
+	h, c := newQA(t, qaConfig{}, func(d *Deps) { d.Thresholds[lifecycle.ThresholdQA] = 1 })
+	h.checking()
+	if err := h.qa("wait", "2h", "the DAG has not run"); err != nil {
+		t.Fatal(err)
+	}
+	merge := func(id string, n int, text, branch string) {
+		c.add(time.Minute)
+		h.do(Request{Op: "add", Repo: "data", Text: text})
+		h.rex.exits(h.waitTab("wt "+branch), 0)
+		eventually(t, id+" live", func() bool { return h.task(id).Live })
+		h.merge(PRKey{Repo: "acme/data", Branch: branch}, n)
+		h.waitStage(id, lifecycle.Done)
+	}
+	merge("AH-1", 43, "Fix the docs", "lineup/ah-1-fix-the-docs")
+	h.waitStage("QA-AH-1", lifecycle.Verifying)
+	merge("AH-2", 44, "Fix the map", "lineup/ah-2-fix-the-map")
+	eventually(t, "QA-AH-2 held", func() bool { return h.flagOf("QA-AH-2") == "threshold" })
+	c.add(2 * time.Hour)
+	eventually(t, "QA-ENG-1 held", func() bool { return h.flagOf("QA-ENG-1") == "threshold" })
+	if _, err := h.s.Handle(context.Background(), Request{Op: "qa", Task: "QA-AH-1", Key: "pass", Text: "1 row each"}); err != nil {
+		t.Fatal(err)
+	}
+	h.waitStage("QA-AH-2", lifecycle.Verifying)
+	h.still("QA-ENG-1", lifecycle.QAWaiting)
+	if v := h.task("QA-ENG-1"); v.Note != "threshold: qa 1/1" {
+		t.Fatalf("QA-ENG-1 = %+v, want it held with threshold: qa 1/1", v)
 	}
 }
 

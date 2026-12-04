@@ -24,7 +24,7 @@ The `[board]` table in the config sets the layout of the groups `needs_you`, `fo
 
 ## PROD-BOARD-006: Each row shows one status word
 
-Each row shows one status word in its own column after the title, and that column never drops. A Task in Needs you with a flag shows its reason: `question`, `permission`, `auth`, `error`, `setup failed`, `stopped`, `budget spent`, `tab closed`, `worker silent`, `draft`, `drafts`, `PR closed`, or `bot late`. A Task in Follow-up shows its short Tracker state. Any other Task shows its Stage: `working`, `CI running`, `CI debug`, `in review`, `responding`, `ready`, `QA waiting`, `verifying`, `QA failed`, or `done`. An Issue row shows `blocked`, `unblocked`, `up next`, `backlog`, or `team`. A flagged Task and a blocked Issue show the word in pink, and the word reads the same with `NO_COLOR=1`.
+Each row shows one status word in its own column after the title, and that column never drops. A Task in Needs you with a flag shows its reason: `question`, `permission`, `auth`, `error`, `setup failed`, `stopped`, `budget spent`, `tab closed`, `worker silent`, `draft`, `drafts`, `PR closed`, `bot late`, or `threshold`. A Task in Follow-up shows its short Tracker state. Any other Task shows its Stage: `working`, `CI running`, `CI debug`, `in review`, `responding`, `ready`, `QA waiting`, `verifying`, `QA failed`, or `done`. An Issue row shows `blocked`, `unblocked`, `up next`, `backlog`, or `team`. A flagged Task and a blocked Issue show the word in pink, and the word reads the same with `NO_COLOR=1`.
 
 ## PROD-BOARD-007: The strip shows the selected row in full
 
@@ -36,7 +36,7 @@ The note of a build Task with a PR starts with the PR number and the first revie
 
 ## PROD-BOARD-009: The header shows the alerts and the live state
 
-The header shows `lineup` and its alerts in pink at the left: `reviews paused` while the review queues are paused, and the offline alert. At the right, it joins the live state with ` · `. `● N working` counts the Tasks in Working. `+R in reviews` counts the review Tasks in Needs you, and shows only when R is above 0. `D done since yesterday` counts the Tasks that reached Done since 00:00 yesterday, archived Tasks included. Threshold counts such as `build 4/5` come last, pink past the threshold. A narrow header drops live items from the start, always keeps the threshold counts, and then cuts with `…`.
+The header shows `lineup` and its pink alerts at the left: `reviews paused` while reviews are paused, and the offline alert. At the right, it joins the live state with ` · `. `● N working` counts the Tasks in Working. `+R in reviews` counts the review Tasks in Needs you, and `W reviews wait` the PRs that wait at the `review` threshold. Each shows only above 0. `D done since yesterday` counts the Tasks that reached Done since 00:00 yesterday, archived Tasks included. Threshold counts such as `build 4/5` come last, pink past the threshold. A narrow header drops live items from the start, keeps the threshold counts, then cuts with `…`.
 
 ## PROD-BOARD-010: A band marks the selected row
 
@@ -64,7 +64,7 @@ The Board works by mouse and touch, for example from Rex on a phone. A tap on a 
 
 ## PROD-BOARD-016: The skill picker opens before a start
 
-`s` on an Issue row opens the skill picker. Its first row, `just go`, starts with no skill, and the other rows are the skills in `start_skills`. Typed text filters the rows, and a typed name that is not listed becomes its own row. The picker drops a leading `/`. The chosen skill becomes the Task override `skill`. With no Repo mapping, the Repo picker opens next with each Repo of the row's Tracker, or only the Repos that the Issue fits when it fits more than one. Then the Board adds the Issue as a Task, which starts it.
+`s` opens the skill picker for the selected Issue row, or for the marked rows. Its first row, `just go`, starts with no skill, and the other rows are the skills in `start_skills`. Typed text filters the rows, and a typed name that is not listed becomes its own row. The picker drops a leading `/`. The chosen skill becomes the Task override `skill`. Then the Board adds each Issue as a Task, which starts it.
 
 ## PROD-BOARD-017: The Board stays inside its speed budget
 
@@ -121,3 +121,15 @@ The Project view has one group for each Project, with a heading such as `Billing
 ## PROD-BOARD-030: A Lead and a Project Task show their own status words
 
 In the Task view, a Lead shows its Stage: `shaping`, `split ready`, `running`, or `project done`. A flagged Lead or Task can also show `threshold` or `dependency closed`, in pink. A Task whose question waits for its Lead shows `asked Lead`.
+
+## PROD-BOARD-031: `space` marks Issue rows for one start
+
+On an Issue row, `space` marks or unmarks the row, and a marked row shows `✓` after the marker. While rows are marked, `s` on any row opens the skill picker once, and the footer names the count, for example `s start 3 marked`. The chosen skill starts every marked Issue, and the marks clear. `esc` clears every mark, after it clears the filter. An Issue of a running Project takes no mark.
+
+## PROD-BOARD-032: A start of marked rows past the threshold asks once
+
+If the marked Issues take the `build` count past its threshold, the Board asks once for all of them, for example `7 build Tasks, threshold 5. Start anyway?`. A yes starts every marked Issue. A no starts none, and the rows stay marked.
+
+## PROD-BOARD-033: The Repo picker opens for an Issue with no Repo mapping
+
+After the skill picker, an Issue with no Repo mapping opens the Repo picker for that Issue only, before its add. It lists each Repo of the row's Tracker, or only the Repos that the Issue fits when it fits more than one. With several such marked Issues, the Repo picker opens for each in turn, and `esc` skips only that Issue.

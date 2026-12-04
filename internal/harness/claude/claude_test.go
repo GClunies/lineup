@@ -178,7 +178,7 @@ func TestConfigDir(t *testing.T) {
 func TestCommand(t *testing.T) {
 	st := config.StageConfig{Model: "claude-opus-5-5", Effort: "high"}
 	argv, env := Command("/bin/claude", "/profiles/work", st, lifecycle.KindBuild, "", "", "do it", false)
-	want := []string{"/bin/claude", "--model", "claude-opus-5-5", "--effort", "high", "--allowedTools=Bash(lineup ask:*)", "do it"}
+	want := []string{"/bin/claude", "--model", "claude-opus-5-5", "--effort", "high", "--settings", workerSettings, "--allowedTools=Bash(lineup ask:*)", "do it"}
 	if !reflect.DeepEqual(argv, want) || !reflect.DeepEqual(env, map[string]string{"CLAUDE_CONFIG_DIR": "/profiles/work"}) {
 		t.Errorf("%v %v", argv, env)
 	}
@@ -271,7 +271,8 @@ func TestReviewPromptRunsPRReviewAndStopsBeforeGitHub(t *testing.T) {
 	for _, want := range []string{
 		"Review worktree: /repos/umbrella/data.review-pr-4955\n",
 		"Use the review worktree /repos/umbrella/data.review-pr-4955 as the worktree of `pr-review` Step 1.",
-		"At Step 5, wait for the user's decisions, and write nothing to GitHub before them. The decisions approve the pushes and the post of Steps 6 to 9, so go on to them without asking again.",
+		"At Step 5, wait for the user's decisions, and write nothing to GitHub before them. Ask for the decisions in this tab",
+		"Ask for the decisions in this tab, not with `lineup ask`. If a question to the user ends with no answer, for example at a time limit, ask the same questions again, with the current picks first. Keep asking until the user answers. The decisions approve the pushes and the post of Steps 6 to 9, so go on to them without asking again.",
 		"Leave the findings file of `pr-review` behind, also when there are no findings.",
 	} {
 		if !strings.Contains(p, want) {
@@ -314,7 +315,7 @@ func TestEveryContractNamesTheAskCommand(t *testing.T) {
 // claude's --add-dir takes many values, so a separate value would swallow the prompt.
 func TestCommandAddsEachDirInOneArgument(t *testing.T) {
 	argv, _ := Command("/bin/claude", "", config.StageConfig{Model: "m"}, lifecycle.KindBuild, "", "", "the prompt", false, "/repos/data.review-pr-7")
-	want := []string{"/bin/claude", "--model", "m", "--allowedTools=Bash(lineup ask:*)", "--add-dir=/repos/data.review-pr-7", "the prompt"}
+	want := []string{"/bin/claude", "--model", "m", "--settings", workerSettings, "--allowedTools=Bash(lineup ask:*)", "--add-dir=/repos/data.review-pr-7", "the prompt"}
 	if !reflect.DeepEqual(argv, want) {
 		t.Errorf("argv = %q, want %q", argv, want)
 	}
@@ -325,7 +326,7 @@ func TestCommandAddsEachDirInOneArgument(t *testing.T) {
 func TestABuildWorkerStartsItsConversationWithSessionID(t *testing.T) {
 	id := "6a1f0c2e-7d3b-4e8a-9c5f-2b4d6e8f0a1c"
 	argv, _ := Command("/bin/claude", "", config.StageConfig{Model: "m"}, lifecycle.KindBuild, id, "ENG-1 Fix X", "Do the work for this Task.", false)
-	want := []string{"/bin/claude", "--model", "m", "--session-id", id, "--name", "ENG-1 Fix X", "--allowedTools=Bash(lineup ask:*)", "Do the work for this Task."}
+	want := []string{"/bin/claude", "--model", "m", "--session-id", id, "--name", "ENG-1 Fix X", "--settings", workerSettings, "--allowedTools=Bash(lineup ask:*)", "Do the work for this Task."}
 	if !reflect.DeepEqual(argv, want) {
 		t.Fatalf("argv = %q, want %q", argv, want)
 	}
@@ -358,12 +359,12 @@ func TestCommandStartsAndResumesAConversation(t *testing.T) {
 	const id = "0b6f8f0e-3c1a-4b8e-9d2f-5a7c1e4b9d20"
 	st := config.StageConfig{Model: "m", Effort: "max"}
 	start, _ := Command("/bin/claude", "", st, lifecycle.KindBuild, id, "R-7 data#7 Fix X", "/pr-review x", false, "/repos/data.review-pr-7")
-	want := []string{"/bin/claude", "--model", "m", "--effort", "max", "--session-id", id, "--name", "R-7 data#7 Fix X", "--allowedTools=Bash(lineup ask:*)", "--add-dir=/repos/data.review-pr-7", "/pr-review x"}
+	want := []string{"/bin/claude", "--model", "m", "--effort", "max", "--session-id", id, "--name", "R-7 data#7 Fix X", "--settings", workerSettings, "--allowedTools=Bash(lineup ask:*)", "--add-dir=/repos/data.review-pr-7", "/pr-review x"}
 	if !reflect.DeepEqual(start, want) {
 		t.Errorf("start argv = %q, want %q", start, want)
 	}
 	resume, _ := Command("/bin/claude", "", st, lifecycle.KindBuild, id, "R-7 data#7 Fix X", "", false, "/repos/data.review-pr-7")
-	want = []string{"/bin/claude", "--model", "m", "--effort", "max", "--resume", id, "--name", "R-7 data#7 Fix X", "--allowedTools=Bash(lineup ask:*)", "--add-dir=/repos/data.review-pr-7"}
+	want = []string{"/bin/claude", "--model", "m", "--effort", "max", "--resume", id, "--name", "R-7 data#7 Fix X", "--settings", workerSettings, "--allowedTools=Bash(lineup ask:*)", "--add-dir=/repos/data.review-pr-7"}
 	if !reflect.DeepEqual(resume, want) {
 		t.Errorf("resume argv = %q, want %q", resume, want)
 	}
@@ -607,7 +608,7 @@ func TestAQAWorkerAlsoRunsLineupQA(t *testing.T) {
 		lifecycle.KindQA:     "--allowedTools=Bash(lineup ask:*),Bash(lineup qa:*)",
 	} {
 		argv, _ := Command("/bin/claude", "", config.StageConfig{Model: "m"}, kind, "", "", "check it", false, "/repos/data.qa-pr-7")
-		want := []string{"/bin/claude", "--model", "m", want, "--add-dir=/repos/data.qa-pr-7", "check it"}
+		want := []string{"/bin/claude", "--model", "m", "--settings", workerSettings, want, "--add-dir=/repos/data.qa-pr-7", "check it"}
 		if !reflect.DeepEqual(argv, want) {
 			t.Errorf("%s: argv = %q, want %q", kind, argv, want)
 		}
@@ -719,3 +720,35 @@ func TestTheProjectDonePromptGivesTheResults(t *testing.T) {
 		t.Errorf("the contract is not last:\n%s", p)
 	}
 }
+
+// Every Worker's status line runs lineup statusline, so it names its Task
+// (PROD-WORKER-017).
+func TestEveryWorkerShowsLineupStatuslineInItsStatusLine(t *testing.T) {
+	const id = "0b6f8f0e-3c1a-4b8e-9d2f-5a7c1e4b9d20"
+	st := config.StageConfig{Model: "m"}
+	for name, argv := range map[string][]string{
+		"start":     first(Command("/bin/claude", "", st, lifecycle.KindBuild, id, "ENG-1 Fix X", "Do the work for this Task.", false)),
+		"resume":    first(Command("/bin/claude", "", st, lifecycle.KindBuild, id, "ENG-1 Fix X", "", false)),
+		"read-only": first(Command("/bin/claude", "", st, lifecycle.KindBuild, id, "ENG-1 Fix X", "", true)),
+		"Lead":      first(Command("/bin/claude", "", st, lifecycle.KindLead, id, "◆ LEAD-1 Billing", "Shape it.", false, "/repos/acme/web")),
+	} {
+		i := slices.Index(argv, "--settings")
+		if i < 0 || i+1 >= len(argv) {
+			t.Errorf("%s: argv = %q, want --settings", name, argv)
+			continue
+		}
+		var settings struct {
+			StatusLine map[string]any `json:"statusLine"`
+		}
+		if err := json.Unmarshal([]byte(argv[i+1]), &settings); err != nil {
+			t.Errorf("%s: --settings %q: %v", name, argv[i+1], err)
+			continue
+		}
+		want := map[string]any{"type": "command", "command": "lineup statusline", "padding": 0.0, "refreshInterval": 10.0}
+		if !reflect.DeepEqual(settings.StatusLine, want) {
+			t.Errorf("%s: statusLine = %v, want %v", name, settings.StatusLine, want)
+		}
+	}
+}
+
+func first[A, B any](a A, _ B) A { return a }

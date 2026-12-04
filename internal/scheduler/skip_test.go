@@ -66,7 +66,7 @@ func TestPlanFillSkips(t *testing.T) {
 	for _, c := range cases {
 		c.in.Repos = repos
 		p := planFill(c.in)
-		if got := addsOf(p); !slices.Equal(got, c.want) {
+		if got := addsOf(p.Add); !slices.Equal(got, c.want) {
 			t.Errorf("%s: adds %v, want %v", c.name, got, c.want)
 		}
 		for _, cs := range p.Ranked {

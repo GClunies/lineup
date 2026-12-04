@@ -41,11 +41,6 @@ var (
 	runIt     = choice{ID: "run", Title: "Run the Project", run: func(c scheduler.Client, t scheduler.TaskView, _ string, out io.Writer) error {
 		return cmdRun(c, []string{t.ID}, out)
 	}}
-	// startAnyway is the yes to the Issue that waits at the threshold in a
-	// Lead's run (PROD-LIFE-022).
-	startAnyway = choice{ID: "start", Title: "Start anyway", run: func(c scheduler.Client, t scheduler.TaskView, _ string, _ io.Writer) error {
-		return c.Do(scheduler.Request{Op: "run", Text: t.ID, OverThreshold: true}, nil)
-	}}
 	merge = choice{ID: "merge", Title: "Merge the PR", run: request("merge")}
 	rerun = choice{ID: "rerun", Title: "Run the Stage again", run: func(c scheduler.Client, t scheduler.TaskView, _ string, _ io.Writer) error {
 		return c.Do(scheduler.Request{Op: "rerun", Task: t.ID, Stage: t.StageKey}, nil)
@@ -53,10 +48,24 @@ var (
 	answer = choice{ID: "answer", Title: "Answer here", TakesText: true, run: func(c scheduler.Client, t scheduler.TaskView, text string, _ io.Writer) error {
 		return c.Do(scheduler.Request{Op: "steer", Task: t.ID, Text: text}, nil)
 	}}
-	fix     = choice{ID: "fix", Title: "Start a fix Task", run: startFix}
-	accept  = choice{ID: "accept", Title: "Accept the result", run: request("qa-accept")}
-	recheck = choice{ID: "recheck", Title: "Check again", run: request("qa-recheck")}
+	fix         = choice{ID: "fix", Title: "Start a fix Task", run: startFix}
+	accept      = choice{ID: "accept", Title: "Accept the result", run: request("qa-accept")}
+	recheck     = choice{ID: "recheck", Title: "Check again", run: request("qa-recheck")}
+	startAnyway = choice{ID: "start", Title: "Start anyway", run: startWaiting}
 )
+
+// startWaiting starts the work that waits at a threshold, past the threshold,
+// because the user said yes: a QA check (PROD-QA-007), or the Issue that
+// waits in a Lead's run (PROD-LIFE-022).
+func startWaiting(c scheduler.Client, t scheduler.TaskView, _ string, _ io.Writer) error {
+	switch t.Kind {
+	case lifecycle.KindQA:
+		return c.Do(scheduler.Request{Op: "rerun", Task: t.ID, Stage: lifecycle.Verifying.Key()}, nil)
+	case lifecycle.KindLead:
+		return c.Do(scheduler.Request{Op: "run", Text: t.ID, OverThreshold: true}, nil)
+	}
+	return fmt.Errorf("%s is a %s Task. Start anyway starts only a QA check or the run of a Lead", t.ID, t.Kind)
+}
 
 // startFix files the fix Issue of a failed QA Task and names it, because the
 // user starts it as any Issue (PROD-QA-011).
@@ -78,7 +87,8 @@ var choicesFor = map[lifecycle.Reason][]choice{
 	lifecycle.ReasonBudgetSpent: {rerun, openTab, closeTask},
 	lifecycle.ReasonPRClosed:    {closeTask, openTab},
 	lifecycle.ReasonSetupFailed: {openTab, closeTask},
-	// A Lead's run sets these two (PROD-PALETTE-009).
+	// A QA check or a Lead's run sets threshold, and only a run sets
+	// dependency closed (PROD-PALETTE-009).
 	lifecycle.ReasonThreshold:        {startAnyway, openTab},
 	lifecycle.ReasonDependencyClosed: {openTab},
 }

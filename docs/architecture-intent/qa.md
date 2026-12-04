@@ -17,7 +17,7 @@ Because: the Task's Policy is fixed at its start, and a QA setting must apply to
 
 ## ARCH-QA-003: The Scheduler's clock starts each due check
 
-At each poll, the Scheduler sends `qa-expired` to each QA Task in QA waiting that had a check and whose deadline has passed. Then it sends `qa-due` to each one whose next check has come, the earliest due first, while the QA Tasks in Verifying are fewer than the `qa` threshold. The reducer refuses `qa-due` at the threshold. The next check and the deadline live in the Task, so a restart keeps them.
+At each poll, the Scheduler sends `qa-expired` to each QA Task in QA waiting that had a check and whose deadline has passed. Then it sends `qa-due` to each one whose next check has come, the earliest due first. At the `qa` threshold, the reducer starts no check and gives the flag `threshold`. A second `qa-due` there changes nothing, so the Scheduler writes no event. The next check and the deadline live in the Task, so a restart keeps them.
 
 Because: a wait of hours outlives a Scheduler restart, and a level check at each poll loses no due check.
 

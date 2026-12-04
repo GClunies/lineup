@@ -283,6 +283,24 @@ func (c *Client) View(ctx context.Context, session string) (SessionView, error) 
 	return sv, nil
 }
 
+// WindowOf returns the window that holds the block. The caller knows no
+// session, so the block ID is also the -s value (ARCH-REX-001).
+func (c *Client) WindowOf(ctx context.Context, block string) (string, error) {
+	out, err := c.run(ctx, "block", "inspect", "-s", block, block, "--json")
+	if err != nil {
+		return "", err
+	}
+	var v struct {
+		Block struct {
+			WindowID string `json:"window_id"`
+		} `json:"block"`
+	}
+	if err := json.Unmarshal(out, &v); err != nil {
+		return "", err
+	}
+	return v.Block.WindowID, nil
+}
+
 func (c *Client) ProgramStatus(ctx context.Context, session, block string) ([]StatusRecord, error) {
 	out, err := c.run(ctx, "block", "call", "-s", session, "-b", block, "program_status")
 	if err != nil {

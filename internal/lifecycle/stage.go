@@ -155,7 +155,7 @@ func (s Stage) Agent() bool { return stages[s].owner == OwnerAgent }
 func (s Stage) NeedsWorker() bool { return s.Agent() || s == Running }
 
 // Started reports whether a Task in the Stage has started: a started build
-// Task counts toward the build threshold, and a started queue review toward
+// Task counts toward the build threshold, and a started review Task toward
 // the review threshold.
 func (s Stage) Started() bool { return s != Done }
 
@@ -209,17 +209,15 @@ const (
 	// ReasonPRClosed is a build Task whose PR closed without a merge. The work
 	// is the user's: they reopen the PR or close the Task.
 	ReasonPRClosed Reason = "pr closed"
-	// ReasonThreshold is a Lead whose run waits at a threshold. The detail
-	// names the count and the Issue that waits (PROD-LIFE-022).
+	// ReasonThreshold is a start of lineup's own that waits past a threshold:
+	// a QA check that came due, or the next Issue of a Lead's run. The detail
+	// names the count, and on a Lead the Issue that waits (PROD-LIFE-022).
+	// The user's yes starts it.
 	ReasonThreshold Reason = "threshold"
 	// ReasonDependencyClosed is a Lead whose running Project has a dependency
 	// that ended closed with no merge. The detail names it (PROD-PROJ-007).
 	ReasonDependencyClosed Reason = "dependency closed"
 )
-
-// OfRun reports whether the run of a Project sets the reason. Only the run
-// sets it and clears it (PROD-LIFE-023).
-func (r Reason) OfRun() bool { return r == ReasonThreshold || r == ReasonDependencyClosed }
 
 // reasonWorkerLost is the flag that a Record from before tab closed can carry.
 const reasonWorkerLost Reason = "worker lost"

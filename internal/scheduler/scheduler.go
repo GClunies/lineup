@@ -87,6 +87,9 @@ type Scheduler struct {
 	filling atomic.Bool
 	// paused is `lineup reviews pause`: no fill starts a review.
 	paused bool
+	// waiting holds the PRs that the last fill held back at the review
+	// threshold, first to start first (PROD-REVIEW-007).
+	waiting []fillAdd
 	// skips are the PRs that `lineup reviews skip` holds out of every queue.
 	// Only the loop writes it, and it replaces the slice instead of editing it,
 	// so a published view can share it.
@@ -1054,7 +1057,7 @@ func (s *Scheduler) recover(ctx context.Context) {
 		s.forgetTab(r)
 		s.save(r)
 		// A lost tab replaces a run flag too.
-		if r.Flag != "" && !r.Flag.Transient() && !r.Flag.OfRun() {
+		if r.Flag != "" && !r.Flag.Transient() && !r.RunFlag() {
 			continue
 		}
 		// A Task with no worktree has had no Worker yet. A Lead never has a
@@ -1190,6 +1193,9 @@ const doneCountedFor = 48 * time.Hour
 
 func (s *Scheduler) view() BoardView {
 	v := BoardView{ReviewsPaused: s.paused, Skips: s.skips}
+	for _, a := range s.waiting {
+		v.ReviewsWait = append(v.ReviewsWait, a.view())
+	}
 	for _, k := range lifecycle.ThresholdKinds {
 		v.Thresholds = append(v.Thresholds, ThresholdView{Kind: k, Count: s.board.Count(k), Threshold: s.board.Thresholds[k]})
 	}

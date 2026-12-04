@@ -1,0 +1,6 @@
+{"parentUuid":null,"isSidechain":false,"type":"user","message":{"role":"user","content":"Fix the late build."},"uuid":"u1","timestamp":"2026-11-20T23:29:00.000Z"}
+{"parentUuid":"u1","isSidechain":false,"type":"assistant","message":{"id":"msg_1","type":"message","role":"assistant","model":"claude-opus-5-5","content":[{"type":"text","text":"I fixed it."}],"usage":{"input_tokens":1,"cache_creation_input_tokens":100,"cache_read_input_tokens":1000,"output_tokens":10}},"uuid":"a1","timestamp":"2026-11-20T23:30:00.000Z"}
+{"parentUuid":"a1","isSidechain":false,"type":"system","subtype":"turn_duration","durationMs":60000,"uuid":"t1","timestamp":"2026-11-20T23:31:00.000Z","isMeta":false}
+{"parentUuid":"t1","isSidechain":false,"type":"user","message":{"role":"user","content":"Now the tests."},"uuid":"u2","timestamp":"2026-11-21T00:29:00.000Z"}
+{"parentUuid":"u2","isSidechain":false,"type":"assistant","message":{"id":"msg_2","type":"message","role":"assistant","model":"claude-opus-5-5","content":[{"type":"text","text":"I added them."}],"usage":{"input_tokens":2,"cache_creation_input_tokens":200,"cache_read_input_tokens":2000,"output_tokens":20}},"uuid":"a2","timestamp":"2026-11-21T00:30:00.000Z"}
+{"parentUuid":"a2","isSidechain":false,"type":"system","subtype":"turn_duration","durationMs":30000,"uuid":"t2","timestamp":"2026-11-21T00:31:00.000Z","isMeta":false}

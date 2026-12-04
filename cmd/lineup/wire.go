@@ -115,6 +115,10 @@ func (p rexPort) Panes(ctx context.Context, session, window string) ([]scheduler
 	return out, nil
 }
 
+func (p rexPort) WindowOf(ctx context.Context, block string) (string, error) {
+	return p.c.WindowOf(ctx, block)
+}
+
 func (p rexPort) ProgramStatus(ctx context.Context, session, block string) (scheduler.Status, error) {
 	rs, err := p.c.ProgramStatus(ctx, session, block)
 	if err != nil {
@@ -411,14 +415,14 @@ func (p harnessPort) HasConversation(ctx context.Context, w scheduler.WorkerSpec
 
 // Usage runs direnv once for each Repo, not once for each Task, because each
 // run loads the Repo's .envrc.
-func (p harnessPort) Usage(ctx context.Context, ws []scheduler.WorkerSpec) []*scheduler.Usage {
+func (p harnessPort) Usage(ctx context.Context, ws []scheduler.WorkerSpec) []scheduler.DailyUsage {
 	dirs := map[string]func() (string, error){}
 	for _, w := range ws {
 		if dirs[w.Repo] == nil {
 			dirs[w.Repo] = sync.OnceValues(func() (string, error) { return claude.ConfigDir(ctx, w.Repo) })
 		}
 	}
-	out := make([]*scheduler.Usage, len(ws))
+	out := make([]scheduler.DailyUsage, len(ws))
 	var wg sync.WaitGroup
 	for i, w := range ws {
 		if w.Conversation == "" {
@@ -429,12 +433,15 @@ func (p harnessPort) Usage(ctx context.Context, ws []scheduler.WorkerSpec) []*sc
 			if err != nil {
 				return
 			}
-			u, err := claude.ReadUsage(dir, w.Conversation)
-			if err != nil || u == nil {
+			days, err := claude.ReadUsage(dir, w.Conversation, time.Local)
+			if err != nil || days == nil {
 				return
 			}
-			out[i] = &scheduler.Usage{Input: u.Input, Output: u.Output, CacheWrite: u.CacheWrite, CacheRead: u.CacheRead,
-				AgentSeconds: int64(u.AgentTime / time.Second)}
+			out[i] = scheduler.DailyUsage{}
+			for day, u := range days {
+				out[i][day] = scheduler.Usage{Input: u.Input, Output: u.Output, CacheWrite: u.CacheWrite, CacheRead: u.CacheRead,
+					AgentSeconds: int64(u.AgentTime / time.Second)}
+			}
 		})
 	}
 	wg.Wait()
@@ -669,7 +676,7 @@ func (p *trackerPort) Lookup(ctx context.Context, identifier string) (scheduler.
 			BranchName: is.BranchName, TeamKey: is.Team.Key,
 		}
 		if is.Project != nil {
-			out.ProjectID = is.Project.ID
+			out.ProjectID, out.ProjectName = is.Project.ID, is.Project.Name
 		}
 		return out, nil
 	}
@@ -716,8 +723,12 @@ func (p *trackerPort) Create(ctx context.Context, build *scheduler.Issue, repo, 
 	if err != nil {
 		return scheduler.Issue{}, err
 	}
-	return scheduler.Issue{Workspace: ws.ID, ID: is.ID, Identifier: is.Identifier, Title: is.Title, URL: is.URL,
-		BranchName: is.BranchName, TeamKey: is.Team.Key, ProjectID: n.ProjectID}, nil
+	out := scheduler.Issue{Workspace: ws.ID, ID: is.ID, Identifier: is.Identifier, Title: is.Title, URL: is.URL,
+		BranchName: is.BranchName, TeamKey: is.Team.Key, ProjectID: n.ProjectID}
+	if is.Project != nil {
+		out.ProjectName = is.Project.Name
+	}
+	return out, nil
 }
 
 // fixTeam is the team and the Project of the build Task's Issue. With no

@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"text/tabwriter"
@@ -23,26 +24,28 @@ import (
 
 // clientCommands are the commands that call the Scheduler. The Orchestrator uses them.
 var clientCommands = map[string]func(c scheduler.Client, args []string, out io.Writer) error{
-	"add":       cmdAdd,
-	"shape":     cmdShape,
-	"run":       cmdRun,
-	"next-id":   cmdNextID,
-	"review":    cmdReview,
-	"reviews":   cmdReviews,
-	"ls":        cmdLs,
-	"ready":     cmdReady,
-	"show":      cmdShow,
-	"decide":    cmdDecide,
-	"steer":     cmdSteer,
-	"ask":       cmdAsk,
-	"qa":        cmdQA,
-	"set":       cmdSet,
-	"threshold": cmdThreshold,
-	"rerun":     cmdRerun,
-	"open":      cmdOpen,
-	"merge":     simple("merge"),
-	"close":     cmdClose,
-	"archive":   simple("archive"),
+	"add":        cmdAdd,
+	"shape":      cmdShape,
+	"run":        cmdRun,
+	"next-id":    cmdNextID,
+	"review":     cmdReview,
+	"reviews":    cmdReviews,
+	"ls":         cmdLs,
+	"ready":      cmdReady,
+	"show":       cmdShow,
+	"stats":      cmdStats,
+	"decide":     cmdDecide,
+	"steer":      cmdSteer,
+	"ask":        cmdAsk,
+	"statusline": cmdStatusline,
+	"qa":         cmdQA,
+	"set":        cmdSet,
+	"threshold":  cmdThreshold,
+	"rerun":      cmdRerun,
+	"open":       cmdOpen,
+	"merge":      simple("merge"),
+	"close":      cmdClose,
+	"archive":    simple("archive"),
 }
 
 var errUsage = errors.New("usage")
@@ -95,19 +98,29 @@ func cmdAdd(c scheduler.Client, args []string, out io.Writer) error {
 // positional parses the flags that come after the positional argument too,
 // and returns the one positional argument.
 func positional(fs *flag.FlagSet, err error) (string, error) {
-	var pos []string
-	for err == nil && fs.NArg() > 0 {
-		pos = append(pos, fs.Arg(0))
-		err = fs.Parse(fs.Args()[1:])
-	}
+	pos, err := positionals(fs, err)
 	if err != nil {
-		return "", errUsage
+		return "", err
 	}
 	if len(pos) != 1 {
 		fs.Usage()
 		return "", errUsage
 	}
 	return pos[0], nil
+}
+
+// positionals parses the flags that come between and after the positional
+// arguments too, and returns the positional arguments.
+func positionals(fs *flag.FlagSet, err error) ([]string, error) {
+	var pos []string
+	for err == nil && fs.NArg() > 0 {
+		pos = append(pos, fs.Arg(0))
+		err = fs.Parse(fs.Args()[1:])
+	}
+	if err != nil {
+		return nil, errUsage
+	}
+	return pos, nil
 }
 
 // cmdShape adds the Lead of a Project and starts it in Shaping
@@ -197,15 +210,21 @@ func looksLikeIssue(s string, prefixes []string) bool {
 // linearID is the form of a Linear ID, <TEAM>-<n>, in any case.
 var linearID = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9]*-[1-9][0-9]*$`)
 
-// cmdReview adds and starts a review Task for the PR. If the PR has an open
-// review Task, it adds nothing. It runs that Task again if it stopped for
-// good, and otherwise focuses its tab.
+// cmdReview adds and starts a review Task for the PR. Past the review
+// threshold, it adds nothing unless --over-threshold gives the user's yes
+// (PROD-REVIEW-004). If the PR has an open review Task, it adds nothing. It
+// runs that Task again if it stopped for good, and otherwise focuses its tab.
+// The flag can come before or after the PR.
 func cmdReview(c scheduler.Client, args []string, out io.Writer) error {
-	if len(args) != 1 {
-		return fmt.Errorf("%w: lineup review <PR URL>", errUsage)
+	req := scheduler.Request{Op: "review"}
+	fs, err := parse("review", "[--over-threshold] <PR URL>", args, func(fs *flag.FlagSet) {
+		fs.BoolVar(&req.OverThreshold, "over-threshold", false, "start past the review threshold; only with the user's yes")
+	})
+	if req.URL, err = positional(fs, err); err != nil {
+		return err
 	}
 	var res scheduler.ReviewResult
-	if err := c.Do(scheduler.Request{Op: "review", URL: args[0]}, &res); err != nil {
+	if err := c.Do(req, &res); err != nil {
 		return err
 	}
 	switch res.Action {
@@ -224,15 +243,18 @@ func cmdReview(c scheduler.Client, args []string, out io.Writer) error {
 }
 
 // cmdReviews lists each review queue with its started reviews and the PRs
-// that wait, pauses or resumes every queue fill, or skips or unskips a PR.
+// that wait, pauses or resumes every queue fill, starts the reviews that wait
+// at the threshold, or skips or unskips a PR.
 func cmdReviews(c scheduler.Client, args []string, out io.Writer) error {
 	var asJSON bool
-	fs, err := parse("reviews", "[--json] | pause | resume | skip <PR> | unskip <PR>", args, func(fs *flag.FlagSet) { fs.BoolVar(&asJSON, "json", false, "print JSON") })
+	fs, err := parse("reviews", "[--json] | pause | resume | start [--over-threshold] [<PR>...] | skip <PR> | unskip <PR>", args, func(fs *flag.FlagSet) { fs.BoolVar(&asJSON, "json", false, "print JSON") })
 	if err != nil {
 		return err
 	}
 	switch {
 	case fs.NArg() == 0:
+	case fs.NArg() >= 1 && !asJSON && fs.Arg(0) == "start":
+		return cmdReviewsStart(c, fs.Args()[1:], out)
 	case fs.NArg() == 1 && !asJSON && (fs.Arg(0) == "pause" || fs.Arg(0) == "resume"):
 		if err := c.Do(scheduler.Request{Op: "reviews-" + fs.Arg(0)}, nil); err != nil {
 			return err
@@ -310,6 +332,76 @@ func cmdReviews(c scheduler.Client, args []string, out io.Writer) error {
 	}
 	for _, s := range v.Unmapped {
 		fmt.Fprintln(out, "Unmapped: "+s)
+	}
+	return nil
+}
+
+// cmdReviewsStart names each PR that waits at the review threshold, or each
+// of the named PRs that waits. With no --over-threshold, it fails with over
+// threshold, so that the user says yes once. With it, it starts each PR that
+// it named, past the threshold (PROD-REVIEW-020).
+func cmdReviewsStart(c scheduler.Client, args []string, out io.Writer) error {
+	var yes bool
+	fs, err := parse("reviews start", "[--over-threshold] [<PR>...]", args, func(fs *flag.FlagSet) {
+		fs.BoolVar(&yes, "over-threshold", false, "start past the review threshold; only with the user's yes")
+	})
+	prs, err := positionals(fs, err)
+	if err != nil {
+		return err
+	}
+	var keys []scheduler.ReviewKey
+	for _, pr := range prs {
+		key, err := scheduler.ParseReviewKey(pr)
+		if err != nil {
+			return err
+		}
+		keys = append(keys, key)
+	}
+	var v scheduler.BoardView
+	if err := c.Do(scheduler.Request{Op: "ls"}, &v); err != nil {
+		return err
+	}
+	wait := v.ReviewsWait
+	if len(keys) > 0 {
+		wait = nil
+		for _, k := range keys {
+			i := slices.IndexFunc(v.ReviewsWait, func(w scheduler.WaitingReview) bool {
+				return w.Number == k.Number && strings.EqualFold(w.Repo, k.Repo)
+			})
+			switch {
+			case i < 0:
+				fmt.Fprintf(out, "%s#%d does not wait.\n", k.Repo, k.Number)
+			case !slices.Contains(wait, v.ReviewsWait[i]):
+				wait = append(wait, v.ReviewsWait[i])
+			}
+		}
+	}
+	if len(wait) == 0 {
+		fmt.Fprintln(out, "No review waits.")
+		return nil
+	}
+	th := v.Threshold(lifecycle.ThresholdReview)
+	noun := "reviews wait"
+	if len(wait) == 1 {
+		noun = "review waits"
+	}
+	fmt.Fprintf(out, "%d %s, review threshold %d:\n", len(wait), noun, th.Threshold)
+	urls := make([]string, len(wait))
+	for i, w := range wait {
+		_, name, _ := strings.Cut(w.Repo, "/")
+		fmt.Fprintf(out, "  %s#%d %s  (queue %s)\n", name, w.Number, w.Title, w.Queue)
+		urls[i] = w.URL
+	}
+	if !yes {
+		over := &lifecycle.OverThresholdError{Kind: lifecycle.ThresholdReview, Count: th.Count, Threshold: th.Threshold}
+		return fmt.Errorf("%w. %s starts them", over, strings.Join(append([]string{"lineup reviews start --over-threshold"}, prs...), " "))
+	}
+	var started []scheduler.TaskView
+	if err := c.Do(scheduler.Request{Op: "reviews-start", URLs: urls}, &started); err != nil {
+		return err
+	}
+	for _, t := range started {
+		fmt.Fprintf(out, "Started %s: %s\n", t.ID, t.Title)
 	}
 	return nil
 }
@@ -454,6 +546,22 @@ func cmdAsk(c scheduler.Client, args []string, out io.Writer) error {
 	return errUsage
 }
 
+// cmdStatusline prints the status line of the Worker in this folder: its
+// Task, Stage, and Project (PROD-WORKER-017). Claude Code runs it often and
+// shows what it prints, so it waits at most 5 s, half of the refresh, and it
+// prints nothing on any error, for example outside a Worker or with no
+// Scheduler. A busy machine can slow the Scheduler's answer past 1 s.
+func cmdStatusline(c scheduler.Client, args []string, out io.Writer) error {
+	dir, _ := os.Getwd()
+	c.Timeout = 5 * time.Second
+	var line string
+	if err := c.Do(scheduler.Request{Op: "statusline", Block: os.Getenv("REX_BLOCK"), Dir: dir}, &line); err != nil || line == "" {
+		return nil
+	}
+	_, err := fmt.Fprintln(out, line)
+	return err
+}
+
 // cmdQA is the QA Worker's own command. It reports one check: wait sets the
 // next check, and pass or fail ends it (PROD-QA-005).
 func cmdQA(c scheduler.Client, args []string, out io.Writer) error {
@@ -557,14 +665,24 @@ func cmdOpen(c scheduler.Client, args []string, out io.Writer) error {
 	return nil
 }
 
-// cmdClose ends the Task. It prints why lineup kept the Task's worktree, if
-// lineup kept it (PROD-TABS-020).
+// cmdClose ends the Task. With no ID, it ends the Task of the tab or the
+// folder where it runs (PROD-TABS-021). It prints why lineup kept the Task's
+// worktree, if lineup kept it (PROD-TABS-020).
 func cmdClose(c scheduler.Client, args []string, out io.Writer) error {
-	if len(args) != 1 {
-		return fmt.Errorf("%w: lineup close <task>", errUsage)
+	req := scheduler.Request{Op: "close"}
+	switch len(args) {
+	case 0:
+		req.Block = os.Getenv("REX_BLOCK")
+		if d, err := os.Getwd(); err == nil {
+			req.Dir, _ = filepath.EvalSymlinks(d)
+		}
+	case 1:
+		req.Task = args[0]
+	default:
+		return fmt.Errorf("%w: lineup close [<task>]", errUsage)
 	}
 	var why string
-	if err := c.Do(scheduler.Request{Op: "close", Task: args[0]}, &why); err != nil {
+	if err := c.Do(req, &why); err != nil {
 		return err
 	}
 	if why != "" {

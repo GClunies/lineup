@@ -44,7 +44,7 @@ func (k ThresholdKind) Counts(t *Task) bool {
 	case ThresholdBuild:
 		return t.Kind == KindBuild && t.Stage.Started()
 	case ThresholdReview:
-		return t.Kind == KindReview && t.Queue != "" && t.Stage.Started()
+		return t.Kind == KindReview && t.Stage.Started()
 	case ThresholdQA:
 		return t.Kind == KindQA && t.Stage == Verifying
 	}

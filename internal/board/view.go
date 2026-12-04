@@ -91,12 +91,13 @@ func windowStart(lines []string, h int) int {
 // screen near the middle. It is 0 when the n lines fit.
 func windowAt(sel, n, h int) int { return max(min(sel-h/2, n-h), 0) }
 
-// header shows lineup and its alerts at the left, and the live state at the
-// right. The live state ends with the count of each kind that has a
-// threshold, pink past the threshold. A narrow header drops the other live
-// items from the start, and it always keeps the counts (PROD-BOARD-009).
+// header shows lineup, the name of the view, and the alerts at the left, and
+// the live state at the right (PROD-BOARD-001). The live state ends with the
+// count of each kind that has a threshold, pink past the threshold. A narrow
+// header drops the other live items from the start, and it always keeps the
+// counts (PROD-BOARD-009).
 func (m Model) header() string {
-	left := " " + bold.Render("lineup")
+	left := " " + bold.Render("lineup") + "   " + dim.Render(m.view.String())
 	if m.board.ReviewsPaused {
 		left += "   " + bad.Render("reviews paused")
 	}
@@ -106,6 +107,12 @@ func (m Model) header() string {
 	live := []string{good.Render("●") + fmt.Sprintf(" %d working", inGroup(m.board.Tasks, lifecycle.GroupWorking))}
 	if n := inGroup(m.board.OfKind(lifecycle.KindReview).Tasks, lifecycle.GroupNeedsYou); n > 0 {
 		live = append(live, fmt.Sprintf("+%d in reviews", n))
+	}
+	switch n := len(m.board.ReviewsWait); {
+	case n == 1:
+		live = append(live, "1 review waits")
+	case n > 1:
+		live = append(live, fmt.Sprintf("%d reviews wait", n))
 	}
 	live = append(live, fmt.Sprintf("%d done since yesterday", m.doneSinceYesterday()))
 	var counts []string
@@ -153,8 +160,8 @@ func (m Model) doneSinceYesterday() int {
 
 func inNeedsYou(t scheduler.TaskView) bool { return t.Group == lifecycle.GroupNeedsYou.String() }
 
-// onBoard reports whether the Board lists the Task: a build Task or a QA
-// Task, and never a review Task (PROD-BOARD-001).
+// onBoard reports whether the Board lists the Task: a build Task, a QA Task,
+// or a Lead, and never a review Task (PROD-BOARD-001).
 func onBoard(t scheduler.TaskView) bool { return t.Kind != lifecycle.KindReview }
 
 // footer is the mode's footer. A config problem adds its own line above it.
@@ -181,6 +188,10 @@ func (m Model) modeFooter() string {
 		s = dim.Render(" type a skill  up/down move  enter start  esc cancel")
 	case modeRepo:
 		s = dim.Render(" type to filter  up/down move  enter pick  esc cancel")
+		// The status of the starts before the pick shows above the keys.
+		if m.status != "" {
+			return ansi.Truncate(m.message(), m.width, "…") + "\n" + ansi.Truncate(s, m.width, "…")
+		}
 	case modeStatus:
 		s = dim.Render(" j/k move  enter set the status  esc cancel")
 	case modeFilter:
@@ -245,14 +256,14 @@ func (m Model) selection() (title, facts string) {
 		return strings.Join(slices.DeleteFunc(fs, func(f string) bool { return f == "" }), " · ")
 	}
 	if g, ok := headingName(m.sel); ok {
-		count := m.countText(g, len(m.groupIDs(g)))
+		count := m.countText(g, len(m.place.rows[g]))
 		if count == "1" {
 			return g, "1 row"
 		}
 		return g, count + " rows"
 	}
 	if g, ok := moreName(m.sel); ok {
-		n := len(m.groupIDs(g))
+		n := len(m.place.rows[g])
 		return g, moreRows(n - m.limit(g, n))
 	}
 	if r, ok := m.currentIssue(); ok {
@@ -280,7 +291,7 @@ func (m Model) selection() (title, facts string) {
 // that reached the read's cap adds + (PROD-BOARD-025).
 func (m Model) countText(g string, n int) string {
 	s := strconv.Itoa(n)
-	if g == groupTeam && m.mine.teamCapped() {
+	if m.view == viewTask && g == groupTeam && m.mine.teamCapped() {
 		s += "+"
 	}
 	return s
@@ -314,11 +325,14 @@ func hintBar(width int, hints []hint) string {
 
 // boardHints lists the keys for the selected Task, most useful first.
 func (m Model) boardHints() []hint {
-	tail := []hint{{"z", "agent"}, {"R", "refresh now"}, {"q", "quit"}, {"?", "all keys"}}
+	tail := []hint{{"v", m.view.other().String()}, {"z", "agent"}, {"R", "refresh now"}, {"q", "quit"}, {"?", "all keys"}}
 	if m.query() != "" {
 		tail = append([]hint{{"esc", "clear the filter"}, {"n", "new Issue"}}, tail...)
 	} else {
 		tail = append([]hint{{"n", "new Issue"}, {"/", "filter"}}, tail...)
+		if len(m.markedRows()) > 0 {
+			tail = append([]hint{{"esc", "clear marks"}}, tail...)
+		}
 	}
 	if m.detail {
 		return []hint{{"f", "back"}, {"j/k", "scroll"}, {"?", "all keys"}}
@@ -331,8 +345,20 @@ func (m Model) boardHints() []hint {
 }
 
 // rowActions lists the keys that act on the selected row, most useful first.
-// The footer hints and the menu that a tap opens both show them.
+// The footer hints and the menu that a tap opens both show them. While Issue
+// rows are marked, s starts them from every row, and its hint comes first
+// (PROD-BOARD-031).
 func (m Model) rowActions() []hint {
+	hs := m.ownActions()
+	if n := len(m.markedRows()); n > 0 {
+		hs = slices.DeleteFunc(hs, func(h hint) bool { return h.key == "s" })
+		hs = append([]hint{{"s", fmt.Sprintf("start %d marked", n)}}, hs...)
+	}
+	return hs
+}
+
+// ownActions lists the keys that act on the selected row itself.
+func (m Model) ownActions() []hint {
 	if g, ok := headingName(m.sel); ok {
 		verb := "close"
 		if !m.open(g) {
@@ -344,7 +370,13 @@ func (m Model) rowActions() []hint {
 		return []hint{{"enter", "show all"}}
 	}
 	if r, ok := m.currentIssue(); ok {
-		return slices.Clone(issueKinds[r.Kind].keys)
+		hs := slices.Clone(issueKinds[r.Kind].keys)
+		for i := range hs {
+			if hs[i].key == "space" && m.marked[r.ID] {
+				hs[i].does = "unmark"
+			}
+		}
+		return hs
 	}
 	t, ok := m.current()
 	if !ok {
@@ -467,7 +499,8 @@ var stageWord = map[string]string{
 }
 
 // flagWord is the status word of a flag whose Reason does not read as one.
-// Any other flag shows its Reason.
+// Any other flag shows its Reason, such as threshold or dependency closed on a
+// Lead (PROD-BOARD-030).
 var flagWord = map[string]string{
 	string(lifecycle.ReasonPRClosed):    "PR closed",
 	string(lifecycle.ReasonNoBotReview): "bot late",
@@ -527,11 +560,12 @@ func boardID(id string) string {
 }
 
 // cellRow is a Task or Issue row before it is laid out. An alert row shows
-// its status in the bad style.
+// its status in the bad style, and a marked row shows ✓ after its marker
+// (PROD-BOARD-031).
 type cellRow struct {
-	id           string
-	cells        [numCols]string
-	faded, alert bool
+	id                   string
+	cells                [numCols]string
+	faded, alert, marked bool
 }
 
 // columnWidths fits the columns to the rows on screen. Each column is as wide
@@ -590,32 +624,71 @@ func (m Model) rowLines(w, h int) []rowLine {
 		count, more int
 		row         cellRow
 	}
+	tasks := map[string]scheduler.TaskView{}
+	for _, t := range m.tasks {
+		tasks[t.ID] = t
+	}
+	issues := map[string]issueRow{}
+	for _, is := range m.issues {
+		issues[is.ID] = is
+	}
+	// cells lays out the Task or Issue row id. The Project view shows the
+	// row's plain word, and it fades a done row too (PROD-BOARD-029).
+	cells := func(id string) cellRow {
+		r := cellRow{id: id}
+		var w word
+		if t, ok := tasks[id]; ok {
+			r.faded, r.alert, w = t.Group == groupDone, inNeedsYou(t), taskWord(t)
+			for i, c := range columns {
+				r.cells[i] = c.task(m, t)
+			}
+		} else {
+			is := issues[id]
+			r.faded, r.alert, r.marked, w = is.Group == groupBacklog || len(is.Blockers) > 0, len(is.Blockers) > 0, m.marked[is.ID], issueWord(is)
+			for i, c := range columns {
+				r.cells[i] = c.issue(is)
+			}
+		}
+		if m.view == viewProject {
+			r.cells[colStatus], r.faded = w.String(), r.faded || w == wordDone
+		}
+		return r
+	}
+	// tally is what the heading of section g with n rows shows after the
+	// name. A Project counts its merged build Tasks among its build Tasks and
+	// Issue rows, as in Billing · 3/5 merged, and shows no count without them
+	// (PROD-BOARD-029). Any other heading counts its rows.
+	tally := func(g string, n int) string {
+		if m.view == viewTask || g == noProject {
+			return " " + m.countText(g, n)
+		}
+		merged, total := 0, 0
+		for _, id := range m.place.rows[g] {
+			t, isTask := tasks[id]
+			switch {
+			case !isTask:
+				total++
+			case t.Kind == lifecycle.KindBuild:
+				total++
+				if t.Outcome == string(lifecycle.OutcomeMerged) {
+					merged++
+				}
+			}
+		}
+		if total == 0 {
+			return ""
+		}
+		return fmt.Sprintf(" · %d/%d merged", merged, total)
+	}
 	var entries []entry
-	for _, g := range m.lay.order {
-		if !m.shown(g) {
+	for _, g := range m.place.order {
+		ids := m.place.rows[g]
+		if len(ids) == 0 || !m.shown(g) {
 			continue
 		}
-		var rows []cellRow
-		for _, t := range m.tasks {
-			if t.Group == g {
-				r := cellRow{id: t.ID, faded: g == groupDone, alert: inNeedsYou(t)}
-				for i, c := range columns {
-					r.cells[i] = c.task(m, t)
-				}
-				rows = append(rows, r)
-			}
-		}
-		for _, is := range m.issues {
-			if is.Group == g {
-				r := cellRow{id: is.ID, faded: g == groupBacklog || len(is.Blockers) > 0, alert: len(is.Blockers) > 0}
-				for i, c := range columns {
-					r.cells[i] = c.issue(is)
-				}
-				rows = append(rows, r)
-			}
-		}
-		if len(rows) == 0 {
-			continue
+		rows := make([]cellRow, len(ids))
+		for i, id := range ids {
+			rows[i] = cells(id)
 		}
 		entries = append(entries, entry{id: headingKey(g), heading: g, count: len(rows)})
 		if m.open(g) {
@@ -642,12 +715,16 @@ func (m Model) rowLines(w, h int) []rowLine {
 	// Each cell gets its own style, because the reset of an inner style ends an
 	// outer one.
 	row := func(r cellRow) string {
-		style, marker := lipgloss.NewStyle(), "  "
+		style, marker := lipgloss.NewStyle(), " "
 		switch {
 		case r.id == m.sel:
-			style, marker = selRow, "▸ "
+			style, marker = selRow, "▸"
 		case r.faded:
 			style = dim
+		}
+		mark := style.Render(" ")
+		if r.marked {
+			mark = good.Inherit(style).Render("✓")
 		}
 		var parts []string
 		for i, c := range r.cells {
@@ -660,12 +737,12 @@ func (m Model) rowLines(w, h int) []rowLine {
 			}
 			parts = append(parts, cs.Render(pad(c, ws[i])))
 		}
-		return ansi.Truncate(style.Render(" "+marker)+strings.Join(parts, style.Render("  ")), w, "…")
+		return ansi.Truncate(style.Render(" "+marker)+mark+strings.Join(parts, style.Render("  ")), w, "…")
 	}
 	// A heading shows the group's name, its count in the dim style, and a
 	// closed group's mark.
 	heading := func(g string, n int) string {
-		count := " " + m.countText(g, n)
+		count := tally(g, n)
 		if !m.open(g) {
 			count += " …"
 		}
@@ -749,6 +826,7 @@ const boardHelp = `
             on a group heading: open or close the group
             on "+ N more rows": show every row of the group
    d        show or hide Done
+   v        switch between the Task view and the Project view
    p        live preview of the Worker's screen
    f        detail pane at full screen, and back; on an Issue row,
             the Issue's description
@@ -757,6 +835,8 @@ const boardHelp = `
             or archive a Done Task with no tab, after y/n
    s        start a Task from an Up next, Backlog, or Team Issue; pick
             or type a skill, or just go
+   space    mark or unmark an Issue row; s then starts every marked
+            Issue with one skill pick; esc clears the marks
    c        change the status of an Issue row: pick a Linear state of
             its team, or a local status
    o        open the PR or the Issue; a local Issue opens in $EDITOR

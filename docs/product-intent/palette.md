@@ -4,7 +4,7 @@ This document states the current intended experience for the choices for each Ta
 
 ## PROD-PALETTE-001: Each Needs you reason has a fixed list of choices
 
-Each Needs you reason has a fixed list of choices, the default first. Ready to land offers Merge the PR, then Open the tab. `tab closed` offers Restore the Worker, then Close the Task. `question` offers Answer here, then Open the tab. `stopped` and `setup failed` offer Open the tab, then Close the Task. `budget spent` offers Run the Stage again, Open the tab, and Close the Task. `pr closed` offers Close the Task, then Open the tab. A ready review offers Open the tab, then Close the Task. Each other reason offers Open the tab. Answer here needs a live Worker.
+Each Needs you reason has a fixed list of choices, the default first. Ready to land offers Merge the PR, then Open the tab. `tab closed` offers Restore the Worker, then Close the Task. `question` offers Answer here, then Open the tab. `stopped`, `setup failed`, and a ready review offer Open the tab, then Close the Task. `budget spent` offers Run the Stage again, Open the tab, and Close the Task. `pr closed` offers Close the Task, then Open the tab. `threshold` offers Start anyway, then Open the tab. Each other reason offers Open the tab. Answer here needs a live Worker.
 
 ## PROD-PALETTE-002: lineup decide lists and runs the choices
 
@@ -16,11 +16,11 @@ In Rex's command palette, What Needs Me… lists the Tasks of `lineup decide`, t
 
 ## PROD-PALETTE-004: The palette runs the everyday lineup commands
 
-Rex's palette holds a Lineup action for each everyday command. Go to a Task… runs `lineup open`. Start a Task… takes a typed Issue ID. Start an Ad Hoc Task… offers the Repos of the Board's build Tasks or a typed Repo, then asks for the job. Review a PR… takes a PR URL. Close a Task… asks again before `lineup close`. Archive Done Tasks… archives each ticked Done Task. Run a Stage Again… offers the agent Stages of the Task's Kind. Set a Threshold…, Pause Reviews, Resume Reviews, and Set a Task's Model… run `lineup threshold`, `lineup reviews`, or `lineup set`.
+Rex's palette holds a Lineup action for each everyday command. Go to a Task… runs `lineup open`. Start a Task… takes a typed Issue ID. Start an Ad Hoc Task… offers the Repos of the Board's build Tasks or a typed Repo, then asks for the job. Review a PR… takes a URL. Close a Task… asks again before `lineup close`. Archive Done Tasks… archives each ticked Done Task. Run a Stage Again… offers the agent Stages of the Task's Kind. Set a Threshold…, Pause Reviews, Resume Reviews, Start Waiting Reviews…, and Set a Task's Model… run `lineup threshold`, `lineup reviews`, or `lineup set`.
 
 ## PROD-PALETTE-005: A start from the palette asks past a threshold
 
-When Start a Task… or Start an Ad Hoc Task… passes a threshold, the action asks to start the Task anyway. If the user says no, it adds nothing, and the Issue stays in Up next.
+When Start a Task…, Start an Ad Hoc Task…, or Review a PR… passes a threshold, the action asks to start the Task anyway. If the user says no, it adds nothing, and an Issue stays in Up next.
 
 ## PROD-PALETTE-006: The palette needs Rex API revision 17
 
@@ -37,3 +37,7 @@ Configure lineup… in Rex's palette opens `lineup config` in a new tab of the s
 ## PROD-PALETTE-009: The flags of a Project have their own choices
 
 `threshold` offers Start anyway, then Open the tab. `dependency closed` offers Open the tab. A Lead in Split ready offers Run the Project, then Open the tab. A Lead in Project done offers Close the Lead, then Open the tab. A Lead's question about a Worker offers Answer here, Open the tab, and Open the Worker's tab.
+
+## PROD-PALETTE-010: Close This Task closes the Task of the palette's tab
+
+Close This Task in Rex's palette asks again, then closes the Task of the tab where the user opened the palette, as `lineup close` with no Task ID does.

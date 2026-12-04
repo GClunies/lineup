@@ -26,8 +26,10 @@ import (
 var epoch = time.Date(2026, 10, 27, 12, 0, 0, 0, time.UTC)
 
 type fakeClient struct {
-	mu      sync.Mutex
-	calls   []scheduler.Request
+	mu    sync.Mutex
+	calls []scheduler.Request
+	// errs is the error of the next call of an op, by the op, or by the op
+	// and the Issue, as in "add ENG-9".
 	errs    map[string]error
 	capture string
 	review  scheduler.ReviewResult // the answer to each review op
@@ -38,9 +40,11 @@ func (f *fakeClient) Do(req scheduler.Request, out any) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.calls = append(f.calls, req)
-	if err := f.errs[req.Op]; err != nil {
-		delete(f.errs, req.Op)
-		return err
+	for _, k := range []string{req.Op + " " + req.Issue, req.Op} {
+		if err := f.errs[k]; err != nil {
+			delete(f.errs, k)
+			return err
+		}
 	}
 	switch req.Op {
 	case "capture":
@@ -141,6 +145,8 @@ func press(m Model, keys ...string) (Model, tea.Cmd) {
 			msg = tea.KeyMsg{Type: tea.KeyShiftTab}
 		case "down":
 			msg = tea.KeyMsg{Type: tea.KeyDown}
+		case "space":
+			msg = tea.KeyMsg{Type: tea.KeySpace, Runes: []rune{' '}}
 		}
 		t, cmd = m.Update(msg)
 		m = t.(Model)
@@ -352,7 +358,7 @@ func TestTheHeaderShowsThatReviewsArePaused(t *testing.T) {
 		v.ReviewsPaused = paused
 		m := newModel(&fakeClient{}, v)
 		m.width = 200
-		if got := strings.HasPrefix(ansi.Strip(m.header()), " lineup   reviews paused  "); got != paused {
+		if got := strings.HasPrefix(ansi.Strip(m.header()), " lineup   Task view   reviews paused  "); got != paused {
 			t.Errorf("paused %v: the header %q shows reviews paused: %v", paused, ansi.Strip(m.header()), got)
 		}
 	}
@@ -397,10 +403,10 @@ func TestAgeAndRows(t *testing.T) {
 	}
 }
 
-func TestTheHeaderNamesNoViewAndADigitDoesNothing(t *testing.T) {
+func TestTheHeaderNamesTheViewAndADigitDoesNothing(t *testing.T) {
 	m := newModel(&fakeClient{}, fixture())
-	if h := ansi.Strip(m.header()); !strings.HasPrefix(h, " lineup  ") || !strings.HasSuffix(h, "build 4/5") {
-		t.Fatalf("header %q, want lineup, then the live state that ends with the build count", h)
+	if h := ansi.Strip(m.header()); !strings.HasPrefix(h, " lineup   Task view  ") || !strings.HasSuffix(h, "build 4/5") {
+		t.Fatalf("header %q, want lineup and the view, then the live state that ends with the build count", h)
 	}
 	for _, k := range []string{"1", "2", "3"} {
 		before := m.View()
@@ -894,23 +900,24 @@ func headerBoard() Model {
 	return m
 }
 
-// The header shows lineup at the left and the live state at the right, which
-// ends with the counts of the kinds that have a threshold. A narrow header
-// drops the other live items from the start, keeps every count, and then cuts
-// (PROD-BOARD-009).
+// The header shows lineup and the view at the left and the live state at the
+// right, which ends with the counts of the kinds that have a threshold. A
+// narrow header drops the other live items from the start, keeps every count,
+// and then cuts (PROD-BOARD-001, PROD-BOARD-009).
 func TestTheHeaderShowsTheLiveStateAtTheRight(t *testing.T) {
 	gap := func(n int) string { return strings.Repeat(" ", n) }
+	const left = " lineup   Task view"
 	for _, c := range []struct {
 		width int
 		want  string
 	}{
-		{100, " lineup" + gap(15) + "● 2 working · +3 in reviews · 4 done since yesterday · build 6/12 · review 4/3"},
-		{87, " lineup" + gap(2) + "● 2 working · +3 in reviews · 4 done since yesterday · build 6/12 · review 4/3"},
-		{86, " lineup" + gap(15) + "+3 in reviews · 4 done since yesterday · build 6/12 · review 4/3"},
-		{72, " lineup" + gap(17) + "4 done since yesterday · build 6/12 · review 4/3"},
-		{56, " lineup" + gap(26) + "build 6/12 · review 4/3"},
-		{32, " lineup" + gap(2) + "build 6/12 · review 4/3"},
-		{25, " lineup  build 6/12 · re…"},
+		{100, left + gap(3) + "● 2 working · +3 in reviews · 4 done since yesterday · build 6/12 · review 4/3"},
+		{99, left + gap(2) + "● 2 working · +3 in reviews · 4 done since yesterday · build 6/12 · review 4/3"},
+		{98, left + gap(15) + "+3 in reviews · 4 done since yesterday · build 6/12 · review 4/3"},
+		{84, left + gap(17) + "4 done since yesterday · build 6/12 · review 4/3"},
+		{68, left + gap(26) + "build 6/12 · review 4/3"},
+		{44, left + gap(2) + "build 6/12 · review 4/3"},
+		{37, left + "  build 6/12 · re…"},
 	} {
 		m := headerBoard()
 		m.width = c.width
@@ -920,6 +927,33 @@ func TestTheHeaderShowsTheLiveStateAtTheRight(t *testing.T) {
 		}
 		if w := lipgloss.Width(h); w != c.width {
 			t.Errorf("at %d columns the header is %d cells wide", c.width, w)
+		}
+	}
+}
+
+// The header counts the reviews that wait at the review threshold, after the
+// review Tasks that need the user. A narrow header drops it as it drops the
+// other live items (PROD-BOARD-009, PROD-REVIEW-020).
+func TestTheHeaderCountsTheReviewsThatWait(t *testing.T) {
+	gap := func(n int) string { return strings.Repeat(" ", n) }
+	wait := scheduler.WaitingReview{Queue: "team", URL: "https://github.com/acme/data/pull/9", Repo: "acme/data", Number: 9, Title: "Fix the legend"}
+	for _, c := range []struct {
+		waiting, width int
+		want           string
+	}{
+		{2, 104, " lineup" + gap(2) + "● 2 working · +3 in reviews · 2 reviews wait · 4 done since yesterday · build 6/12 · review 4/3"},
+		{2, 74, " lineup" + gap(2) + "2 reviews wait · 4 done since yesterday · build 6/12 · review 4/3"},
+		{2, 73, " lineup" + gap(18) + "4 done since yesterday · build 6/12 · review 4/3"},
+		{1, 104, " lineup" + gap(2) + "● 2 working · +3 in reviews · 1 review waits · 4 done since yesterday · build 6/12 · review 4/3"},
+		{0, 104, " lineup" + gap(19) + "● 2 working · +3 in reviews · 4 done since yesterday · build 6/12 · review 4/3"},
+	} {
+		m := headerBoard()
+		m.width = c.width
+		for range c.waiting {
+			m.board.ReviewsWait = append(m.board.ReviewsWait, wait)
+		}
+		if got := ansi.Strip(m.header()); got != c.want {
+			t.Errorf("%d waiting at %d columns: the header is\n%q, want\n%q", c.waiting, c.width, got, c.want)
 		}
 	}
 }
@@ -941,9 +975,9 @@ func TestTheHeaderKeepsItsAlertsAtEightyColumns(t *testing.T) {
 		paused, offline bool
 		want            string
 	}{
-		{true, false, " lineup   " + paused + strings.Repeat(" ", 8) + "4 done since yesterday · build 6/12 · review 4/3"},
-		{false, true, " lineup   " + offline + "  build 6/12 · re…"},
-		{true, true, " lineup   " + paused + "   " + offline + "…"},
+		{true, false, " lineup   Task view   " + paused + strings.Repeat(" ", 21) + "build 6/12 · review 4/3"},
+		{false, true, " lineup   Task view   " + offline + "  bui…"},
+		{true, true, " lineup   Task view   " + paused + "   scheduler offline, showing cache: run li…"},
 	} {
 		m := headerBoard()
 		m.board.ReviewsPaused, m.online = c.paused, !c.offline

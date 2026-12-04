@@ -148,14 +148,12 @@ func (b *Board) Add(id string, p Policy, yes bool) (*Task, []Effect, error) {
 }
 
 // AddReview puts a review Task on the Board and starts it in Reviewing. queue
-// is "" for a review that the user asked for, which never counts. The review
-// threshold refuses a queue's Task, and the Board then holds nothing new
-// (ARCH-REVIEW-002).
-func (b *Board) AddReview(id, queue string, p Policy) (*Task, []Effect, error) {
-	if queue != "" {
-		if err := b.check(ThresholdReview); err != nil {
-			return nil, nil, err
-		}
+// is "" for a review that the user asked for. At the review threshold, it
+// refuses the Task unless yes is the user's yes, and the Board then holds
+// nothing new. A queue's fill never has a yes (ARCH-REVIEW-002).
+func (b *Board) AddReview(id, queue string, p Policy, yes bool) (*Task, []Effect, error) {
+	if err := b.check(ThresholdReview); err != nil && !yes {
+		return nil, nil, err
 	}
 	t := newTask(id, KindReview, p)
 	t.Queue = queue
@@ -282,11 +280,13 @@ func (b *Board) Apply(id string, s Signal) ([]Effect, error) {
 		return t.finish(OutcomeMerged), nil
 
 	case QADue:
-		if t.Stage != QAWaiting || t.Flag != "" {
+		if t.Stage != QAWaiting || t.Flag != "" && t.Flag != ReasonThreshold {
 			return nil, nil
 		}
-		if err := b.check(ThresholdQA); err != nil {
-			return nil, err
+		var over *OverThresholdError
+		if errors.As(b.check(ThresholdQA), &over) {
+			t.flag(ReasonThreshold, fmt.Sprintf("qa %d/%d", over.Count, over.Threshold))
+			return nil, nil
 		}
 		return t.startAgent(Verifying), nil
 
@@ -472,7 +472,7 @@ func (t *Task) measure(f PRFacts) {
 // again once the tab is back. Any other flag stays, because it holds without
 // a Worker.
 func (t *Task) lostTab(s TabClosed) {
-	if !t.Stage.NeedsWorker() || t.Flag != "" && !t.Flag.Transient() && t.Flag != ReasonTabClosed && !t.Flag.OfRun() {
+	if !t.Stage.NeedsWorker() || t.Flag != "" && !t.Flag.Transient() && t.Flag != ReasonTabClosed && !t.RunFlag() {
 		return
 	}
 	var detail string
@@ -482,13 +482,21 @@ func (t *Task) lostTab(s TabClosed) {
 	t.flag(ReasonTabClosed, detail)
 }
 
+// RunFlag reports whether the Task is a Lead whose run set its flag. On a
+// Lead, only the run sets threshold and dependency closed, and only the run
+// clears them. A QA check that waits sets threshold on its own Task, which
+// is no run flag (PROD-LIFE-023).
+func (t *Task) RunFlag() bool {
+	return t.Kind == KindLead && (t.Flag == ReasonThreshold || t.Flag == ReasonDependencyClosed)
+}
+
 // runTo moves a Lead out of Split ready or Running. A run flag goes, because
 // only a running Project sets it. Any other flag stays, because the Lead's
 // Worker or tab set it (PROD-PROJ-008).
 func (t *Task) runTo(s Stage) {
-	flag, detail := t.Flag, t.FlagDetail
+	flag, detail, ofRun := t.Flag, t.FlagDetail, t.RunFlag()
 	t.enter(s)
-	if !flag.OfRun() {
+	if !ofRun {
 		t.flag(flag, detail)
 	}
 }
@@ -511,7 +519,7 @@ func (t *Task) runSeen(s RunSeen) []Effect {
 	case s.Waits != "":
 		want, detail = ReasonThreshold, s.Waits
 	}
-	if t.Flag == "" || t.Flag.OfRun() {
+	if t.Flag == "" || t.RunFlag() {
 		t.flag(want, detail)
 	}
 	return nil

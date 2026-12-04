@@ -12,7 +12,7 @@ A build Task moves through seven Stages, and each Stage has one owner. The agent
 
 ## PROD-LIFE-003: A threshold asks before a start and never blocks
 
-Four thresholds in `[thresholds]` count the work that the user holds at once. `projects` counts the started Leads, `build` the build Tasks from Working through Ready to land, `review` the started review Tasks, and `qa` the QA Tasks in Verifying. A start that the user asks for past a threshold asks once, for example `6 build Tasks, threshold 5. Start anyway?`. A yes always starts the Task, and a no adds nothing. `lineup add` fails with `over threshold: build 5/5`, and `--over-threshold` gives the yes.
+Four thresholds in `[thresholds]` count the work that the user holds at once. `projects` counts the started Leads, `build` the build Tasks from Working through Ready to land, `review` the started review Tasks, and `qa` the QA Tasks in Verifying. A start that the user asks for past a threshold asks once, also for a start of several marked rows on the Board, for example `6 build Tasks, threshold 5. Start anyway?`. A yes always starts each Task, and a no adds nothing. `lineup add` fails with `over threshold: build 5/5`, and `--over-threshold` gives the yes.
 
 ## PROD-LIFE-004: Each agent Stage leaves a fixed result
 
@@ -52,7 +52,7 @@ A started build Task with a Needs you flag shows in the Needs you group, whateve
 
 ## PROD-LIFE-013: Each Needs you reason has one source
 
-Each Needs you reason has one source. `question`, `permission`, and `auth`: a Worker that is blocked on that kind of request, or `lineup ask` outside a running Project for a `question`. `error`: a Worker error, or a Worker exit with a code other than 0. `setup failed`: a failed worktree setup. `stopped`: a `done` without the contract result. `budget spent`: a spent Loop budget. `draft`: a draft PR. `no bot review`: a review bot that did not score a passing PR. `pr closed`: a PR that closed without a merge. `drafts`: `lineup ask --drafts`. `tab closed`: a lost Worker tab. `worker silent`: a Stage prompt that waits too long.
+Each Needs you reason has one source. `question`, `permission`, and `auth`: a Worker blocked on that kind of request, or `lineup ask` outside a running Project for a `question`. `error`: a Worker error, or an exit code other than 0. `setup failed`: a failed worktree setup. `stopped`: a `done` without the contract result. `budget spent`: a spent Loop budget. `draft`: a draft PR. `no bot review`: a passing PR with no bot score. `pr closed`: a PR closed without a merge. `drafts`: `lineup ask --drafts`. `tab closed`: a lost Worker tab. `worker silent`: a Stage prompt that waits too long.
 ## PROD-LIFE-014: A flag clears with its cause
 
 lineup removes a flag when its cause clears. `question`, `drafts`, `permission`, `auth`, `error`, `stopped`, and `worker silent` clear when the Worker reports `working` again, for example after the user replies in its tab. `draft` clears when the user marks the PR ready. `no bot review` clears when the review bot scores the head commit. `pr closed` clears when the PR reopens. `tab closed` clears only when the user restores the Worker, for example with `lineup open <task>`. `threshold` clears at the user's yes, or when the count drops below the threshold. `dependency closed` clears when the dependency merges or leaves the split.

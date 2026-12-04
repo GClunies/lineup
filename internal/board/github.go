@@ -1,6 +1,7 @@
 package board
 
 import (
+	"cmp"
 	"context"
 	"slices"
 	"strings"
@@ -58,7 +59,10 @@ func (g GitHub) load() tea.Msg {
 	return mineGitHubMsg{issues: is, err: err}
 }
 
-// issueRows makes the Issue rows from every Tracker that the Board reads.
+// issueRows makes the Issue rows from every Tracker that the Board reads, in
+// the order of their groups.
 func (m Model) issueRows(tasks []scheduler.TaskView) []issueRow {
-	return issueRows(inWorkspaceOrder(m.mine.lin), inWorkspaceOrder(m.mine.team), m.mine.loc, m.mine.gh, m.opts.GitHub.Backlog, m.opts.TeamRepos, tasks)
+	rows := issueRows(inWorkspaceOrder(m.mine.lin), inWorkspaceOrder(m.mine.team), m.mine.loc, m.mine.gh, m.opts.GitHub.Backlog, m.opts.TeamRepos, tasks)
+	slices.SortStableFunc(rows, func(a, b issueRow) int { return cmp.Compare(m.lay.rank(a.Group), m.lay.rank(b.Group)) })
+	return rows
 }

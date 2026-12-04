@@ -34,15 +34,15 @@ type issueKind struct {
 // issueKinds is the one table of the Issue row Kinds.
 var issueKinds = map[string]issueKind{
 	scheduler.KindLinear: {
-		keys:    []hint{{"s", "start"}, {"f", "details"}, {"c", "status"}, {"o", "open the Issue"}},
+		keys:    []hint{{"s", "start"}, {"space", "mark"}, {"f", "details"}, {"c", "status"}, {"o", "open the Issue"}},
 		tracker: Model.linearRow,
 	},
 	scheduler.KindLocal: {
-		keys:    []hint{{"s", "start"}, {"f", "details"}, {"c", "status"}, {"o", "edit the Issue"}, {"P", "promote to Linear"}},
+		keys:    []hint{{"s", "start"}, {"space", "mark"}, {"f", "details"}, {"c", "status"}, {"o", "edit the Issue"}, {"P", "promote to Linear"}},
 		tracker: Model.localRow,
 	},
 	scheduler.KindGitHub: {
-		keys:    []hint{{"s", "start"}, {"f", "details"}, {"o", "open the Issue"}},
+		keys:    []hint{{"s", "start"}, {"space", "mark"}, {"f", "details"}, {"o", "open the Issue"}},
 		tracker: Model.githubRow,
 	},
 }

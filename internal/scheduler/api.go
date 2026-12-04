@@ -10,6 +10,7 @@ import (
 	"maps"
 	"net"
 	"os"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strconv"
@@ -32,16 +33,25 @@ type Request struct {
 	Key   string `json:"key,omitempty"`
 	Value string `json:"value,omitempty"`
 	N     int    `json:"n,omitempty"`
-	// OverThreshold is the user's yes to an add past the build threshold, or
-	// to a shape past the projects threshold (PROD-LIFE-003).
+	// OverThreshold is the user's yes to an add past the build threshold, to a
+	// shape past the projects threshold, or to a review past the review
+	// threshold (PROD-LIFE-003).
 	OverThreshold bool `json:"over_threshold,omitempty"`
 	// Set is the configuration that an add overrides for its Task, as lineup
 	// set does, for example skill=pr-explain.
 	Set map[string]string `json:"set,omitempty"`
 	// URL is the PR that a review op names.
 	URL string `json:"url,omitempty"`
+	// URLs are the PRs that reviews-start starts.
+	URLs []string `json:"urls,omitempty"`
 	// Usage asks ls for each Task's usage.
 	Usage bool `json:"usage,omitempty"`
+	// Stats is what a stats op counts.
+	Stats *StatsQuery `json:"stats,omitempty"`
+	// Block and Dir are the Rex block and the folder of a statusline call,
+	// or of a close with no Task (PROD-TABS-021).
+	Block string `json:"block,omitempty"`
+	Dir   string `json:"dir,omitempty"`
 }
 
 type Response struct {
@@ -178,12 +188,14 @@ func (s *Scheduler) Handle(ctx context.Context, req Request) (any, error) {
 		})
 		if req.Usage {
 			for i, u := range s.d.Harness.Usage(ctx, ws) {
-				v.Tasks[i].Usage = u
+				v.Tasks[i].Usage = u.Total()
 			}
 		}
 		return v, nil
 	case "show":
 		return s.show(ctx, req.Task)
+	case "stats":
+		return s.stats(ctx, req.Stats)
 	case "add":
 		return s.add(ctx, req, "")
 	case "shape":
@@ -193,13 +205,15 @@ func (s *Scheduler) Handle(ctx context.Context, req Request) (any, error) {
 	case "next-id":
 		return s.nextIssueID(req.Repo)
 	case "review":
-		return s.review(ctx, req.URL)
+		return s.review(ctx, req.URL, req.OverThreshold)
 	case "reviews":
 		return s.reviews(ctx)
 	case "poll":
 		// The poll outlives the request, so it runs on the Scheduler's context.
 		s.call(func() { go s.poll(s.ctx, nil) })
 		return nil, nil
+	case "reviews-start":
+		return s.startWaiting(req.URLs)
 	case "reviews-skip":
 		return s.skip(ctx, req.URL)
 	case "reviews-unskip":
@@ -224,7 +238,14 @@ func (s *Scheduler) Handle(ctx context.Context, req Request) (any, error) {
 	case "merge":
 		return nil, s.signal(req.Task, lifecycle.PRMerge{})
 	case "close":
-		return s.closeTask(ctx, req.Task)
+		id := req.Task
+		if id == "" {
+			var err error
+			if id, err = s.here(ctx, req.Block, req.Dir); err != nil {
+				return nil, err
+			}
+		}
+		return s.closeTask(ctx, id)
 	case "archive":
 		return nil, s.with(req.Task, func(r *Record) error {
 			if r.Stage != lifecycle.Done {
@@ -295,6 +316,15 @@ func (s *Scheduler) Handle(ctx context.Context, req Request) (any, error) {
 		return s.open(req.Task)
 	case "steer", "focus", "capture":
 		return s.toWorker(ctx, req)
+	case "statusline":
+		// Claude Code runs it often, so it reads only the Records (ARCH-HARNESS-012).
+		var line string
+		s.call(func() {
+			if r := s.workerAt(req.Block, req.Dir); r != nil {
+				line = r.statusLine()
+			}
+		})
+		return line, nil
 	}
 	return nil, fmt.Errorf("unknown op %q", req.Op)
 }
@@ -312,6 +342,33 @@ func (s *Scheduler) find(id string) (*Record, bool) {
 		}
 	}
 	return nil, false
+}
+
+// workerAt is the Task whose Worker block is block, else the newest Task
+// whose worktree holds dir, or nil. Only the loop calls it.
+func (s *Scheduler) workerAt(block, dir string) *Record {
+	if block != "" {
+		for _, r := range s.recs {
+			if r.BlockID == block {
+				return r
+			}
+		}
+	}
+	dir = filepath.Clean(dir)
+	var found *Record
+	for _, r := range s.recs {
+		if r.Worktree == "" {
+			continue
+		}
+		wt := filepath.Clean(r.Worktree)
+		if dir != wt && !strings.HasPrefix(dir, wt+string(filepath.Separator)) {
+			continue
+		}
+		if found == nil || r.CreatedAt.After(found.CreatedAt) {
+			found = r
+		}
+	}
+	return found
 }
 
 func (s *Scheduler) with(id string, f func(r *Record) error) error {
@@ -354,6 +411,40 @@ func (s *Scheduler) closeTask(ctx context.Context, id string) (string, error) {
 	return r.worktreeNote(), nil
 }
 
+// here is the ID of the Task whose tab holds block, else of the one Task
+// whose worktree holds dir (PROD-TABS-021). Rex names the tab outside the
+// loop (ARCH-CORE-008). If Rex cannot name it, dir alone decides.
+func (s *Scheduler) here(ctx context.Context, block, dir string) (string, error) {
+	var window string
+	if block != "" {
+		var err error
+		if window, err = s.d.Rex.WindowOf(ctx, block); err != nil {
+			s.d.Log.Warn("close with no Task", "block", block, "err", err)
+		}
+	}
+	var tab string
+	var held []string
+	s.call(func() {
+		for _, r := range s.list() {
+			switch {
+			case window != "" && r.WindowID == window:
+				tab = r.ID
+			case dir != "" && r.Worktree != "" && (dir == r.Worktree || strings.HasPrefix(dir, r.Worktree+string(filepath.Separator))):
+				held = append(held, r.ID)
+			}
+		}
+	})
+	switch {
+	case tab != "":
+		return tab, nil
+	case len(held) == 1:
+		return held[0], nil
+	case len(held) > 1:
+		return "", fmt.Errorf("more than one Task has this folder: run lineup close <task> with one of %s", strings.Join(held, ", "))
+	}
+	return "", errors.New("no Task has this tab or this folder: run lineup close <task>")
+}
+
 func (s *Scheduler) signal(id string, sig lifecycle.Signal) error {
 	return s.with(id, func(r *Record) error { return s.apply(r, sig, "") })
 }
@@ -375,7 +466,7 @@ func (s *Scheduler) show(ctx context.Context, id string) (TaskDetail, error) {
 	if err != nil {
 		return d, err
 	}
-	d.Usage = s.d.Harness.Usage(ctx, []WorkerSpec{w})[0]
+	d.Usage = s.d.Harness.Usage(ctx, []WorkerSpec{w})[0].Total()
 	if build != "" {
 		switch files, err := s.d.Worktrees.Changed(ctx, build); {
 		case err == nil:
