@@ -2,6 +2,7 @@ package board
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"slices"
 	"strings"
@@ -10,6 +11,7 @@ import (
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
 
+	"github.com/gclunies/lineup/internal/lifecycle"
 	"github.com/gclunies/lineup/internal/scheduler"
 )
 
@@ -24,11 +26,11 @@ const (
 	noMapping = "no Repo mapping"
 )
 
-// starter is the state of the skill picker and the Repo picker. The Model's
-// pick is the Issue row that the skill picker starts.
+// starter is the state of the skill picker and the Repo picker.
 type starter struct {
 	skillIn textinput.Model
 	skCur   int
+	rows    []issueRow // the Issue rows that the skill picker starts
 	repoIn  textinput.Model
 	repoCur int
 	repos   []string
@@ -71,13 +73,18 @@ type (
 		repos []string
 	}
 	reposMsg struct{ repos []string }
-	// notSetUpMsg names a Repo with no [repos."owner/repo"] table, by its key.
-	notSetUpMsg string
+	// notSetUpMsg names a Repo with no [repos."owner/repo"] table, by its
+	// key, and the Issue that it did not start.
+	notSetUpMsg struct{ issue, repo string }
+	// batchMsg holds what the start of each launch of a batch returned, in
+	// Board order.
+	batchMsg []tea.Msg
 )
 
-// startRow opens the skill picker for an Issue row.
-func (m Model) startRow(r issueRow) (tea.Model, tea.Cmd) {
-	m.mode, m.pick = modeSkill, r
+// pickSkill opens the skill picker for the Issue rows: the selected row, or
+// the marked rows (PROD-BOARD-016).
+func (m Model) pickSkill(rows []issueRow) (tea.Model, tea.Cmd) {
+	m.mode, m.st.rows = modeSkill, rows
 	m.st.skCur = 0
 	m.st.skillIn.SetValue("")
 	return m, m.st.skillIn.Focus()
@@ -100,7 +107,7 @@ func (m Model) skillKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case "enter":
 		m.mode = modeNormal
 		st.skillIn.Blur()
-		return m, m.startTask(newLaunch(m.pick, rows[st.skCur]))
+		return m.startRows(rows[st.skCur])
 	default:
 		var cmd tea.Cmd
 		st.skillIn, cmd = st.skillIn.Update(msg)
@@ -146,6 +153,87 @@ func (m Model) repoKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
+// startRows starts the skill picker's rows with the skill. One row sends its
+// add, and the Scheduler judges the threshold. Several rows ask first, once,
+// when they would take the build count past its threshold, because a no must
+// start none of them (PROD-BOARD-032).
+func (m Model) startRows(skill string) (tea.Model, tea.Cmd) {
+	ls := make([]launch, len(m.st.rows))
+	for i, r := range m.st.rows {
+		ls[i] = newLaunch(r, skill)
+	}
+	b := m.board.Threshold(lifecycle.ThresholdBuild)
+	if len(ls) > 1 && b.Threshold > 0 && b.Count+len(ls) > b.Threshold {
+		// Count is the count before the last start, so the question names
+		// the count after every start.
+		m.mode, m.pending = modeThreshold, ls
+		m.pendingOver = &lifecycle.OverThresholdError{Kind: lifecycle.ThresholdBuild, Count: b.Count + len(ls) - 1, Threshold: b.Threshold}
+		return m.withPromptMenu(), nil
+	}
+	return m.send(ls)
+}
+
+// send starts the launches, and the marks clear. Several launches send their
+// adds one after the other, in Board order, so that no two adds race, and
+// return one batchMsg.
+func (m Model) send(ls []launch) (Model, tea.Cmd) {
+	m.marked = map[string]bool{}
+	starts := make([]tea.Cmd, len(ls))
+	for i, l := range ls {
+		starts[i] = m.startTask(l)
+	}
+	if len(starts) == 1 {
+		return m, starts[0]
+	}
+	return m, func() tea.Msg {
+		b := make(batchMsg, len(starts))
+		for i, start := range starts {
+			b[i] = start()
+		}
+		return b
+	}
+}
+
+// afterBatch reports the starts of a batch in one status line, and the Issue
+// rows load again when one started. Then the Repo picker opens for each Issue
+// that needs a Repo, in turn (PROD-BOARD-033).
+func (m Model) afterBatch(b batchMsg) (Model, tea.Cmd) {
+	var ok, failed []string
+	var note string
+	var needs []needRepoMsg
+	for _, msg := range b {
+		switch msg := msg.(type) {
+		case opMsg:
+			if msg.err != nil {
+				failed = append(failed, msg.task+": "+msg.err.Error())
+			} else {
+				ok, note = append(ok, msg.task), msg.note
+			}
+		case notSetUpMsg:
+			failed = append(failed, msg.issue+": "+msg.repo+" is not set up")
+		case needRepoMsg:
+			needs = append(needs, msg)
+		}
+	}
+	parts := failed
+	if len(ok) > 0 {
+		started := strings.Join(ok, ", ") + " ok"
+		if note != "" {
+			started += " · " + note
+		}
+		parts = append([]string{started}, failed...)
+	}
+	if len(parts) > 0 {
+		m.setStatus("start "+strings.Join(parts, "; "), len(failed) > 0)
+	}
+	var load tea.Cmd
+	if len(ok) > 0 {
+		load = m.loadMine()
+	}
+	m, open := m.queueRepo(needs...)
+	return m, tea.Batch(load, open)
+}
+
 // startTask sends the add of the launch, which starts the Task. An empty
 // Repo lets the Scheduler choose. Without a mapping, the Repo picker opens. A
 // Repo that is not set up starts nothing. Its opMsg keeps the launch, so that
@@ -158,7 +246,7 @@ func (m Model) startTask(l launch) tea.Cmd {
 		msg := opMsg{label: "start", task: firstNonEmpty(v.ID, l.row.ID), note: l.add.Set["skill"], start: l, err: err}
 		if err != nil {
 			if _, key, ok := strings.Cut(err.Error(), scheduler.ErrNotSetUp.Error()+": "); ok {
-				return notSetUpMsg(key)
+				return notSetUpMsg{issue: l.row.ID, repo: key}
 			}
 		}
 		var ask *scheduler.RepoAsk
@@ -231,8 +319,11 @@ func (m Model) startMsg(msg tea.Msg) (Model, tea.Cmd, bool) {
 		m.st.repos, m.st.repoCur = msg.repos, 0
 		return m, nil, true
 	case notSetUpMsg:
-		m.setStatus(string(msg)+" is not set up. Ask the Orchestrator to set it up", true)
+		m.setStatus(msg.repo+" is not set up. Ask the Orchestrator to set it up", true)
 		return m, nil, true
+	case batchMsg:
+		m2, cmd := m.afterBatch(msg)
+		return m2, cmd, true
 	}
 	return m, nil, false
 }
@@ -266,7 +357,11 @@ func repoLabels(repos []string) []string {
 
 func (m Model) skillPicker() string {
 	st := m.st
-	lines := []string{" " + headRow.Render("Which skill for "+m.pick.ID+"?") + "  " + st.skillIn.View()}
+	what := st.rows[0].ID
+	if len(st.rows) > 1 {
+		what = fmt.Sprintf("%d Issues", len(st.rows))
+	}
+	lines := []string{" " + headRow.Render("Which skill for "+what+"?") + "  " + st.skillIn.View()}
 	for i, s := range skillRows(st.skillIn.Value(), m.opts.StartSkills) {
 		if s == "" {
 			s = noSkill

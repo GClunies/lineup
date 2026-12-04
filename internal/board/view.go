@@ -181,6 +181,10 @@ func (m Model) modeFooter() string {
 		s = dim.Render(" type a skill  up/down move  enter start  esc cancel")
 	case modeRepo:
 		s = dim.Render(" type to filter  up/down move  enter pick  esc cancel")
+		// The status of the starts before the pick shows above the keys.
+		if m.status != "" {
+			return ansi.Truncate(m.message(), m.width, "…") + "\n" + ansi.Truncate(s, m.width, "…")
+		}
 	case modeStatus:
 		s = dim.Render(" j/k move  enter set the status  esc cancel")
 	case modeFilter:
@@ -334,8 +338,20 @@ func (m Model) boardHints() []hint {
 }
 
 // rowActions lists the keys that act on the selected row, most useful first.
-// The footer hints and the menu that a tap opens both show them.
+// The footer hints and the menu that a tap opens both show them. While Issue
+// rows are marked, s starts them from every row, and its hint comes first
+// (PROD-BOARD-031).
 func (m Model) rowActions() []hint {
+	hs := m.ownActions()
+	if n := len(m.markedRows()); n > 0 {
+		hs = slices.DeleteFunc(hs, func(h hint) bool { return h.key == "s" })
+		hs = append([]hint{{"s", fmt.Sprintf("start %d marked", n)}}, hs...)
+	}
+	return hs
+}
+
+// ownActions lists the keys that act on the selected row itself.
+func (m Model) ownActions() []hint {
 	if g, ok := headingName(m.sel); ok {
 		verb := "close"
 		if !m.open(g) {

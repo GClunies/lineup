@@ -134,8 +134,8 @@ type Model struct {
 	statusE bool
 
 	mode          mode
-	pendingTask   string // Task the current prompt is about
-	pending       launch // the start that the threshold question is about
+	pendingTask   string   // Task the current prompt is about
+	pending       []launch // the starts that the threshold question is about
 	pendingOver   *lifecycle.OverThresholdError
 	pendingOp     string // close or archive, for the y/n prompt
 	pendingAsk    string
@@ -159,7 +159,7 @@ type Model struct {
 	box        captureBox
 	dests      destinations
 	st         starter
-	pick       issueRow        // the Issue row that the skill picker or the status list is about
+	pick       issueRow        // the Issue row that the status list is about
 	marked     map[string]bool // the IDs of the marked Issue rows (PROD-BOARD-031)
 	sl         statusList
 	filter     textinput.Model // the work view's filter
@@ -500,6 +500,11 @@ func (m Model) boardKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		m.vp, cmd = m.vp.Update(msg)
 		return m, cmd
 	}
+	if k == "s" {
+		if rows := m.markedRows(); len(rows) > 0 {
+			return m.pickSkill(rows)
+		}
+	}
 	if r, isRow := m.currentIssue(); isRow && r.takes(k) {
 		return m.issueKey(r, k)
 	}
@@ -597,7 +602,7 @@ func (m Model) move(d int) Model {
 func (m Model) issueKey(r issueRow, k string) (tea.Model, tea.Cmd) {
 	switch k {
 	case "s":
-		return m.startRow(r)
+		return m.pickSkill([]issueRow{r})
 	case "space":
 		m.marked = maps.Clone(m.marked)
 		if m.marked[r.ID] {
@@ -618,15 +623,17 @@ func (m Model) issueKey(r issueRow, k string) (tea.Model, tea.Cmd) {
 }
 
 // thresholdKey answers the question of a start past a threshold. y sends the
-// start again with the yes, and any other key starts nothing (PROD-LIFE-003).
-// A Repo picker that the question cut off opens again.
+// starts again with the yes, and any other key starts nothing (PROD-LIFE-003,
+// PROD-BOARD-032). A Repo picker that the question cut off opens again.
 func (m Model) thresholdKey(k string) (tea.Model, tea.Cmd) {
 	m.mode = modeNormal
 	var cmd tea.Cmd
 	if k == "y" {
-		l := m.pending
-		l.add.OverThreshold = true
-		cmd = m.startTask(l)
+		ls := slices.Clone(m.pending)
+		for i := range ls {
+			ls[i].add.OverThreshold = true
+		}
+		m, cmd = m.send(ls)
 	} else {
 		m.setStatus("start cancelled", false)
 	}
@@ -650,7 +657,7 @@ func (m Model) afterOp(msg opMsg) (tea.Model, tea.Cmd) {
 			return m, m.loadMine()
 		}
 	case msg.label == "start" && errors.As(msg.err, &m.pendingOver):
-		m.mode, m.pending = modeThreshold, msg.start
+		m.mode, m.pending = modeThreshold, []launch{msg.start}
 		return m.withPromptMenu(), nil
 	default:
 		m.setStatus(what+": "+msg.err.Error(), true)
