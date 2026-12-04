@@ -291,8 +291,8 @@ type Issue struct {
 	BranchName string `json:"branch_name"`
 	TeamKey    string `json:"team_key"`
 	ProjectID  string `json:"project_id,omitempty"`
-	// ProjectName names the Project of ProjectID, so the Project view keeps
-	// the Task in its Project after the Issue closes (PROD-BOARD-029).
+	// ProjectName is the name of the Issue's Project in the Tracker, or ""
+	// for an Issue outside a Project (PROD-WORKER-017).
 	ProjectName string `json:"project_name,omitempty"`
 	// RepoHint is the Repo that a local Issue names in its repo field.
 	RepoHint string `json:"repo_hint,omitempty"`

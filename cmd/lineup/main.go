@@ -78,6 +78,8 @@ const usage = `usage: lineup [command]
                                a Worker's question for the user, on the Task's row
   lineup ask --drafts <n> <task>
                                a Responding Worker's Draft replies wait for the user
+  lineup statusline            print this Worker's Task, Stage, and Project, for its status
+                               line; nothing outside a Worker
   lineup qa <task> wait <when> "<reason>"
                                a QA Worker's next check, at a duration such as 2h, a
                                clock time such as 03:00, or an RFC 3339 time

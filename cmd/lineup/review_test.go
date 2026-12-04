@@ -186,7 +186,7 @@ func TestAReviewWorkerReadsTheReviewWorktreeFromTheMainCheckout(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{claudeBin, "--model", model, "--effort", "max", "--resume", spec.Conversation, "--name", spec.Name, "--allowedTools=Bash(lineup ask:*)", "--add-dir=/repos/umbrella/data.review-pr-4955"}
+	want := []string{claudeBin, "--model", model, "--effort", "max", "--resume", spec.Conversation, "--name", spec.Name, "--settings", `{"statusLine":{"type":"command","command":"lineup statusline","padding":0,"refreshInterval":10}}`, "--allowedTools=Bash(lineup ask:*)", "--add-dir=/repos/umbrella/data.review-pr-4955"}
 	if !slices.Equal(argv, want) {
 		t.Fatalf("reopen argv = %q, want %q", argv, want)
 	}

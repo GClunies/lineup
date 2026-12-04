@@ -113,6 +113,24 @@ type Record struct {
 	StageSince time.Time `json:"stage_since"`
 }
 
+// statusLine is the status line of the Task's Worker: the Task's ID, its
+// Stage, and its Project, for example ENG-590 · Working · Billing. A Task
+// outside a Project shows no Project (PROD-WORKER-017).
+func (r *Record) statusLine() string {
+	parts := []string{r.ID, r.Stage.String()}
+	project := ""
+	switch {
+	case r.Project != nil:
+		project = r.Project.Name
+	case r.Issue != nil:
+		project = r.Issue.ProjectName
+	}
+	if project != "" {
+		parts = append(parts, project)
+	}
+	return strings.Join(parts, " · ")
+}
+
 // tabLabelWidth is the most characters that a tab label holds, "…" included.
 const tabLabelWidth = 32
 

@@ -182,6 +182,10 @@ func (m Model) modeFooter() string {
 		s = dim.Render(" type a skill  up/down move  enter start  esc cancel")
 	case modeRepo:
 		s = dim.Render(" type to filter  up/down move  enter pick  esc cancel")
+		// The status of the starts before the pick shows above the keys.
+		if m.status != "" {
+			return ansi.Truncate(m.message(), m.width, "…") + "\n" + ansi.Truncate(s, m.width, "…")
+		}
 	case modeStatus:
 		s = dim.Render(" j/k move  enter set the status  esc cancel")
 	case modeFilter:
@@ -320,6 +324,9 @@ func (m Model) boardHints() []hint {
 		tail = append([]hint{{"esc", "clear the filter"}, {"n", "new Issue"}}, tail...)
 	} else {
 		tail = append([]hint{{"n", "new Issue"}, {"/", "filter"}}, tail...)
+		if len(m.markedRows()) > 0 {
+			tail = append([]hint{{"esc", "clear marks"}}, tail...)
+		}
 	}
 	if m.detail {
 		return []hint{{"f", "back"}, {"j/k", "scroll"}, {"?", "all keys"}}
@@ -332,8 +339,20 @@ func (m Model) boardHints() []hint {
 }
 
 // rowActions lists the keys that act on the selected row, most useful first.
-// The footer hints and the menu that a tap opens both show them.
+// The footer hints and the menu that a tap opens both show them. While Issue
+// rows are marked, s starts them from every row, and its hint comes first
+// (PROD-BOARD-031).
 func (m Model) rowActions() []hint {
+	hs := m.ownActions()
+	if n := len(m.markedRows()); n > 0 {
+		hs = slices.DeleteFunc(hs, func(h hint) bool { return h.key == "s" })
+		hs = append([]hint{{"s", fmt.Sprintf("start %d marked", n)}}, hs...)
+	}
+	return hs
+}
+
+// ownActions lists the keys that act on the selected row itself.
+func (m Model) ownActions() []hint {
 	if g, ok := headingName(m.sel); ok {
 		verb := "close"
 		if !m.open(g) {
@@ -345,7 +364,13 @@ func (m Model) rowActions() []hint {
 		return []hint{{"enter", "show all"}}
 	}
 	if r, ok := m.currentIssue(); ok {
-		return slices.Clone(issueKinds[r.Kind].keys)
+		hs := slices.Clone(issueKinds[r.Kind].keys)
+		for i := range hs {
+			if hs[i].key == "space" && m.marked[r.ID] {
+				hs[i].does = "unmark"
+			}
+		}
+		return hs
 	}
 	t, ok := m.current()
 	if !ok {
@@ -527,11 +552,12 @@ func boardID(id string) string {
 }
 
 // cellRow is a Task or Issue row before it is laid out. An alert row shows
-// its status in the bad style.
+// its status in the bad style, and a marked row shows ✓ after its marker
+// (PROD-BOARD-031).
 type cellRow struct {
-	id           string
-	cells        [numCols]string
-	faded, alert bool
+	id                   string
+	cells                [numCols]string
+	faded, alert, marked bool
 }
 
 // columnWidths fits the columns to the rows on screen. Each column is as wide
@@ -610,7 +636,7 @@ func (m Model) rowLines(w, h int) []rowLine {
 			}
 		} else {
 			is := issues[id]
-			r.faded, r.alert, w = is.Group == groupBacklog || len(is.Blockers) > 0, len(is.Blockers) > 0, issueWord(is)
+			r.faded, r.alert, r.marked, w = is.Group == groupBacklog || len(is.Blockers) > 0, len(is.Blockers) > 0, m.marked[is.ID], issueWord(is)
 			for i, c := range columns {
 				r.cells[i] = c.issue(is)
 			}
@@ -681,12 +707,16 @@ func (m Model) rowLines(w, h int) []rowLine {
 	// Each cell gets its own style, because the reset of an inner style ends an
 	// outer one.
 	row := func(r cellRow) string {
-		style, marker := lipgloss.NewStyle(), "  "
+		style, marker := lipgloss.NewStyle(), " "
 		switch {
 		case r.id == m.sel:
-			style, marker = selRow, "▸ "
+			style, marker = selRow, "▸"
 		case r.faded:
 			style = dim
+		}
+		mark := style.Render(" ")
+		if r.marked {
+			mark = good.Inherit(style).Render("✓")
 		}
 		var parts []string
 		for i, c := range r.cells {
@@ -699,7 +729,7 @@ func (m Model) rowLines(w, h int) []rowLine {
 			}
 			parts = append(parts, cs.Render(pad(c, ws[i])))
 		}
-		return ansi.Truncate(style.Render(" "+marker)+strings.Join(parts, style.Render("  ")), w, "…")
+		return ansi.Truncate(style.Render(" "+marker)+mark+strings.Join(parts, style.Render("  ")), w, "…")
 	}
 	// A heading shows the group's name, its count in the dim style, and a
 	// closed group's mark.
@@ -797,6 +827,8 @@ const boardHelp = `
             or archive a Done Task with no tab, after y/n
    s        start a Task from an Up next, Backlog, or Team Issue; pick
             or type a skill, or just go
+   space    mark or unmark an Issue row; s then starts every marked
+            Issue with one skill pick; esc clears the marks
    c        change the status of an Issue row: pick a Linear state of
             its team, or a local status
    o        open the PR or the Issue; a local Issue opens in $EDITOR

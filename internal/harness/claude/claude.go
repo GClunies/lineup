@@ -218,7 +218,8 @@ const NoConversation = "No conversation found"
 // allow list can be empty, and a QA Worker can also run `lineup qa`. A
 // readOnly Worker has no tool that writes files, so it cannot run `lineup ask`
 // either. A Lead can also run linear, and it gets its rules in the system
-// prompt (PROD-PROJ-013).
+// prompt (PROD-PROJ-013). Every Worker's status line names its Task
+// (PROD-WORKER-017).
 func Command(bin, configDir string, st config.StageConfig, kind lifecycle.Kind, conversation, name, prompt string, readOnly bool, addDirs ...string) ([]string, map[string]string) {
 	argv := []string{bin}
 	if st.Model != "" {
@@ -236,6 +237,7 @@ func Command(bin, configDir string, st config.StageConfig, kind lifecycle.Kind, 
 	if name != "" {
 		argv = append(argv, SessionFlags(name)...)
 	}
+	argv = append(argv, "--settings", workerSettings)
 	// --allowedTools, --disallowedTools, and --add-dir take many values, so a
 	// separate value would also take the prompt.
 	// A resume sends the system prompt that the conversation recorded first,
@@ -260,6 +262,11 @@ func Command(bin, configDir string, st config.StageConfig, kind lifecycle.Kind, 
 	}
 	return argv, env
 }
+
+// workerSettings give each Worker the status line of lineup statusline. It
+// runs again every 10 s, so it shows a Stage change while the Worker is idle
+// (ARCH-HARNESS-012).
+const workerSettings = `{"statusLine":{"type":"command","command":"lineup statusline","padding":0,"refreshInterval":10}}`
 
 // allowedTools are the commands that a Worker of the Kind runs with no
 // permission prompt. A QA Worker gives its verdict with `lineup qa`

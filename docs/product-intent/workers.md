@@ -68,7 +68,7 @@ lineup opens a Worker's side pane at each start and restore of the Worker. At it
 
 ## PROD-WORKER-017: The status line of each Worker names its Task
 
-The Claude Code status line of each Worker shows the Task ID, the current Stage, and the Project, for example `ENG-590 · Working · Billing`. The status line of a Task outside a Project shows no Project. `lineup statusline` prints the line.
+The Claude Code status line of each Worker shows the Task ID, the current Stage, and the Project, for example `ENG-590 · Working · Billing`. The status line of a Task outside a Project shows no Project. `lineup statusline` prints the line. Outside a Worker, `lineup statusline` prints nothing.
 
 ## PROD-WORKER-018: `lineup stats` sums what the Workers spent and produced
 
