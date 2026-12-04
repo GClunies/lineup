@@ -236,7 +236,7 @@ type TaskView struct {
 	Kind       lifecycle.Kind `json:"kind"`
 	Title      string         `json:"title"`
 	Repo       string         `json:"repo"`
-	Project    string         `json:"project,omitempty"` // the name of the Project that a Lead shapes; only a Lead has one
+	Project    string         `json:"project,omitempty"` // the name of the Project that a Lead shapes, or of the Task's Issue
 	Stage      string         `json:"stage"`
 	StageKey   string         `json:"stage_key"`
 	Group      string         `json:"group"`
@@ -466,7 +466,7 @@ func (r *Record) view() TaskView {
 		v.Repo = r.Session
 	}
 	if r.Issue != nil {
-		v.IssueURL = r.Issue.URL
+		v.IssueURL, v.Project = r.Issue.URL, r.Issue.ProjectName
 	}
 	if r.Project != nil {
 		v.Project = r.Project.Name

@@ -230,15 +230,20 @@ func TestAShapeAtTheProjectsThresholdAsksAndLeavesNothing(t *testing.T) {
 	}
 }
 
-// A Lead's view names its Project, so the Board can group the Lead with the
-// Project's Tasks (PROD-BOARD-029). A build Task's view names none.
-func TestTheViewOfALeadNamesItsProject(t *testing.T) {
+// A Lead's view names its Project, and a Task's view names the Project of
+// its Issue, so the Board can group them (PROD-BOARD-029). A Task with no
+// Issue names none.
+func TestTheViewOfATaskNamesItsProject(t *testing.T) {
 	h := newHarness(t, filepath.Join(t.TempDir(), "state.db"), nil)
 	if v := h.shape("Billing", ""); v.Project != "Billing" {
 		t.Fatalf("shaped = %+v, want the Project Billing", v)
 	}
-	if v := (&Record{Task: lifecycle.Task{ID: "ENG-1"}}).view(); v.Project != "" {
-		t.Fatalf("a build Task's view names the Project %q", v.Project)
+	withIssue := &Record{Task: lifecycle.Task{ID: "ENG-1"}, Issue: &Issue{Identifier: "ENG-1", ProjectID: "p1", ProjectName: "Billing"}}
+	if v := withIssue.view(); v.Project != "Billing" {
+		t.Fatalf("a Task of a Billing Issue names the Project %q", v.Project)
+	}
+	if v := (&Record{Task: lifecycle.Task{ID: "ENG-2"}}).view(); v.Project != "" {
+		t.Fatalf("a Task with no Issue names the Project %q", v.Project)
 	}
 }
 

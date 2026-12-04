@@ -286,7 +286,8 @@ func inWorkspaceOrder(lists map[string][]linear.Issue) []linear.Issue {
 
 // projectNames maps the ID of each Linear Issue in My Issues and the Team
 // list to the name of its Project. An Issue that a Task holds stays in these
-// lists, so a Task finds its Project here.
+// lists, so a Task stored before its Issue kept a Project name finds its
+// Project here.
 func (mi mine) projectNames() map[string]string {
 	names := map[string]string{}
 	for _, is := range append(inWorkspaceOrder(mi.lin), inWorkspaceOrder(mi.team)...) {

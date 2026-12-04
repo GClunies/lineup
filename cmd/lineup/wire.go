@@ -619,7 +619,7 @@ func (p *trackerPort) Lookup(ctx context.Context, identifier string) (scheduler.
 			BranchName: is.BranchName, TeamKey: is.Team.Key,
 		}
 		if is.Project != nil {
-			out.ProjectID = is.Project.ID
+			out.ProjectID, out.ProjectName = is.Project.ID, is.Project.Name
 		}
 		return out, nil
 	}
