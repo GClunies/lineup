@@ -1,0 +1,19 @@
+internal/board/start.go
+  s_9b23e65d5527b2::t_0d3bea364284ba 140-141
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "eab81069ebafe5b590f1fdcb98b7d4c525e2ba7f",
+  "prompts": {},
+  "sessions": {
+    "s_9b23e65d5527b2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "5c2b50c9-b9a5-44c7-9751-6468f47d99f5",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
