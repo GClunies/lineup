@@ -1,0 +1,28 @@
+docs/product-intent/workers.md
+  s_006a32cec29c0e::t_603bf8d334147a 71
+cmd/lineup/main.go
+  s_006a32cec29c0e::t_eec88a33d98b87 76-77
+cmd/lineup/statusline_test.go
+  s_006a32cec29c0e::t_1b25c50c4782ba 1-43,46,49-56
+  s_006a32cec29c0e::t_12585bd5623350 44-45,47-48
+cmd/lineup/cli.go
+  s_006a32cec29c0e::t_74f00617200ed8 26-36,38-45
+  s_006a32cec29c0e::t_8476bd15cad0ac 37
+  s_006a32cec29c0e::t_3371d8e991bf52 433-447
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "9674ea33bb285183831d47a06cfaf6102334eb8f",
+  "prompts": {},
+  "sessions": {
+    "s_006a32cec29c0e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "7993869a-86ad-43bb-8ae7-7c5a1ae308f4",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
