@@ -1,0 +1,20 @@
+cmd/lineup/rex/lineup.lua
+  s_017f56085e1360::t_2a8c0e85fe1a44 12,17,323-343
+  s_017f56085e1360::t_b331b7ad4cd767 344-346
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "594dcc79db418e0609be481a751f32e6113d1504",
+  "prompts": {},
+  "sessions": {
+    "s_017f56085e1360": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "09e8916c-ff6a-45d7-9a06-003106b3987d",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
