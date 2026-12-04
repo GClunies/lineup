@@ -357,7 +357,7 @@ func TestTheHeaderShowsThatReviewsArePaused(t *testing.T) {
 		v.ReviewsPaused = paused
 		m := newModel(&fakeClient{}, v)
 		m.width = 200
-		if got := strings.HasPrefix(ansi.Strip(m.header()), " lineup   reviews paused  "); got != paused {
+		if got := strings.HasPrefix(ansi.Strip(m.header()), " lineup   Task view   reviews paused  "); got != paused {
 			t.Errorf("paused %v: the header %q shows reviews paused: %v", paused, ansi.Strip(m.header()), got)
 		}
 	}
@@ -402,10 +402,10 @@ func TestAgeAndRows(t *testing.T) {
 	}
 }
 
-func TestTheHeaderNamesNoViewAndADigitDoesNothing(t *testing.T) {
+func TestTheHeaderNamesTheViewAndADigitDoesNothing(t *testing.T) {
 	m := newModel(&fakeClient{}, fixture())
-	if h := ansi.Strip(m.header()); !strings.HasPrefix(h, " lineup  ") || !strings.HasSuffix(h, "build 4/5") {
-		t.Fatalf("header %q, want lineup, then the live state that ends with the build count", h)
+	if h := ansi.Strip(m.header()); !strings.HasPrefix(h, " lineup   Task view  ") || !strings.HasSuffix(h, "build 4/5") {
+		t.Fatalf("header %q, want lineup and the view, then the live state that ends with the build count", h)
 	}
 	for _, k := range []string{"1", "2", "3"} {
 		before := m.View()
@@ -899,23 +899,24 @@ func headerBoard() Model {
 	return m
 }
 
-// The header shows lineup at the left and the live state at the right, which
-// ends with the counts of the kinds that have a threshold. A narrow header
-// drops the other live items from the start, keeps every count, and then cuts
-// (PROD-BOARD-009).
+// The header shows lineup and the view at the left and the live state at the
+// right, which ends with the counts of the kinds that have a threshold. A
+// narrow header drops the other live items from the start, keeps every count,
+// and then cuts (PROD-BOARD-001, PROD-BOARD-009).
 func TestTheHeaderShowsTheLiveStateAtTheRight(t *testing.T) {
 	gap := func(n int) string { return strings.Repeat(" ", n) }
+	const left = " lineup   Task view"
 	for _, c := range []struct {
 		width int
 		want  string
 	}{
-		{100, " lineup" + gap(15) + "● 2 working · +3 in reviews · 4 done since yesterday · build 6/12 · review 4/3"},
-		{87, " lineup" + gap(2) + "● 2 working · +3 in reviews · 4 done since yesterday · build 6/12 · review 4/3"},
-		{86, " lineup" + gap(15) + "+3 in reviews · 4 done since yesterday · build 6/12 · review 4/3"},
-		{72, " lineup" + gap(17) + "4 done since yesterday · build 6/12 · review 4/3"},
-		{56, " lineup" + gap(26) + "build 6/12 · review 4/3"},
-		{32, " lineup" + gap(2) + "build 6/12 · review 4/3"},
-		{25, " lineup  build 6/12 · re…"},
+		{100, left + gap(3) + "● 2 working · +3 in reviews · 4 done since yesterday · build 6/12 · review 4/3"},
+		{99, left + gap(2) + "● 2 working · +3 in reviews · 4 done since yesterday · build 6/12 · review 4/3"},
+		{98, left + gap(15) + "+3 in reviews · 4 done since yesterday · build 6/12 · review 4/3"},
+		{84, left + gap(17) + "4 done since yesterday · build 6/12 · review 4/3"},
+		{68, left + gap(26) + "build 6/12 · review 4/3"},
+		{44, left + gap(2) + "build 6/12 · review 4/3"},
+		{37, left + "  build 6/12 · re…"},
 	} {
 		m := headerBoard()
 		m.width = c.width
@@ -946,9 +947,9 @@ func TestTheHeaderKeepsItsAlertsAtEightyColumns(t *testing.T) {
 		paused, offline bool
 		want            string
 	}{
-		{true, false, " lineup   " + paused + strings.Repeat(" ", 8) + "4 done since yesterday · build 6/12 · review 4/3"},
-		{false, true, " lineup   " + offline + "  build 6/12 · re…"},
-		{true, true, " lineup   " + paused + "   " + offline + "…"},
+		{true, false, " lineup   Task view   " + paused + strings.Repeat(" ", 21) + "build 6/12 · review 4/3"},
+		{false, true, " lineup   Task view   " + offline + "  bui…"},
+		{true, true, " lineup   Task view   " + paused + "   scheduler offline, showing cache: run li…"},
 	} {
 		m := headerBoard()
 		m.board.ReviewsPaused, m.online = c.paused, !c.offline

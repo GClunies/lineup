@@ -20,7 +20,7 @@ Because: a tab without a command reports exit code 0 when its shell exits, whate
 
 ## ARCH-REX-004: The Board reports Needs you as one record on its pane
 
-The Board reports the build Tasks in Needs you as one OSC 7501 program status record on its own pane. The record has `state=blocked` and `kind=question`, and its message names the count. The Board sends it at start, and each time the set of those Tasks, or the Stage or flag of one, changes. At a count of 0 it sends a clear with no id. The Board is the only program in its pane. It sends no clear at quit, because Rex drops a `blocked` record when its process exits.
+The Board reports the build Tasks, QA Tasks, and Leads in Needs you as one OSC 7501 program status record on its own pane. The record has `state=blocked` and `kind=question`, and its message names the count. The Board sends it at start, and each time the set of those Tasks, or the Stage or flag of one, changes. At a count of 0 it sends a clear with no id. The Board is the only program in its pane. It sends no clear at quit, because Rex drops a `blocked` record when its process exits.
 
 Because: Rex keeps a record on the tab until the Board replaces or clears it, while a toast shows once.
 Not: a record for each Task, whose ID breaks the OSC 7501 id grammar; a record from the Scheduler, which has no terminal under launchd; the toast kept beside the record, which notifies twice.

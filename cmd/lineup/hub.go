@@ -656,7 +656,7 @@ func runBoard(args []string) error {
 // boardOptions reads the config file for the Board. A file that does not load
 // means defaults, and ConfigErr says why.
 func boardOptions(path string) board.Options {
-	opts := board.Options{Destinations: filepath.Join(stateDir(), "destinations.json")}
+	opts := board.Options{Destinations: filepath.Join(stateDir(), "destinations.json"), ViewFile: filepath.Join(stateDir(), "board-view.json")}
 	g, err := config.Load(path)
 	if err != nil {
 		opts.ConfigErr = "config: " + err.Error()
