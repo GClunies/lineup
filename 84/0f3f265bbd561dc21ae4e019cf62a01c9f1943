@@ -1,0 +1,49 @@
+internal/scheduler/api.go
+  s_a119fa347b3f05::t_ed51b856ee6d72 234-236,239
+cmd/lineup/main.go
+  s_a119fa347b3f05::t_4872bf8f8c8138 105,107-108
+cmd/lineup/threshold_test.go
+  s_a119fa347b3f05::t_e1e36f08b55792 148
+  s_a119fa347b3f05::t_4ab75633e110ab 72-106
+  s_a119fa347b3f05::t_2b0885e48f590a 69,132-141
+  s_a119fa347b3f05::t_2951cc35b97a36 66
+  s_f74d80b9a219bf::t_62fe8ccd7902b5 67-68,70-71
+internal/scheduler/scheduler_test.go
+  s_a119fa347b3f05::t_bd9a67c4fa080b 1423
+cmd/lineup/cli.go
+  s_a119fa347b3f05::t_e781d4b64a21ad 632-634,636
+  s_a119fa347b3f05::t_0ebcacac76efe1 652-653,660-663,667,669,673
+internal/scheduler/lead_test.go
+  s_a119fa347b3f05::t_bd9a67c4fa080b 224,240
+internal/scheduler/api_test.go
+  s_a119fa347b3f05::t_26405889ab1e03 297
+  s_a119fa347b3f05::t_babf83a418753e 286-287,289,293
+internal/scheduler/review_test.go
+  s_a119fa347b3f05::t_bd9a67c4fa080b 706-707
+internal/scheduler/run_test.go
+  s_a119fa347b3f05::t_bd9a67c4fa080b 142,168
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "840f3f265bbd561dc21ae4e019cf62a01c9f1943",
+  "prompts": {},
+  "sessions": {
+    "s_a119fa347b3f05": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c1ec9c7d-5834-4f78-bc20-821eb7843114",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    },
+    "s_f74d80b9a219bf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0bf53c62-9729-48c9-a010-e5fdbb2b94ac",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
