@@ -165,7 +165,7 @@ func (s *Scheduler) openWorker(ctx context.Context, r Record, stage lifecycle.St
 	}
 	w, inSetup := s.workerInSetupTab(ctx, r, folder, env, argv)
 	if !inSetup {
-		if w, err = s.d.Rex.NewWindow(ctx, session, r.tabLabel(""), folder, env, argv, false); err != nil {
+		if w, err = s.d.Rex.NewWindow(ctx, session, s.newTabLabel(r), folder, env, argv, false); err != nil {
 			s.fail(r.ID, "rex tab", err)
 			return false
 		}

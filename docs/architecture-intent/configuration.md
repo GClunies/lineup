@@ -8,7 +8,7 @@ lineup reads every setting from one global config file. No file in a Repo config
 
 ## ARCH-CONFIG-002: Repos are the only level above the Task
 
-The config file has four layers, lowest first: `[defaults]`, the `[repos."<owner>/*"]` table, the `[repos."<owner>/<repo>"]` table, and the Task override. The Repo key of the Task's checkout picks the tables. The Repo also decides the Tracker and the Rex session of the Task. Each key layers on its own. A `[stage.<name>]` table at any level beats `[stage.default]` at every level.
+The config file has four layers, lowest first: `[defaults]`, the `[repos."<owner>/*"]` table, the `[repos."<owner>/<repo>"]` table, and the Task override. The Repo key of the Task's checkout picks the tables. The Repo also decides the Tracker of the Task, and the Rex session of a Task outside a Project. Each key layers on its own. A `[stage.<name>]` table at any level beats `[stage.default]` at every level.
 
 Because: every Task has exactly one Repo, so a level above Repos adds a concept with no new information.
 Not: an Area level above Repos that owns Tracker accounts, Repos, and defaults.

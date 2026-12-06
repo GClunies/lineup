@@ -146,8 +146,20 @@ func (s *Scheduler) step(ctx context.Context, id string, yes bool) {
 		s.d.Log.Warn("qa settings", "task", id, "err", err)
 		return
 	}
+	split := make([]string, len(p.Issues))
+	for i, is := range p.Issues {
+		split[i] = is.Identifier
+	}
 	var pl runPlan
-	s.call(func() { pl = s.plan(id, p, qaOn) })
+	s.call(func() {
+		// The split orders the tabs of the Project's session, so the Lead
+		// keeps it before a Task of the run opens (PROD-PROJ-015).
+		if r, ok := s.recs[id]; ok && !slices.Equal(r.Split, split) {
+			r.Split = split
+			s.save(r)
+		}
+		pl = s.plan(id, p, qaOn)
+	})
 	starts := pl.ready
 	if yes && slices.Contains(starts, pl.waits) {
 		starts = append([]string{pl.waits}, slices.DeleteFunc(slices.Clone(starts), func(is string) bool { return is == pl.waits })...)

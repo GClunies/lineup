@@ -36,8 +36,9 @@ type Record struct {
 	Repo     string `json:"repo"`
 	RepoSlug string `json:"repo_slug"`
 	// Session is the label of the Rex session: the Repo key for a build Task,
-	// reviewSession for a review Task, qaSession for a QA Task, and the
-	// Project's session for a Lead.
+	// reviewSession for a review Task, and qaSession for a QA Task. A Lead,
+	// each build Task of its run, and their QA Tasks have the Project's
+	// session (PROD-PROJ-015).
 	Session   string `json:"session"`
 	RepoLabel string `json:"repo_label,omitempty"`
 	// Branch is "" for a review Task: lineup makes no branch for it.
@@ -58,6 +59,9 @@ type Record struct {
 	LeadRepos []string `json:"lead_repos,omitempty"`
 	// Lead is the Lead whose run started a build Task (PROD-PROJ-009).
 	Lead string `json:"lead,omitempty"`
+	// Split is the Issues of a Lead's Project in the order of the split,
+	// which orders the tabs of the Project's session (PROD-PROJ-015).
+	Split []string `json:"split,omitempty"`
 	// Waits is the Issue that waits at the build threshold in a Lead's run,
 	// which Start anyway starts (PROD-LIFE-022).
 	Waits string `json:"waits,omitempty"`
