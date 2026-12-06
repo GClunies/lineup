@@ -1,0 +1,22 @@
+internal/lifecycle/threshold.go
+  s_a119fa347b3f05::t_650a2329883584 7
+  s_a119fa347b3f05::t_7d28a57ccd30ef 36-50
+internal/lifecycle/threshold_test.go
+  s_a119fa347b3f05::t_6eaf1eeb3a338d 1-18
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "7f52c4b508a772210db37ff1c9246e51a9bc10f0",
+  "prompts": {},
+  "sessions": {
+    "s_a119fa347b3f05": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c1ec9c7d-5834-4f78-bc20-821eb7843114",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
