@@ -2,12 +2,14 @@ package scheduler
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
 	"time"
 
 	"github.com/gclunies/lineup/internal/lifecycle"
+	"github.com/gclunies/lineup/internal/store"
 )
 
 // StatsQuery is what lineup stats counts: the Tasks from 00:00 of the day
@@ -41,7 +43,32 @@ type StatsRow struct {
 	Started int    `json:"tasks_started"`
 	Done    int    `json:"tasks_done"`
 	Merged  int    `json:"prs_merged"`
+	// FirstPass counts the merged PRs that landed in one pass (PROD-WORKER-021).
+	FirstPass int `json:"prs_first_pass"`
 	Usage
+}
+
+// FirstPassRate is the share of the merged PRs that landed in one pass, from
+// 0 to 1. ok is false when no PR merged (PROD-WORKER-021).
+func (r StatsRow) FirstPassRate() (rate float64, ok bool) {
+	if r.Merged == 0 {
+		return 0, false
+	}
+	return float64(r.FirstPass) / float64(r.Merged), true
+}
+
+// MarshalJSON adds first_pass_rate, which is null when no PR merged
+// (PROD-WORKER-021).
+func (r StatsRow) MarshalJSON() ([]byte, error) {
+	type row StatsRow
+	out := struct {
+		row
+		Rate *float64 `json:"first_pass_rate"`
+	}{row: row(r)}
+	if rate, ok := r.FirstPassRate(); ok {
+		out.Rate = &rate
+	}
+	return json.Marshal(out)
 }
 
 // period is one way to group days into rows. A week starts on Monday. Each
@@ -68,6 +95,7 @@ func date(t time.Time) time.Time {
 
 // stats counts the Tasks of the query. It reads the usage only of the Tasks
 // that were not Done before the window, outside the loop (ARCH-HARNESS-011).
+// It reads the events of each merged PR there too.
 func (s *Scheduler) stats(ctx context.Context, q *StatsQuery) (Stats, error) {
 	if q == nil {
 		return Stats{}, errors.New("stats needs a query")
@@ -93,14 +121,54 @@ func (s *Scheduler) stats(ctx context.Context, q *StatsQuery) (Stats, error) {
 			ws = append(ws, r.usageSpec())
 		}
 	})
-	return tally(q.By, first, date(now), recs, s.d.Harness.Usage(ctx, ws)), nil
+	onePass := make([]bool, len(recs))
+	for i, r := range recs {
+		if !r.mergedBuild() {
+			continue
+		}
+		events, err := s.d.Store.Events(r.ID)
+		if err != nil {
+			return Stats{}, fmt.Errorf("read the events of %s: %w", r.ID, err)
+		}
+		onePass[i] = firstPass(events)
+	}
+	return tally(q.By, first, date(now), recs, s.d.Harness.Usage(ctx, ws), onePass), nil
+}
+
+// workerStages holds the name of each build Stage that the Worker owns, as
+// the events name it: Working, CI debug, and Responding.
+var workerStages = func() map[string]bool {
+	names := map[string]bool{}
+	for _, s := range lifecycle.Stages() {
+		if lifecycle.KindBuild.Has(s) && s.Agent() {
+			names[s.String()] = true
+		}
+	}
+	return names
+}()
+
+// firstPass reports whether a build Task with these events landed in one
+// pass: it got no steer, and it moved into a Stage of its Worker at most
+// once, at its start in Working (PROD-WORKER-021). An answer of a Lead is a
+// steer too.
+func firstPass(events []store.Event) bool {
+	rounds := 0
+	for _, e := range events {
+		if e.Signal == steerSignal {
+			return false
+		}
+		if e.From != e.To && workerStages[e.To] {
+			rounds++
+		}
+	}
+	return rounds <= 1
 }
 
 // tally counts recs, with the usage of each, in rows of by from the day
 // first to the day last. A Task counts as started on the day it was added,
-// and as Done on the day it reached Done. A PR merged is a build Task that
-// reached Done with its PR merged.
-func tally(by string, first, last time.Time, recs []Record, usage []DailyUsage) Stats {
+// and as Done on the day it reached Done. onePass reports for each merged PR
+// whether it landed in one pass.
+func tally(by string, first, last time.Time, recs []Record, usage []DailyUsage, onePass []bool) Stats {
 	p := periods[by]
 	st := Stats{By: by, Since: first.Format(time.DateOnly)}
 	index := map[time.Time]int{}
@@ -120,8 +188,11 @@ func tally(by string, first, last time.Time, recs []Record, usage []DailyUsage) 
 		}
 		if row := rowOf(date(r.StageSince)); row != nil && r.Stage == lifecycle.Done {
 			row.Done++
-			if r.Kind == lifecycle.KindBuild && r.Outcome == lifecycle.OutcomeMerged {
+			if r.mergedBuild() {
 				row.Merged++
+				if onePass[i] {
+					row.FirstPass++
+				}
 			}
 		}
 		if usage[i] == nil {
@@ -139,6 +210,7 @@ func tally(by string, first, last time.Time, recs []Record, usage []DailyUsage) 
 		st.Total.Started += r.Started
 		st.Total.Done += r.Done
 		st.Total.Merged += r.Merged
+		st.Total.FirstPass += r.FirstPass
 		st.Total.add(r.Usage)
 	}
 	return st

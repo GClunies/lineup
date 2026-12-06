@@ -70,7 +70,7 @@ func TestStatsGivesEachDayOfTheWindowWhatTheWorkersSpentAndProduced(t *testing.T
 		{Start: dayOf(6)}, {Start: dayOf(5)}, {Start: dayOf(4)},
 		{Start: dayOf(3), Done: 1, Usage: Usage{Output: 7, CacheRead: 70}},
 		{Start: dayOf(2), Started: 1, Usage: Usage{Output: 100, AgentSeconds: 60}},
-		{Start: dayOf(1), Done: 1, Merged: 1, Usage: Usage{Input: 5, Output: 50}},
+		{Start: dayOf(1), Done: 1, Merged: 1, FirstPass: 1, Usage: Usage{Input: 5, Output: 50}},
 		{Start: dayOf(0), Started: 1, Done: 1},
 	}
 	if len(st.Rows) != len(want) {
@@ -81,7 +81,7 @@ func TestStatsGivesEachDayOfTheWindowWhatTheWorkersSpentAndProduced(t *testing.T
 			t.Errorf("row %d = %+v, want %+v", i, st.Rows[i], want[i])
 		}
 	}
-	if total := (StatsRow{Started: 2, Done: 3, Merged: 1, Usage: Usage{Input: 5, Output: 157, CacheRead: 70, AgentSeconds: 60}}); st.Total != total {
+	if total := (StatsRow{Started: 2, Done: 3, Merged: 1, FirstPass: 1, Usage: Usage{Input: 5, Output: 157, CacheRead: 70, AgentSeconds: 60}}); st.Total != total {
 		t.Errorf("total = %+v, want %+v", st.Total, total)
 	}
 	if st.UsageUnknown != 1 {
@@ -102,7 +102,7 @@ func TestStatsCountsOnlyTheTasksOfTheRepoOrTheKind(t *testing.T) {
 		unknown int
 	}{
 		{"kind review", StatsQuery{Kind: &review}, StatsRow{Started: 1, Done: 1}, 1},
-		{"repo in another case", StatsQuery{Repo: "ACME/Data"}, StatsRow{Started: 1, Done: 2, Merged: 1, Usage: Usage{Input: 5, Output: 157, CacheRead: 70, AgentSeconds: 60}}, 0},
+		{"repo in another case", StatsQuery{Repo: "ACME/Data"}, StatsRow{Started: 1, Done: 2, Merged: 1, FirstPass: 1, Usage: Usage{Input: 5, Output: 157, CacheRead: 70, AgentSeconds: 60}}, 0},
 		{"repo of no Task", StatsQuery{Repo: "acme/none"}, StatsRow{}, 0},
 	} {
 		c.q.Since, c.q.By = ago(6), "week"
@@ -122,6 +122,83 @@ func TestStatsRefusesAnUnknownPeriodOrAWindowAfterToday(t *testing.T) {
 	}
 }
 
+// firstPassBoard is a Scheduler at statsNow with these Done Tasks, each with
+// the events of its life:
+//   - F-1 merged its PR 2 days ago in one Working round.
+//   - F-2 merged its PR 2 days ago after a steer.
+//   - F-3 merged its PR yesterday after a CI debug round.
+//   - F-4 merged its PR yesterday after a Responding round from Ready to land.
+//   - F-5 merged its PR yesterday after the old plan Stages and one Working round.
+//   - F-6 closed its PR yesterday in one Working round.
+//   - R-1 reviewed a PR that merged 2 days ago.
+func firstPassBoard(t *testing.T) *harness {
+	ev := func(signal, from, to string) store.Event { return store.Event{Signal: signal, From: from, To: to} }
+	lives := []struct {
+		rec    Record
+		events []store.Event
+	}{
+		{statsRec("F-1", lifecycle.KindBuild, lifecycle.OutcomeMerged, ago(3), ago(2), "acme/data"), []store.Event{
+			ev("add", "", "Working"), ev("status", "Working", "Working"), ev("done", "Working", "CI running"),
+			ev("pr-seen", "CI running", "Ready to land"), ev("pr-merged", "Ready to land", "Done"),
+		}},
+		{statsRec("F-2", lifecycle.KindBuild, lifecycle.OutcomeMerged, ago(3), ago(2), "acme/data"), []store.Event{
+			ev("add", "", "Working"), ev("steer", "Working", "Working"), ev("done", "Working", "CI running"),
+			ev("pr-merged", "CI running", "Done"),
+		}},
+		{statsRec("F-3", lifecycle.KindBuild, lifecycle.OutcomeMerged, ago(3), ago(1), "acme/data"), []store.Event{
+			ev("start", "Queued", "Working"), ev("done", "Working", "CI running"), ev("ci-failed", "CI running", "CI debug"),
+			ev("pushed", "CI debug", "CI running"), ev("pr-merged", "CI running", "Done"),
+		}},
+		{statsRec("F-4", lifecycle.KindBuild, lifecycle.OutcomeMerged, ago(3), ago(1), "acme/data"), []store.Event{
+			ev("add", "", "Working"), ev("done", "Working", "CI running"), ev("pr-seen", "CI running", "Ready to land"),
+			ev("review-commented", "Ready to land", "Responding"), ev("pushed", "Responding", "CI running"),
+			ev("pr-merged", "CI running", "Done"),
+		}},
+		{statsRec("F-5", lifecycle.KindBuild, lifecycle.OutcomeMerged, ago(3), ago(1), "acme/data"), []store.Event{
+			ev("add", "", "Queued"), ev("start", "Queued", "Planning"), ev("done", "Planning", "Plan review"),
+			ev("plan-approved", "Plan review", "Working"), ev("done", "Working", "CI running"), ev("pr-merged", "CI running", "Done"),
+		}},
+		{statsRec("F-6", lifecycle.KindBuild, lifecycle.OutcomeClosed, ago(3), ago(1), "acme/data"), []store.Event{
+			ev("add", "", "Working"), ev("done", "Working", "CI running"), ev("task-closed", "CI running", "Done"),
+		}},
+		{statsRec("R-1", lifecycle.KindReview, lifecycle.OutcomeMerged, ago(3), ago(2), "other/web"), []store.Event{
+			ev("add", "", "Reviewing"), ev("done", "Reviewing", "Review ready"), ev("pr-merged", "Review ready", "Done"),
+		}},
+	}
+	seed := func(st *store.Store) {
+		for _, l := range lives {
+			for i := range l.events {
+				l.events[i].TaskID, l.events[i].At = l.rec.ID, l.rec.StageSince
+			}
+			data, _ := json.Marshal(l.rec)
+			st.Save(l.rec.ID, data, l.events)
+		}
+	}
+	return newHarness(t, filepath.Join(t.TempDir(), "state.db"), seed, func(d *Deps) { d.Now = func() time.Time { return statsNow } })
+}
+
+func TestStatsCountsTheMergedPRsThatLandedInOnePass(t *testing.T) {
+	st := statsOf(t, firstPassBoard(t), StatsQuery{Since: ago(6), By: "day"})
+	type count struct{ merged, firstPass int }
+	want := map[string]count{dayOf(2): {2, 1}, dayOf(1): {3, 1}}
+	for _, r := range st.Rows {
+		if got := (count{r.Merged, r.FirstPass}); got != want[r.Start] {
+			t.Errorf("%s: merged %d, first pass %d, want %+v", r.Start, r.Merged, r.FirstPass, want[r.Start])
+		}
+	}
+	if st.Total.Merged != 5 || st.Total.FirstPass != 2 {
+		t.Errorf("total: merged %d, first pass %d, want 5 and 2: F-1 and F-5", st.Total.Merged, st.Total.FirstPass)
+	}
+}
+
+func TestStatsFailsWhenItCannotReadTheEvents(t *testing.T) {
+	h := firstPassBoard(t)
+	h.st.Close()
+	if _, err := h.s.Handle(t.Context(), Request{Op: "stats", Stats: &StatsQuery{Since: ago(6), By: "day"}}); err == nil {
+		t.Error("stats on a closed store: no error")
+	}
+}
+
 func TestTallyGivesARowForEachWeekFromMondayAndEachMonth(t *testing.T) {
 	first, last := time.Date(2026, 11, 26, 0, 0, 0, 0, time.UTC), time.Date(2026, 12, 4, 0, 0, 0, 0, time.UTC) // a Thursday to a Friday
 	at := func(d int, m time.Month) time.Time { return time.Date(2026, m, d, 12, 0, 0, 0, time.Local) }
@@ -135,7 +212,7 @@ func TestTallyGivesARowForEachWeekFromMondayAndEachMonth(t *testing.T) {
 		"week":  {{Start: "2026-11-23", Started: 1, Usage: Usage{Output: 10}}, {Start: "2026-11-30", Started: 1, Usage: Usage{Output: 100}}},
 		"month": {{Start: "2026-11-01", Started: 1, Usage: Usage{Output: 110}}, {Start: "2026-12-01", Started: 1}},
 	} {
-		st := tally(by, first, last, recs, usage)
+		st := tally(by, first, last, recs, usage, make([]bool, len(recs)))
 		if len(st.Rows) != len(want) {
 			t.Fatalf("%s: rows = %+v, want %+v", by, st.Rows, want)
 		}
