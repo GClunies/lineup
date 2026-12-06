@@ -87,7 +87,8 @@ func branchOf(id string) PRKey {
 
 // PROD-PROJ-007: the run starts each Issue with no open dependency, with the
 // skill of the Brief, and records its Lead. A later Issue starts when its
-// last dependency merges.
+// last dependency merges. Each Task shows the Lead's Project, also when the
+// Tracker names no Project for the Issue (PROD-BOARD-029).
 func TestARunStartsEachIssueWhenItsDependenciesMerge(t *testing.T) {
 	h := newHarness(t, filepath.Join(t.TempDir(), "state.db"), nil)
 	h.splitReady(openIssue("ENG-7"), openIssue("ENG-8", Dependency{"ENG-7", IssueOpen}), openIssue("ENG-9"))
@@ -98,8 +99,8 @@ func TestARunStartsEachIssueWhenItsDependenciesMerge(t *testing.T) {
 	h.waitTask("ENG-7")
 	h.waitTask("ENG-9")
 	for _, id := range []string{"ENG-7", "ENG-9"} {
-		if v := h.task(id); v.Stage != "Working" || v.Skill != "tdd" {
-			t.Errorf("%s = %+v, want Working with the skill tdd", id, v)
+		if v := h.task(id); v.Stage != "Working" || v.Skill != "tdd" || v.Project != "Billing" {
+			t.Errorf("%s = %+v, want Working in Billing with the skill tdd", id, v)
 		}
 		var lead string
 		h.s.call(func() { lead = h.s.recs[id].Lead })
