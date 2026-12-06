@@ -60,6 +60,16 @@ func TestALeadInNeedsYouCountsInTheMarkOfTheTab(t *testing.T) {
 	}
 }
 
+// A Task whose question waits for its Lead shows asked Lead in the Waiting
+// group (PROD-BOARD-030, PROD-PROJ-010).
+func TestATaskThatAskedItsLeadShowsAskedLead(t *testing.T) {
+	task := scheduler.TaskView{ID: "ENG-1", Title: "Job", Stage: lifecycle.Working.String(), StageKey: lifecycle.Working.Key(),
+		Group: "Waiting", Flag: string(lifecycle.ReasonAskedLead), Note: "asked Lead: Bill monthly?"}
+	if got := statusOf(t, task); got != "asked Lead" {
+		t.Fatalf("the row shows %q, want asked Lead", got)
+	}
+}
+
 // A flagged Lead shows its flag in pink, also a flag that the Board has no
 // word for, such as threshold or dependency closed (PROD-BOARD-030).
 func TestAFlaggedLeadShowsItsFlagInPink(t *testing.T) {
