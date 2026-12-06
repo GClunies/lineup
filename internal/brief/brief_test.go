@@ -15,6 +15,27 @@ var full = doc(
 	"## Skill", "none",
 )
 
+// A Lead's answer cites a heading of the Brief in any case, and gets it as
+// the Brief writes it. Each heading of any level counts (PROD-PROJ-010).
+func TestCitedFindsEachHeadingOfTheBrief(t *testing.T) {
+	for _, c := range []struct{ name, want string }{
+		{"decisions", "Decisions"}, {" A PR I WOULD REJECT ", "A PR I would reject"}, {"acme/api", "acme/api"}, {"Billing", "Billing"},
+	} {
+		if got, ok := Cited(full, c.name); !ok || got != c.want {
+			t.Errorf("Cited(%q) = %q, %v, want %q", c.name, got, ok, c.want)
+		}
+	}
+	for _, name := range []string{"Pricing", "", "Bill each account once a month."} {
+		if got, ok := Cited(full, name); ok {
+			t.Errorf("Cited(%q) = %q, want no heading", name, got)
+		}
+	}
+	want := []string{"Billing", "Goal", "Non-goals", "Done when", "Decisions", "Constraints", "A PR I would reject", "Checks", "acme/api", "Skill"}
+	if got := Titles(full); strings.Join(got, "|") != strings.Join(want, "|") {
+		t.Errorf("Titles = %q, want %q", got, want)
+	}
+}
+
 // PROD-PROJ-003, PROD-PROJ-018.
 func TestCompleteNeedsEachHeadingInOrder(t *testing.T) {
 	for _, c := range []struct {
