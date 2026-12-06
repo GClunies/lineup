@@ -1,0 +1,26 @@
+internal/github/project_test.go
+  s_168d3524e45df9::t_8842b4904fe1a5 1-32,38-176,178-182,187,189-193
+  s_168d3524e45df9::t_61225a7b71caf0 183-184,186,188
+  s_168d3524e45df9::t_fbb35755781f8a 33-37,177,185
+internal/github/project.go
+  s_168d3524e45df9::t_44aab553141e5d 1-224,226-237,239,241-247,249-250,252-276
+  s_168d3524e45df9::t_c0aee4980b14da 248,251
+  s_168d3524e45df9::t_801a26267d9892 225
+  s_168d3524e45df9::t_dbddca74c04614 238,240
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "39ae422ac3e3ca700713eb0b2e7edfc0f684468b",
+  "prompts": {},
+  "sessions": {
+    "s_168d3524e45df9": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c48492d5-1d2d-47c0-8f6e-16ff1bef8c68",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
