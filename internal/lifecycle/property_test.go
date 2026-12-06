@@ -23,6 +23,7 @@ var anySignal = rapid.OneOf(rapid.SampledFrom([]Signal{
 	PROpen{}, Pushed{}, ReviewCommented{}, ReviewChangesRequested{}, ReviewAdditionalAuthors{}, PRMerged{},
 	PRReviewed{}, PRClosed{}, ReviewBotLate{}, TabClosed{}, TabClosed{Waits: true}, TabOpened{},
 	Rerun{Verifying}, Rerun{Shaping}, QADue{}, QAExpired{}, QAWait{}, QAPass{}, QAFail{}, QAAccept{}, QARecheck{}, QAFixFiled{},
+	AskedLead{Question: "Bill monthly?"}, LeadAnswered{},
 }), rapid.SampledFrom(runSignals), rapid.Map(anyFacts, seen))
 
 // runSignals are the user's run and stop, and the facts of a run step.

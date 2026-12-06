@@ -217,6 +217,10 @@ const (
 	// ReasonDependencyClosed is a Lead whose running Project has a dependency
 	// that ended closed with no merge. The detail names it (PROD-PROJ-007).
 	ReasonDependencyClosed Reason = "dependency closed"
+	// ReasonAskedLead is a build Task of a running Project whose question
+	// waits for its Lead. The detail is the question. The Task waits on an
+	// agent, not on the user, so it stays out of Needs you (PROD-PROJ-010).
+	ReasonAskedLead Reason = "asked Lead"
 )
 
 // reasonWorkerLost is the flag that a Record from before tab closed can carry.
@@ -227,7 +231,7 @@ const reasonWorkerLost Reason = "worker lost"
 // the user's reply clears it.
 func (r Reason) Transient() bool {
 	switch r {
-	case ReasonQuestion, ReasonDrafts, ReasonPermission, ReasonAuth, ReasonError, ReasonStopped, ReasonWorkerSilent, reasonWorkerLost:
+	case ReasonQuestion, ReasonAskedLead, ReasonDrafts, ReasonPermission, ReasonAuth, ReasonError, ReasonStopped, ReasonWorkerSilent, reasonWorkerLost:
 		return true
 	}
 	return false
