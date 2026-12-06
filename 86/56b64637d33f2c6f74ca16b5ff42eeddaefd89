@@ -1,0 +1,27 @@
+internal/scheduler/ports.go
+  s_7a3f5453f997f6::t_cc73796dd6842a 25-27
+  s_7a3f5453f997f6::t_b846c1b7fffeba 51-57
+  s_7a3f5453f997f6::t_247b80f5cc7de8 198-200
+cmd/lineup/wire.go
+  s_7a3f5453f997f6::t_181796f4ce9e64 62-84
+internal/scheduler/scheduler_test.go
+  s_7a3f5453f997f6::t_34fd484483133d 82-83,85-88
+  s_7a3f5453f997f6::t_4a0013f44dac11 267-329
+  s_7a3f5453f997f6::t_9aa94af4154985 120
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "8656b64637d33f2c6f74ca16b5ff42eeddaefd89",
+  "prompts": {},
+  "sessions": {
+    "s_7a3f5453f997f6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "be7a94c4-fad3-47ad-a00d-af9a19d39741",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
