@@ -1,0 +1,27 @@
+internal/scheduler/here_test.go
+  s_8275448dc1120a::t_691fd5751b23dc 54
+  s_8275448dc1120a::t_37e99b30b8d937 1-53,55-68
+internal/scheduler/api.go
+  s_8275448dc1120a::t_e6c5f6ca32bd19 249-252,254-260
+  s_8275448dc1120a::t_17d791b8e22b77 52
+  s_8275448dc1120a::t_8ca099247e3bf1 426-428
+  s_8275448dc1120a::t_69c5921725cb12 253
+  s_8275448dc1120a::t_f4a9295934b011 437
+  s_8275448dc1120a::t_5b39d2faf69a9c 460
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "dfad14996b04560b705bdef1f65be092e9175827",
+  "prompts": {},
+  "sessions": {
+    "s_8275448dc1120a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "836682da-f431-437a-9cd4-1de412d14966",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
