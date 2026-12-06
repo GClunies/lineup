@@ -511,11 +511,12 @@ var flagWord = map[string]string{
 }
 
 // taskStatus is the status word of a Task row: the flag of a Task in Needs
-// you, the short Tracker state of a Task in Follow-up, which setBoard puts in
-// its note, and the Stage of any other Task.
+// you or of a Task whose question waits for its Lead (PROD-BOARD-030), the
+// short Tracker state of a Task in Follow-up, which setBoard puts in its
+// note, and the Stage of any other Task.
 func taskStatus(t scheduler.TaskView) string {
 	switch {
-	case inNeedsYou(t) && t.Flag != "":
+	case inNeedsYou(t) && t.Flag != "", t.Flag == string(lifecycle.ReasonAskedLead):
 		return cmp.Or(flagWord[t.Flag], t.Flag)
 	case t.Group == groupFollowUp:
 		return trackerWord(t.Note)

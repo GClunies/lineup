@@ -232,6 +232,15 @@ type WorkerSpec struct {
 	// summary in Project done (PROD-PROJ-014).
 	Brief   string
 	Results []string
+	// Question is the question of a Worker that lineup types into its Lead
+	// (PROD-PROJ-010). Only a Lead's spec has one.
+	Question *WorkerQuestion
+}
+
+// WorkerQuestion is a Worker's question to its Lead: the Worker's Task, its
+// title, its Repo, and its Stage, and the question.
+type WorkerQuestion struct {
+	Task, Title, Repo, Stage, Text string
 }
 
 type Harness interface {

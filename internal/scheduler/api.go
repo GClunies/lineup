@@ -52,6 +52,10 @@ type Request struct {
 	// of a here call, or of a close with no Task (PROD-TABS-021).
 	Block string `json:"block,omitempty"`
 	Dir   string `json:"dir,omitempty"`
+	// About is the Task that a Lead's ask is about, and Cite is the heading
+	// of the Brief that a Lead's answer cites (PROD-PROJ-010, PROD-PROJ-011).
+	About string `json:"about,omitempty"`
+	Cite  string `json:"cite,omitempty"`
 }
 
 type Response struct {
@@ -290,29 +294,9 @@ func (s *Scheduler) Handle(ctx context.Context, req Request) (any, error) {
 			return nil
 		})
 	case "ask":
-		return nil, s.with(req.Task, func(r *Record) error {
-			if r.Job != JobWorker {
-				return fmt.Errorf("%s has no live Worker", r.ID)
-			}
-			// A Lead in Shaping can always ask: the Project is not read here.
-			if _, met := s.contractOutput(r, false); met {
-				return fmt.Errorf("%s: contract output exists", r.ID)
-			}
-			if r.Flag != "" && !r.Flag.Transient() {
-				return fmt.Errorf("%s is flagged %s", r.ID, r.Flag)
-			}
-			if req.N > 0 {
-				if r.Stage != lifecycle.Responding {
-					return fmt.Errorf("%s: Draft replies wait only in Responding", r.ID)
-				}
-				return s.apply(r, lifecycle.WorkerStatus{State: "blocked", Kind: string(lifecycle.ReasonDrafts), Detail: drafts(req.N)}, "")
-			}
-			q := req.Text
-			if rs := []rune(q); len(rs) > maxQuestion {
-				q = string(rs[:maxQuestion])
-			}
-			return s.apply(r, lifecycle.WorkerStatus{State: "blocked", Kind: string(lifecycle.ReasonQuestion), Detail: q}, "")
-		})
+		return nil, s.ask(req)
+	case "answer":
+		return nil, s.answer(ctx, req)
 	case "qa":
 		// Key is wait, pass, or fail. Value is the <when> of a wait, and Text
 		// is the reason, the summary, or the findings.

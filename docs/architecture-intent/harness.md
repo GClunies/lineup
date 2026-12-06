@@ -17,7 +17,7 @@ Not: a fresh Worker for each Stage, which closes the tab at each handoff; a spli
 
 ## ARCH-HARNESS-003: The Scheduler types into a Worker only when the Worker is idle
 
-The Scheduler types a Stage prompt only when the Worker's last program status is `idle` or `done`. While the Worker is busy, the prompt waits in the Record as pending. A Worker that has sent no status is of unknown state, and the Scheduler never types into it. From a typed prompt until the Worker's next `working`, `blocked`, or `error`, the Worker is `prompted`. The Scheduler drops a `done` or `idle` in that state, because that status ended the turn before the prompt.
+The Scheduler types a Stage prompt, or a Worker's question into its Lead, only when the Worker's last program status is `idle` or `done`. Until then, the prompt waits in the Record as pending, and the question waits on its Task. A Lead with a flag other than a run flag gets no question. The Scheduler never types into a Worker that has sent no status. From a typed text until the Worker's next `working`, `blocked`, or `error`, the Worker is `prompted`. The Scheduler drops a `done` or `idle` in that state, because it ended the turn before the text.
 
 ## ARCH-HARNESS-004: A skill prompt starts as typed keys
 

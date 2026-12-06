@@ -48,6 +48,9 @@ var (
 	answer = choice{ID: "answer", Title: "Answer here", TakesText: true, run: func(c scheduler.Client, t scheduler.TaskView, text string, _ io.Writer) error {
 		return c.Do(scheduler.Request{Op: "steer", Task: t.ID, Text: text}, nil)
 	}}
+	workerTab = choice{ID: "worker", Title: "Open the Worker's tab", run: func(c scheduler.Client, t scheduler.TaskView, _ string, out io.Writer) error {
+		return cmdOpen(c, []string{t.About}, out)
+	}}
 	fix         = choice{ID: "fix", Title: "Start a fix Task", run: startFix}
 	accept      = choice{ID: "accept", Title: "Accept the result", run: request("qa-accept")}
 	recheck     = choice{ID: "recheck", Title: "Check again", run: request("qa-recheck")}
@@ -106,6 +109,8 @@ var unflagged = map[lifecycle.Stage][]choice{
 }
 
 // choicesOf lists the choices for t. A typed answer needs a Worker to read it.
+// A Lead's question about a Worker also opens the Worker's tab
+// (PROD-PALETTE-009).
 func choicesOf(t scheduler.TaskView) []choice {
 	cs, ok := choicesFor[lifecycle.Reason(t.Flag)]
 	switch {
@@ -116,6 +121,8 @@ func choicesOf(t scheduler.TaskView) []choice {
 		}
 	case !ok:
 		cs = []choice{openTab}
+	case t.About != "":
+		cs = append(slices.Clone(cs), workerTab)
 	}
 	if t.Live {
 		return cs

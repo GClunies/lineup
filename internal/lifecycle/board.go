@@ -123,10 +123,13 @@ func (t *Task) Group() Group {
 	if t.Stage == Done {
 		return GroupDone
 	}
-	if t.Flag != "" {
-		return GroupNeedsYou
+	switch t.Flag {
+	case "":
+		return stages[t.Stage].group
+	case ReasonAskedLead:
+		return GroupWaiting
 	}
-	return stages[t.Stage].group
+	return GroupNeedsYou
 }
 
 type Board struct {
@@ -337,6 +340,16 @@ func (t *Task) observe(s Signal) []Effect {
 			t.flag(ReasonError, s.Detail)
 		}
 
+	case AskedLead:
+		if t.Kind == KindBuild && (t.Flag == "" || t.Flag.Transient()) {
+			t.flag(ReasonAskedLead, s.Question)
+		}
+
+	case LeadAnswered:
+		if t.Flag == ReasonAskedLead {
+			t.flag("", "")
+		}
+
 	case WorkerExited:
 		if s.Code != 0 && t.Stage.Agent() {
 			t.flag(ReasonError, fmt.Sprintf("exit code %d", s.Code))
@@ -354,7 +367,7 @@ func (t *Task) observe(s Signal) []Effect {
 				t.enter(CIRunning)
 				return nil
 			}
-			if t.Flag != ReasonQuestion && t.Flag != ReasonDrafts && t.Flag != ReasonTabClosed {
+			if t.Flag != ReasonQuestion && t.Flag != ReasonAskedLead && t.Flag != ReasonDrafts && t.Flag != ReasonTabClosed {
 				t.flag(ReasonStopped, s.Detail)
 			}
 			return nil

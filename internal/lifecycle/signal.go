@@ -59,6 +59,13 @@ type TabClosed struct{ Waits bool }
 // Worker's flags go, such as tab closed.
 type TabOpened struct{}
 
+// AskedLead is a build Task of a running Project whose Worker asked a
+// question that goes to the Project's Lead first (PROD-PROJ-010).
+type AskedLead struct{ Question string }
+
+// LeadAnswered means the Lead's answer reached the Worker as a steer.
+type LeadAnswered struct{}
+
 type WorkerExited struct{ Code int }
 type SetupFailed struct{ Detail string }
 
@@ -149,6 +156,8 @@ func (RunSeen) Name() string                 { return "run-seen" }
 func (WorkerDone) Name() string              { return "done" }
 func (WorkerStatus) Name() string            { return "status" }
 func (WorkerExited) Name() string            { return "exited" }
+func (AskedLead) Name() string               { return "asked-lead" }
+func (LeadAnswered) Name() string            { return "lead-answered" }
 func (SetupFailed) Name() string             { return "setup-failed" }
 func (PROpen) Name() string                  { return "pr-open" }
 func (Pushed) Name() string                  { return "pushed" }
@@ -181,6 +190,8 @@ func (RunSeen) signal()                 {}
 func (WorkerDone) signal()              {}
 func (WorkerStatus) signal()            {}
 func (WorkerExited) signal()            {}
+func (AskedLead) signal()               {}
+func (LeadAnswered) signal()            {}
 func (SetupFailed) signal()             {}
 func (PROpen) signal()                  {}
 func (Pushed) signal()                  {}

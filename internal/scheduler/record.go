@@ -59,6 +59,12 @@ type Record struct {
 	LeadRepos []string `json:"lead_repos,omitempty"`
 	// Lead is the Lead whose run started a build Task (PROD-PROJ-009).
 	Lead string `json:"lead,omitempty"`
+	// LeadGot is true when lineup typed the build Task's question into its
+	// Lead (PROD-PROJ-010).
+	LeadGot bool `json:"lead_got,omitempty"`
+	// About is the Task that a Lead's question for the user is about. It
+	// holds only while the Lead has the question flag (PROD-PROJ-011).
+	About string `json:"about,omitempty"`
 	// Split is the Issues of a Lead's Project in the order of the split,
 	// which orders the tabs of the Project's session (PROD-PROJ-015).
 	Split []string `json:"split,omitempty"`
@@ -287,6 +293,9 @@ type TaskView struct {
 	// WorktreeNote says why lineup keeps the Task's worktree. The note ends
 	// with it too, and a Follow-up row, whose note is the Tracker state, adds it.
 	WorktreeNote string `json:"worktree_note,omitempty"`
+	// About is the Worker's Task that a Lead's question is about
+	// (PROD-PALETTE-009).
+	About string `json:"about,omitempty"`
 	// NextCheck is a QA Task's next check in QA waiting, and Deadline ends
 	// its wait for a verdict (PROD-QA-012). Verdict is its Worker's last
 	// word.
@@ -498,7 +507,7 @@ func (r *Record) view() TaskView {
 		Flag: string(r.Flag), FlagDetail: r.FlagDetail, Outcome: string(r.Outcome),
 		Worktree: r.Worktree, Since: r.StageSince,
 		Live: r.Job == JobWorker, Tab: r.WindowID != "", Skill: r.Overrides["skill"],
-		WorktreeNote: r.worktreeNote(),
+		WorktreeNote: r.worktreeNote(), About: r.About,
 	}
 	if v.Repo == "" { // a Record from before RepoLabel, when the session was the Repo's label
 		v.Repo = r.Session

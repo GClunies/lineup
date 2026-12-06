@@ -27,6 +27,29 @@ func Complete(markdown string) bool {
 	return next == len(Headings)
 }
 
+// Titles lists the title of each heading line of the Markdown, in order.
+func Titles(markdown string) []string {
+	var out []string
+	for _, line := range strings.Split(markdown, "\n") {
+		if h := heading(line); h != "" {
+			out = append(out, h)
+		}
+	}
+	return out
+}
+
+// Cited is the title of the heading of the Markdown that name names, as the
+// Markdown writes it. The case and the space around name do not count.
+func Cited(markdown, name string) (string, bool) {
+	name = strings.TrimSpace(name)
+	for _, h := range Titles(markdown) {
+		if strings.EqualFold(h, name) {
+			return h, true
+		}
+	}
+	return "", false
+}
+
 // heading is the title of a Markdown heading line such as "## Goal", or ""
 // for any other line.
 func heading(line string) string {

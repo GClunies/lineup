@@ -103,6 +103,9 @@ type Scheduler struct {
 	fixing map[string]bool
 	// runSteps holds each Lead whose run step waits on its lane.
 	runSteps map[string]bool
+	// asking holds each Lead whose delivery of a Worker's question waits on
+	// its lane.
+	asking map[string]bool
 	// layouts holds the tree of each Lead's session that its last layout
 	// step was queued for (ARCH-REX-013).
 	layouts map[string][]projectTab
@@ -125,7 +128,7 @@ func New(d Deps) (*Scheduler, error) {
 		recs: map[string]*Record{}, lanes: map[string]chan func(context.Context){},
 		watchers: map[chan BoardView]struct{}{}, orphans: map[string][]orphan{},
 		repoLocks: map[string]*sync.Mutex{}, sideChecks: map[string]bool{}, fixing: map[string]bool{},
-		runSteps: map[string]bool{}, layouts: map[string][]projectTab{},
+		runSteps: map[string]bool{}, asking: map[string]bool{}, layouts: map[string][]projectTab{},
 	}
 	paused, err := d.Store.Setting(pausedKey)
 	if err != nil {
@@ -212,6 +215,7 @@ func (s *Scheduler) Run(ctx context.Context, events <-chan RexEvent) error {
 			s.clockQA()
 			s.checkSides()
 			s.runProjects()
+			s.routeQuestions()
 			s.layoutProjects()
 			go s.poll(ctx, nil)
 		}
@@ -278,6 +282,9 @@ func (s *Scheduler) transition(r *Record, ev store.Event, effects []lifecycle.Ef
 	}
 	if r.Pending != nil && *r.Pending != r.Stage {
 		r.Pending = nil
+	}
+	if r.Flag != lifecycle.ReasonQuestion {
+		r.About = ""
 	}
 	if ev.Detail == "" {
 		ev.Detail = string(r.Flag)
@@ -674,6 +681,9 @@ func (s *Scheduler) onRex(ev RexEvent) {
 		if r.Pending != nil && (ev.Status.State == "idle" || ev.Status.State == "done") {
 			id := r.ID
 			s.enqueue(id, func(ctx context.Context) { s.deliver(ctx, id) })
+		}
+		if r.Kind == lifecycle.KindLead && (ev.Status.State == "idle" || ev.Status.State == "done") {
+			s.askLeadLater(r.ID)
 		}
 		if ev.Status.State == "done" {
 			s.checkContract(r, false)

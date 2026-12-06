@@ -816,6 +816,9 @@ func (h *fakeHarness) Prompt(_ context.Context, w WorkerSpec) (string, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.specs = append(h.specs, w)
+	if q := w.Question; q != nil {
+		return "question " + q.Task + ": " + q.Text, nil
+	}
 	if w.Stage == lifecycle.ReviewReady {
 		return "", nil
 	}

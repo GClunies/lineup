@@ -37,6 +37,7 @@ var clientCommands = map[string]func(c scheduler.Client, args []string, out io.W
 	"decide":     cmdDecide,
 	"steer":      cmdSteer,
 	"ask":        cmdAsk,
+	"answer":     cmdAnswer,
 	"statusline": cmdStatusline,
 	"qa":         cmdQA,
 	"set":        cmdSet,
@@ -528,23 +529,48 @@ func cmdSteer(c scheduler.Client, args []string, out io.Writer) error {
 }
 
 // cmdAsk is the Worker's own command. It puts its question, or the count of
-// its Draft replies, on the Task's row.
+// its Draft replies, on the Task's row. A Lead names the Worker that its
+// question is about with --about (PROD-PROJ-011). The flags can come before
+// or after the Task.
 func cmdAsk(c scheduler.Client, args []string, out io.Writer) error {
 	var drafts int
-	fs, err := parse("ask", `<task> "<question>" | --drafts <n> <task>`, args, func(fs *flag.FlagSet) {
+	var about string
+	fs, err := parse("ask", `[--about <task>] <task> "<question>" | --drafts <n> <task>`, args, func(fs *flag.FlagSet) {
 		fs.IntVar(&drafts, "drafts", 0, "the count of Draft replies that wait for the user")
+		fs.StringVar(&about, "about", "", "the Worker's Task that a Lead's question is about")
 	})
+	pos, err := positionals(fs, err)
 	if err != nil {
 		return err
 	}
 	switch {
-	case drafts == 0 && fs.NArg() == 2:
-		return c.Do(scheduler.Request{Op: "ask", Task: fs.Arg(0), Text: fs.Arg(1)}, nil)
-	case drafts > 0 && fs.NArg() == 1:
-		return c.Do(scheduler.Request{Op: "ask", Task: fs.Arg(0), N: drafts}, nil)
+	case drafts == 0 && len(pos) == 2:
+		return c.Do(scheduler.Request{Op: "ask", Task: pos[0], Text: pos[1], About: about}, nil)
+	case drafts > 0 && len(pos) == 1 && about == "":
+		return c.Do(scheduler.Request{Op: "ask", Task: pos[0], N: drafts}, nil)
 	}
 	fs.Usage()
 	return errUsage
+}
+
+// cmdAnswer is the Lead's own command. It types its answer into the Worker
+// that asked, citing the heading of the Brief that holds the answer
+// (PROD-PROJ-010). The flag can come before or after the Task.
+func cmdAnswer(c scheduler.Client, args []string, out io.Writer) error {
+	req := scheduler.Request{Op: "answer"}
+	fs, err := parse("answer", `<task> --cite "<heading>" "<text>"`, args, func(fs *flag.FlagSet) {
+		fs.StringVar(&req.Cite, "cite", "", "the heading of the Brief that holds the answer")
+	})
+	pos, err := positionals(fs, err)
+	if err != nil {
+		return err
+	}
+	if len(pos) != 2 || strings.TrimSpace(req.Cite) == "" {
+		fs.Usage()
+		return errUsage
+	}
+	req.Task, req.Text = pos[0], pos[1]
+	return c.Do(req, nil)
 }
 
 // cmdStatusline prints the status line of the Worker in this folder: its
