@@ -1,0 +1,31 @@
+cmd/lineup/rex/lineup.lua
+  s_8275448dc1120a::t_73a76c8bbccc95 416-429,431-432,436-450,452-453,455-457,460-462
+  s_8275448dc1120a::t_8f62953c735803 214
+  s_8275448dc1120a::t_4e6c7b4f8142f8 433-435
+  s_8275448dc1120a::t_f6c4fd4103e870 331
+  s_8275448dc1120a::t_e1b77d6138ea23 430
+  s_8275448dc1120a::t_02dbfa9d87cf32 196
+  s_8275448dc1120a::t_d07a4047f95341 145-182,190
+  s_8275448dc1120a::t_74002419849c40 194-195,197-202
+  s_8275448dc1120a::t_964f3bdabaaf02 305-319
+  s_8275448dc1120a::t_797af950c4923f 385-404
+cmd/lineup/rexactions_test.go
+  s_8275448dc1120a::t_a756cb0ba78297 4,6,136-172,174-209
+  s_8275448dc1120a::t_d5018a6f4d98df 173
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "9c1acfffe2fee59491de56f88345697b2d5be6e3",
+  "prompts": {},
+  "sessions": {
+    "s_8275448dc1120a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "836682da-f431-437a-9cd4-1de412d14966",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
