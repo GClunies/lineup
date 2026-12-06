@@ -1,0 +1,22 @@
+docs/product-intent/palette.md
+  s_8275448dc1120a::t_f6cd88397f125d 44-47
+docs/architecture-intent/rex.md
+  s_8275448dc1120a::t_bc6f9dc69b646c 34,36
+  s_8275448dc1120a::t_2a5a7ae6490946 39
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "1061b26bc4b49632ca1b7bb5b7b6e04ae1229018",
+  "prompts": {},
+  "sessions": {
+    "s_8275448dc1120a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "836682da-f431-437a-9cd4-1de412d14966",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
