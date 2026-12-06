@@ -8,8 +8,7 @@ The Orchestrator is the one agent that the user talks to. It runs in the `LINEUP
 
 ## PROD-ORCH-002: The Orchestrator maps each request to a lineup command
 
-The Orchestrator changes Tasks only through the `lineup` CLI. It maps "start ENG-123" to `lineup add`, an ad hoc job to `lineup add --repo`, and "what needs me?" to `lineup decide`. A steer goes to `lineup steer`, a threshold or a rerun to `lineup threshold` or `lineup rerun`, a restore to `lineup open`, and a restart to `lineup restart`. "review <url>" and `/pr-review <url>` go to `lineup review`. `/pr-explain` for a PR with an open review Task goes to that Task's Worker. Every other slash command becomes a Task that runs the skill. The Orchestrator never follows a skill itself.
-
+The Orchestrator changes Tasks only through the `lineup` CLI. It maps "start ENG-123" to `lineup add`, an ad hoc job to `lineup add --repo`, and "what needs me?" to `lineup decide`. A steer goes to `lineup steer`, a threshold or a rerun to `lineup threshold` or `lineup rerun`, a restore to `lineup open`, and a restart to `lineup restart`. "review <url>" and `/pr-review <url>` go to `lineup review`. `/pr-explain` for a PR with an open review Task goes to that Task's Worker.
 ## PROD-ORCH-003: The Orchestrator asks nothing about a Task on its own
 
 The Orchestrator asks the user nothing about a Task on its own, and it reports no alert. It never asks about a review Task and never passes on the questions of a review Worker. When the user asks about a Task that needs them, it runs `lineup decide`, and then only the choice that the user picks. The user decides each Task in Needs you with What Needs Me… in Rex's command palette.
@@ -65,3 +64,7 @@ Before the Orchestrator writes an Issue, it shows the user one table. Each row h
 ## PROD-ORCH-016: The Orchestrator shapes and runs a Project only through lineup
 
 The Orchestrator maps "shape Billing" to `lineup shape`, "run Billing" to `lineup run`, and "stop Billing" to `lineup run --stop`. It never grills the user about a Project itself, and it never answers the question of a Project's Worker. The Lead of the Project does both.
+
+## PROD-ORCH-017: The Orchestrator runs `/make-ticket` and `/ticket` itself
+
+`/make-ticket` and `/ticket` are Orchestrator jobs. For `/make-ticket`, the Orchestrator follows the skill, with the skill's Links table and its **Write** or **Write nothing** question. For `/ticket <ID>`, it runs `lineup add <ID>`, as for "start <ID>", and it follows none of the skill's steps. Every other slash command becomes a Task that runs the skill, and the Orchestrator never follows that skill itself.
