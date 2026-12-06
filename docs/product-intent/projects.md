@@ -66,9 +66,9 @@ Each Project has its own Rex session, named by the Project, for example `◆ Bil
 
 The tab labels of a Project's session show a tree. The Lead's label starts with `◆`. Each Task's label starts with `├`, and the last one starts with `└`. A QA Task's label starts with `│ └`, or with two spaces and `└` under the last build Task. When a tab opens or closes, lineup renames the tabs beside it, so the tree stays correct. The prefix counts toward the length of the label.
 
-## PROD-PROJ-017: The Repos of a Linear Project come from the teams
+## PROD-PROJ-017: The Repos of a Project come from its Tracker
 
-The Repos of a Linear Project are the Repos whose `teams` holds a team of the Project. `lineup shape <project> --repo <repo>` adds one more Repo. The Lead runs in the main checkout of the Repo that `--repo` names, else of the first Repo by key, and it reads each other Repo. If the Project has no Repo, `lineup shape` adds nothing and names `--repo`.
+The Repos of a Linear Project are the Repos whose `teams` holds a team of the Project. The Repos of a GitHub Project are the Repos of the repositories that link to the Project or hold one of its Issues. `lineup shape <project> --repo <repo>` adds one more Repo. The Lead runs in the main checkout of the Repo that `--repo` names, else of the first Repo by key, and it reads each other Repo. If the Project has no Repo, `lineup shape` adds nothing and names `--repo`.
 
 ## PROD-PROJ-018: Shaping ends when the Brief and the split are in the Tracker
 

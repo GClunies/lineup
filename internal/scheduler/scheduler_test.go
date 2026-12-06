@@ -774,11 +774,13 @@ type fakeTracker struct {
 	gate  chan struct{}
 	// projectRefs logs the ref of each Project call, and projectErr fails
 	// each one. teams replaces the teams ENG and WEB of the Project, and
+	// repos makes it a GitHub Project of those repositories, with no team.
 	// brief and issues are its Brief and its Issues. completed logs the ID
 	// of each CompleteProject call.
 	projectRefs []string
 	projectErr  error
 	teams       []string
+	repos       []string
 	brief       string
 	issues      []ProjectIssue
 	completed   []string
@@ -838,6 +840,10 @@ func (t *fakeTracker) Project(_ context.Context, _, ref string) (Project, error)
 		name = "Payments"
 	}
 	slug := strings.ToLower(name)
+	if t.repos != nil {
+		return Project{Kind: KindGitHub, ID: "PVT_" + slug, Name: name, URL: "https://github.com/users/ada/projects/1",
+			Repos: slices.Clone(t.repos), Brief: t.brief, Issues: slices.Clone(t.issues)}, nil
+	}
 	return Project{Kind: KindLinear, Workspace: "acme", ID: "p-" + slug, Name: name,
 		URL: "https://linear.app/acme/project/" + slug + "-3f2a1b9c8d7e", TeamKeys: slices.Clone(teams),
 		Brief: t.brief, Issues: slices.Clone(t.issues)}, nil

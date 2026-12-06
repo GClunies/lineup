@@ -19,9 +19,10 @@ const leadPrefix = "lead"
 func projectSession(name string) string { return "◆ " + name }
 
 // shape adds the Lead of the Project that req.Text names and starts it in
-// Shaping (PROD-PROJ-002). The Lead runs in the main checkout of the Repo that
-// req.Repo names, else of the first Repo of the Project's teams by key, and it
-// reads each other Repo (PROD-PROJ-017). Past the projects threshold it adds
+// Shaping (PROD-PROJ-002). The Repos of the Project are those of its Linear
+// teams, or the checkouts of the repositories of its GitHub Project. The Lead
+// runs in the main checkout of the Repo that req.Repo names, else of the
+// first Repo by key, and it reads each other Repo (PROD-PROJ-017). Past the projects threshold it adds
 // nothing unless req.OverThreshold is the user's yes (PROD-LIFE-003).
 func (s *Scheduler) shape(ctx context.Context, req Request) (TaskView, error) {
 	ref := strings.TrimSpace(req.Text)
@@ -40,16 +41,27 @@ func (s *Scheduler) shape(ctx context.Context, req Request) (TaskView, error) {
 		return TaskView{}, err
 	}
 	repos := s.d.Config.ReposForTeams(p.TeamKeys)
+	for _, slug := range p.Repos {
+		if repo, ok := s.d.Config.RepoForGitHub(slug); ok && !slices.Contains(repos, repo) {
+			repos = append(repos, repo)
+		}
+	}
 	if picked != "" {
 		repos = append([]string{picked}, slices.DeleteFunc(repos, func(r string) bool { return r == picked })...)
 	}
 	if len(repos) == 0 {
-		return TaskView{}, fmt.Errorf("no Repo has a team of %s (%s) in its teams: name one with lineup shape <project> --repo <repo>",
-			p.Name, strings.Join(p.TeamKeys, ", "))
+		why := p.Name + " has no repository"
+		switch {
+		case len(p.TeamKeys) > 0:
+			why = fmt.Sprintf("no Repo has a team of %s (%s) in its teams", p.Name, strings.Join(p.TeamKeys, ", "))
+		case len(p.Repos) > 0:
+			why = fmt.Sprintf("no checkout below the roots holds a repository of %s (%s)", p.Name, strings.Join(p.Repos, ", "))
+		}
+		return TaskView{}, fmt.Errorf("%s: name one with lineup shape <project> --repo <repo>", why)
 	}
-	// The user can edit the Brief and the Issues at any time, so the Record
-	// keeps neither (PROD-PROJ-003).
-	p.Brief, p.Issues = "", nil
+	// The user can edit the Brief, the Issues, and the repositories at any
+	// time, so the Record keeps none of them (PROD-PROJ-003).
+	p.Brief, p.Issues, p.Repos = "", nil, nil
 	var v TaskView
 	err = s.withLoop(func() error {
 		if lead, ok := s.leadOf(p.ID); ok {

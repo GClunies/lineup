@@ -317,20 +317,27 @@ func (is Issue) Tracker() string {
 }
 
 // Project is a Tracker's Project, which a Lead shapes and runs
-// (PROD-PROJ-001). Brief is its overview, and Issues are its Issues, the
-// oldest first. A Record stores neither, because the user can edit them in
-// the Tracker at any time (PROD-PROJ-003).
+// (PROD-PROJ-001). Brief is its overview in Linear or its readme on GitHub.
+// Issues are its Issues, the oldest first in Linear and in the order of the
+// items on GitHub. A Record stores neither, because the user can edit them
+// in the Tracker at any time (PROD-PROJ-003).
 type Project struct {
 	Kind string `json:"kind"`
 	// Workspace is the URL key of the Linear workspace, such as acme, which
 	// the linear CLI takes as --workspace.
-	Workspace string         `json:"workspace,omitempty"`
-	ID        string         `json:"id"`
-	Name      string         `json:"name"`
-	URL       string         `json:"url"`
-	TeamKeys  []string       `json:"team_keys,omitempty"`
-	Brief     string         `json:"-"`
-	Issues    []ProjectIssue `json:"-"`
+	Workspace string `json:"workspace,omitempty"`
+	// ID is the ID of a Linear Project, or the node ID of a GitHub Project.
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	URL  string `json:"url"`
+	// TeamKeys are the teams of a Linear Project, and Repos the owner/name
+	// of each repository of a GitHub Project. The Repos of the Project come
+	// from them (PROD-PROJ-017). The Tracker gives Repos at each read, so a
+	// Record does not store it.
+	TeamKeys []string       `json:"team_keys,omitempty"`
+	Repos    []string       `json:"-"`
+	Brief    string         `json:"-"`
+	Issues   []ProjectIssue `json:"-"`
 }
 
 // IssueState is the state of an Issue as a run reads it: open, completed,
