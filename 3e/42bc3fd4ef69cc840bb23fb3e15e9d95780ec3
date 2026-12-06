@@ -1,0 +1,49 @@
+internal/scheduler/answer_test.go
+  s_2552b0fb10f41b::t_7724ffbd4e7811 72
+  s_2552b0fb10f41b::t_1a2aea03f4f33c 1-9,11-71,73-153
+  s_2552b0fb10f41b::t_d5391fc26cca9f 10
+internal/scheduler/answer.go
+  s_2552b0fb10f41b::t_ec11a2b854706b 1-228
+internal/scheduler/api.go
+  s_2552b0fb10f41b::t_4391092cf9a89e 55-58
+  s_2552b0fb10f41b::t_1f5f47e9699a1a 297-299
+internal/scheduler/scheduler_test.go
+  s_2552b0fb10f41b::t_09ce2c2349a2a3 819-821
+internal/scheduler/scheduler.go
+  s_2552b0fb10f41b::t_9e89cbd923fdca 131
+  s_2552b0fb10f41b::t_0cefc739afa03a 685-686
+  s_2552b0fb10f41b::t_3f867349028826 218
+  s_2552b0fb10f41b::t_fbc113b013e7a0 286-288
+  s_2552b0fb10f41b::t_57753181b21704 106-108
+  s_3e06e4d89e5fd7::t_9603a1a64df673 687
+internal/scheduler/record.go
+  s_2552b0fb10f41b::t_c2b5c3260b7c5f 510
+  s_2552b0fb10f41b::t_8e90871d62a4c3 62-67
+  s_2552b0fb10f41b::t_9c5c3e5386c2ba 296-298
+internal/scheduler/ports.go
+  s_2552b0fb10f41b::t_dd821aa93228c3 235-243
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "3e42bc3fd4ef69cc840bb23fb3e15e9d95780ec3",
+  "prompts": {},
+  "sessions": {
+    "s_2552b0fb10f41b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "def20fa8-1f13-4dea-8b2f-810bc90ba1be",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    },
+    "s_3e06e4d89e5fd7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c70bc728-b4c7-467d-993a-0f40badcbd62",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
