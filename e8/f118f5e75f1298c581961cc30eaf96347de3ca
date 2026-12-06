@@ -1,0 +1,20 @@
+docs/product-intent/reviews.md
+  s_e7b08469a2677c::t_da60168c371505 7,91
+  s_e7b08469a2677c::t_2ba8f6aec86808 88-90
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "e8f118f5e75f1298c581961cc30eaf96347de3ca",
+  "prompts": {},
+  "sessions": {
+    "s_e7b08469a2677c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6278f34c-3a80-4a38-a533-3809abe388d5",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
