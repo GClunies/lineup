@@ -144,6 +144,59 @@ func TestNewWindowEnvCwdAndClose(t *testing.T) {
 	}
 }
 
+// New tabs open in order at the end of the session. A tab moves first or
+// right after another tab, and takes a new label. A label keeps a leading
+// zero-width space and the spaces after it, though Rex trims a leading space.
+// A tab that closed is no error.
+func TestMoveWindowAndRenameWindowArrangeTheTabs(t *testing.T) {
+	c, sess := newTestSession(t)
+	ctx := context.Background()
+	var ids []string
+	for _, label := range []string{"a", "b", "\u200b  └ c"} {
+		w, err := c.NewWindow(ctx, sess, label, "", nil, []string{"sleep", "30"}, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, w.WindowID)
+	}
+	labels := func() []string {
+		t.Helper()
+		v, err := c.View(ctx, sess)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out []string
+		for _, w := range v.Windows {
+			out = append(out, w.Label)
+		}
+		return out
+	}
+	if got, want := labels(), []string{"a", "b", "\u200b  └ c"}; !slices.Equal(got, want) {
+		t.Fatalf("new tabs %q, want %q", got, want)
+	}
+	if err := c.MoveWindow(ctx, sess, ids[2], ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.MoveWindow(ctx, sess, ids[0], ids[2]); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.RenameWindow(ctx, sess, ids[1], "│ └ b"); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := labels(), []string{"\u200b  └ c", "a", "│ └ b"}; !slices.Equal(got, want) {
+		t.Fatalf("tabs %q, want %q", got, want)
+	}
+	if err := c.CloseWindow(ctx, sess, ids[1]); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.MoveWindow(ctx, sess, ids[1], ""); err != nil {
+		t.Fatalf("move of a closed tab: %v", err)
+	}
+	if err := c.RenameWindow(ctx, sess, ids[1], "b"); err != nil {
+		t.Fatalf("rename of a closed tab: %v", err)
+	}
+}
+
 func TestSplitRunsBesideItsAnchor(t *testing.T) {
 	c, sess := newTestSession(t)
 	ctx := context.Background()

@@ -79,8 +79,13 @@ type fakeRex struct {
 	idleErr error
 	typed   []typed
 	focused []string
-	// calls lists each window that NewWindow opened and CloseWindow closed, in order.
+	// calls lists each window that NewWindow opened and CloseWindow closed,
+	// and each tab that MoveWindow moved and RenameWindow renamed, in order.
 	calls []string
+	// order holds the windows in tab order. A window that a test seeds goes
+	// last. tabsErr fails every Tabs call.
+	order   []string
+	tabsErr error
 	// hold makes NewWindow and NewBlock of a Worker wait for the channel to close.
 	hold chan struct{}
 	// t fails the test when lineup closes a live tab that the user did not
@@ -112,6 +117,7 @@ func (f *fakeRex) NewWindow(_ context.Context, session, label, cwd string, env m
 	w := Window{session, fmt.Sprintf("window:%d", f.n), fmt.Sprintf("block:%d", f.n)}
 	f.tabs = append(f.tabs, &tab{Window: w, label: label, cwd: cwd, env: env, argv: argv, keep: keep})
 	f.calls = append(f.calls, "new "+w.WindowID)
+	f.order = append(f.order, w.WindowID)
 	f.mu.Unlock()
 	if f.exitFast != "" && argv[0] == f.exitFast {
 		f.exits(tab{Window: w}, 0)
@@ -255,6 +261,69 @@ func (f *fakeRex) CloseWindow(_ context.Context, _, window string) error {
 			s.closed = true
 		}
 	}
+	return nil
+}
+
+// Tabs gives each open window of the session once, in tab order, with the
+// label of its first block.
+func (f *fakeRex) Tabs(_ context.Context, session string) ([]Tab, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.tabsErr != nil {
+		return nil, f.tabsErr
+	}
+	return f.tabsOf(session), nil
+}
+
+func (f *fakeRex) tabsOf(session string) []Tab {
+	for _, t := range f.tabs {
+		if !slices.Contains(f.order, t.WindowID) {
+			f.order = append(f.order, t.WindowID)
+		}
+	}
+	var out []Tab
+	for _, w := range f.order {
+		if i := slices.IndexFunc(f.tabs, func(t *tab) bool { return t.WindowID == w && t.SessionID == session && !t.closed }); i >= 0 {
+			out = append(out, Tab{WindowID: w, Label: f.tabs[i].label})
+		}
+	}
+	return out
+}
+
+// labels is the label of each open tab of the session that has the label,
+// in tab order.
+func (f *fakeRex) labels(session string) []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var out []string
+	for _, t := range f.tabsOf("session:" + session) {
+		out = append(out, t.Label)
+	}
+	return out
+}
+
+func (f *fakeRex) RenameWindow(_ context.Context, _, window, label string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.calls = append(f.calls, "rename "+window)
+	for _, t := range f.tabs {
+		if t.WindowID == window {
+			t.label = label
+		}
+	}
+	return nil
+}
+
+func (f *fakeRex) MoveWindow(_ context.Context, _, window, after string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.calls = append(f.calls, "move "+window)
+	i := slices.Index(f.order, window)
+	if i < 0 {
+		return nil
+	}
+	f.order = slices.Delete(f.order, i, i+1)
+	f.order = slices.Insert(f.order, slices.Index(f.order, after)+1, window)
 	return nil
 }
 

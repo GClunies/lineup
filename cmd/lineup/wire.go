@@ -59,6 +59,29 @@ func (p rexPort) CloseWindow(ctx context.Context, session, window string) error 
 	return p.c.CloseWindow(ctx, session, window)
 }
 
+func (p rexPort) Tabs(ctx context.Context, session string) ([]scheduler.Tab, error) {
+	v, err := p.c.View(ctx, session)
+	if err != nil {
+		if rex.IsNotFound(err) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	var out []scheduler.Tab
+	for _, w := range v.Windows {
+		out = append(out, scheduler.Tab{WindowID: w.ID, Label: w.Label})
+	}
+	return out, nil
+}
+
+func (p rexPort) RenameWindow(ctx context.Context, session, window, label string) error {
+	return p.c.RenameWindow(ctx, session, window, label)
+}
+
+func (p rexPort) MoveWindow(ctx context.Context, session, window, after string) error {
+	return p.c.MoveWindow(ctx, session, window, after)
+}
+
 func (p rexPort) DestroySession(ctx context.Context, session string) error {
 	return p.c.DestroySession(ctx, session)
 }

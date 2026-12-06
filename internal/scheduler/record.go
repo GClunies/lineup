@@ -36,8 +36,9 @@ type Record struct {
 	Repo     string `json:"repo"`
 	RepoSlug string `json:"repo_slug"`
 	// Session is the label of the Rex session: the Repo key for a build Task,
-	// reviewSession for a review Task, qaSession for a QA Task, and the
-	// Project's session for a Lead.
+	// reviewSession for a review Task, and qaSession for a QA Task. A Lead,
+	// each build Task of its run, and their QA Tasks have the Project's
+	// session (PROD-PROJ-015).
 	Session   string `json:"session"`
 	RepoLabel string `json:"repo_label,omitempty"`
 	// Branch is "" for a review Task: lineup makes no branch for it.
@@ -58,6 +59,9 @@ type Record struct {
 	LeadRepos []string `json:"lead_repos,omitempty"`
 	// Lead is the Lead whose run started a build Task (PROD-PROJ-009).
 	Lead string `json:"lead,omitempty"`
+	// Split is the Issues of a Lead's Project in the order of the split,
+	// which orders the tabs of the Project's session (PROD-PROJ-015).
+	Split []string `json:"split,omitempty"`
 	// Waits is the Issue that waits at the build threshold in a Lead's run,
 	// which Start anyway starts (PROD-LIFE-022).
 	Waits string `json:"waits,omitempty"`
@@ -145,14 +149,16 @@ var (
 	commitType = regexp.MustCompile(`^[a-z]+(\([^)]*\))?!?:\s*`)
 )
 
-// tabLabel names the Task's tab and its Worker's conversation. It is the
-// Task's ID and its title, cut at a word to tabLabelWidth characters with a
-// closing "…". A GitHub ID loses its owner, because the Repo session names it
-// (PROD-TABS-003), and a QA Task keeps QA- before it (PROD-QA-002). A
-// review's title loses its repo#n prefix, its issue key, and its commit type,
-// because the ID already names the PR. A Lead's label starts with ◆, which
-// counts toward the width (PROD-PROJ-016).
-func (r *Record) tabLabel() string {
+// tabLabel names the Task's tab, and with no branch its Worker's
+// conversation. It is the branch, the Task's ID, and its title, cut at a word
+// to tabLabelWidth characters with a closing "…". The branch is the Task's
+// place in its Project's tree. It counts toward the width, and the cut never
+// falls inside it or the ID (PROD-PROJ-016). A GitHub ID loses its owner,
+// because the Repo session names it (PROD-TABS-003), and a QA Task keeps QA-
+// before it (PROD-QA-002). A review's title loses its repo#n prefix, its
+// issue key, and its commit type, because the ID already names the PR. A
+// Lead's label starts with ◆, which counts toward the width (PROD-PROJ-016).
+func (r *Record) tabLabel(branch string) string {
 	id := r.ID
 	if KindOf(id, nil) == KindGitHub {
 		_, id, _ = strings.Cut(id, "/")
@@ -163,6 +169,7 @@ func (r *Record) tabLabel() string {
 	if r.Kind == lifecycle.KindLead {
 		id = "◆ " + id
 	}
+	id = branch + id
 	title := r.Title
 	if r.Review != nil {
 		title = repoPrefix.ReplaceAllString(title, "")

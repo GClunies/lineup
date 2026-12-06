@@ -239,6 +239,29 @@ func (c *Client) CloseWindow(ctx context.Context, session, windowID string) erro
 	return err
 }
 
+// RenameWindow gives the tab the label. A missing tab is no error.
+func (c *Client) RenameWindow(ctx context.Context, session, window, label string) error {
+	_, err := c.run(ctx, "window", "rename", "-s", session, window, label)
+	if IsNotFound(err) {
+		return nil
+	}
+	return err
+}
+
+// MoveWindow moves the tab right after the tab after, or first when after is
+// "". A missing tab is no error.
+func (c *Client) MoveWindow(ctx context.Context, session, window, after string) error {
+	place := []string{"--index", "1"}
+	if after != "" {
+		place = []string{"--after", after}
+	}
+	_, err := c.run(ctx, append([]string{"window", "move", "-s", session, window}, place...)...)
+	if IsNotFound(err) {
+		return nil
+	}
+	return err
+}
+
 func (c *Client) DestroySession(ctx context.Context, session string) error {
 	_, err := c.run(ctx, "session", "kill", session)
 	if IsNotFound(err) {

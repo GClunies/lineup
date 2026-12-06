@@ -43,7 +43,9 @@ func (s *Scheduler) startQA(ctx context.Context, build Record) {
 }
 
 // addQA puts the QA Task of the build Task on the Board, unless a Task holds
-// its ID already. The deadline counts from the merge. Only the loop calls it.
+// its ID already. The deadline counts from the merge. The QA Task of a
+// Project's Task opens in the Project's session (PROD-QA-002). Only the loop
+// calls it.
 func (s *Scheduler) addQA(build Record, qa QA) {
 	id := qaPrefix + build.ID
 	if _, ok := s.recs[id]; ok {
@@ -55,8 +57,12 @@ func (s *Scheduler) addQA(build Record, qa QA) {
 		merged = now
 	}
 	pr := *build.PR
+	session := qaSession
+	if lead, ok := s.recs[build.Lead]; ok {
+		session = lead.Session
+	}
 	r := &Record{
-		Title: build.Title, Repo: build.Repo, RepoSlug: build.RepoSlug, Session: qaSession, RepoLabel: build.RepoLabel,
+		Title: build.Title, Repo: build.Repo, RepoSlug: build.RepoSlug, Session: session, RepoLabel: build.RepoLabel,
 		PR: &pr, MaxWait: qa.MaxWait, CreatedAt: now, StageSince: now,
 	}
 	if build.Issue != nil {
