@@ -72,7 +72,8 @@ type Key struct {
 	Label  string    `json:"label"`
 	Levels []Level   `json:"levels"`
 	Type   ValueType `json:"type"`
-	// Values are the values of an enum, or the items that a list can hold.
+	// Values are the values of an enum, the items that a list can hold, or
+	// the words that an int key takes in place of a number.
 	Values []string `json:"values,omitempty"`
 	// Default is the text of the value when no level sets the key.
 	Default string `json:"default"`
@@ -160,17 +161,17 @@ var Catalog = []Key{
 		Levels: top, Type: TypeString, Default: backlogKey, Restart: RestartAll,
 		Doc: "The label that puts a GitHub Issue in Backlog on the Board. An empty label puts each GitHub Issue in Up next."},
 	{Path: "thresholds.projects", Group: []string{"Thresholds"}, Label: "Projects",
-		Levels: top, Type: TypeInt, Default: thresholdText(lifecycle.ThresholdProjects), Restart: RestartScheduler,
-		Doc: "How many Projects run at one time: their started Leads. A lineup shape past it asks once."},
+		Levels: top, Type: TypeInt, Values: thresholdWords, Default: thresholdText(lifecycle.ThresholdProjects), Restart: RestartScheduler,
+		Doc: "How many Projects run at one time: their started Leads. A lineup shape past it asks once." + thresholdOffDoc},
 	{Path: "thresholds.build", Group: []string{"Thresholds"}, Label: "Build Tasks",
-		Levels: top, Type: TypeInt, Default: thresholdText(lifecycle.ThresholdBuild), Restart: RestartScheduler,
-		Doc: "How many build Tasks you hold at one time, from Working through Ready to land. A start past it asks once, and a yes starts the Task. The Board header shows it, as in build 4/5."},
+		Levels: top, Type: TypeInt, Values: thresholdWords, Default: thresholdText(lifecycle.ThresholdBuild), Restart: RestartScheduler,
+		Doc: "How many build Tasks you hold at one time, from Working through Ready to land. A start past it asks once, and a yes starts the Task. The Board header shows it, as in build 4/5." + thresholdOffDoc},
 	{Path: "thresholds.review", Group: []string{"Thresholds"}, Label: "Review Tasks",
-		Levels: top, Type: TypeInt, Default: thresholdText(lifecycle.ThresholdReview), Restart: RestartScheduler,
-		Doc: "How many review Tasks that the queues added can be started at one time, in every queue together. A queue fill starts no review past it. Review Tasks never count toward build."},
+		Levels: top, Type: TypeInt, Values: thresholdWords, Default: thresholdText(lifecycle.ThresholdReview), Restart: RestartScheduler,
+		Doc: "How many review Tasks that the queues added can be started at one time, in every queue together. A queue fill starts no review past it. Review Tasks never count toward build." + thresholdOffDoc},
 	{Path: "thresholds.qa", Group: []string{"Thresholds"}, Label: "QA Tasks",
-		Levels: top, Type: TypeInt, Default: thresholdText(lifecycle.ThresholdQA), Restart: RestartScheduler,
-		Doc: "How many QA Tasks can be in Verifying at one time. A check that comes due past it waits. QA Tasks never count toward build."},
+		Levels: top, Type: TypeInt, Values: thresholdWords, Default: thresholdText(lifecycle.ThresholdQA), Restart: RestartScheduler,
+		Doc: "How many QA Tasks can be in Verifying at one time. A check that comes due past it waits. QA Tasks never count toward build." + thresholdOffDoc},
 	{Path: "review.queues.<field>", Group: []string{"Review queues"}, Label: "Queue",
 		Levels: top, Type: TypeQueue, Default: "none", Restart: RestartScheduler,
 		Doc: "A review queue: a PR filter whose PRs lineup reviews without being asked. The queues fill in file order. Edit them in the file."},
@@ -252,12 +253,18 @@ var Catalog = []Key{
 		Doc: "A command that the Stage prompt tells the Worker to run first."},
 }
 
-// thresholdText is the default of a threshold: its number, or none.
+// thresholdWords are the words that a threshold takes in place of a number
+// (PROD-LIFE-024).
+var thresholdWords = []string{lifecycle.ThresholdOff}
+
+const thresholdOffDoc = " Off means no threshold. lineup still counts the work, but it never asks before a start or holds a start back."
+
+// thresholdText is the default of a threshold: its number, or off.
 func thresholdText(k lifecycle.ThresholdKind) string {
 	if n := defaultThresholds[k]; n > 0 {
 		return strconv.Itoa(n)
 	}
-	return "none"
+	return lifecycle.ThresholdOff
 }
 
 func sectionKeys() []string {
@@ -402,9 +409,16 @@ func (k Key) Encode(input string) (string, error) {
 	input = strings.TrimSpace(input)
 	switch k.Type {
 	case TypeInt:
+		if slices.Contains(k.Values, input) {
+			return strconv.Quote(input), nil
+		}
 		n, err := strconv.Atoi(input)
 		if err != nil {
-			return "", fmt.Errorf("%s: %q is not a whole number", k.Path, input)
+			want := "a whole number"
+			if len(k.Values) > 0 {
+				want += " or " + strings.Join(k.Values, ", ")
+			}
+			return "", fmt.Errorf("%s: %q is not %s", k.Path, input, want)
 		}
 		return strconv.Itoa(n), nil
 	case TypeBool:

@@ -90,7 +90,7 @@ Four thresholds count the work that the user holds at one time. `build` counts t
 
 A start past a threshold goes to the user first. If the lines show that a start that the user asks for passes a threshold, or `lineup add`, `lineup shape`, `lineup review`, or `lineup reviews start` fails with `over threshold`, ask the user as [Questions](#questions) shows. Never pass `--over-threshold` unless the user picks **Start anyway**.
 
-`lineup threshold <kind> <n>` sets a threshold. `<n>` is 1 or more. The command writes `[thresholds]` in `{{config}}` and gives the value to the Scheduler, so it needs no restart. Show the user the new line of `lineup threshold`.
+`lineup threshold <kind> <n>` sets a threshold. `<n>` is 1 or more, or `off`. A kind that is off has no threshold. Its line reads, for example, `build 10, no threshold`, and a start of that kind never asks. The command writes `[thresholds]` in `{{config}}` and gives the value to the Scheduler, so it needs no restart. Show the user the new line of `lineup threshold`.
 
 ## Reviews
 

@@ -274,6 +274,20 @@ func TestASaveWritesTheFileAndRunsTheRestartOnEnter(t *testing.T) {
 	}
 }
 
+// The text input of a threshold takes off as well as a number, and the file
+// gets the string "off" (PROD-LIFE-024).
+func TestAThresholdTakesOff(t *testing.T) {
+	p := newPanel(t, fixture)
+	p.to(t, "thresholds.build")
+	p.press("enter", "ctrl+u", "off", "enter")
+	if !strings.Contains(p.file(t), "[thresholds]\nbuild = \"off\"\n") {
+		t.Fatalf("the file is\n%s", p.file(t))
+	}
+	if got := p.rowLine(t, "thresholds.build"); got != "Build Tasks off your file" {
+		t.Errorf("after the save, row %q", got)
+	}
+}
+
 func TestEscSkipsTheRestartAndTheChangeWaits(t *testing.T) {
 	p := newPanel(t, fixture)
 	p.to(t, "roots")

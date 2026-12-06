@@ -138,34 +138,43 @@ func (f qaFile) checkTop() error {
 	return nil
 }
 
-// thresholdsFile is the [thresholds] table (PROD-LIFE-003).
+// thresholdsFile is the [thresholds] table (PROD-LIFE-003). Each key holds
+// its TOML value as the file gives it, until values reads it.
 type thresholdsFile struct {
-	Projects *int `toml:"projects"`
-	Build    *int `toml:"build"`
-	Review   *int `toml:"review"`
-	QA       *int `toml:"qa"`
+	Projects any `toml:"projects"`
+	Build    any `toml:"build"`
+	Review   any `toml:"review"`
+	QA       any `toml:"qa"`
 }
 
-// values gives the key of the table for each kind.
-func (f thresholdsFile) values() map[lifecycle.ThresholdKind]*int {
-	return map[lifecycle.ThresholdKind]*int{
+// values gives the threshold of each kind that the table sets. A key takes a
+// whole number of 1 or more, or "off", which is 0 and means no threshold
+// (PROD-LIFE-024).
+func (f thresholdsFile) values() (lifecycle.Thresholds, error) {
+	raw := map[lifecycle.ThresholdKind]any{
 		lifecycle.ThresholdProjects: f.Projects, lifecycle.ThresholdBuild: f.Build,
 		lifecycle.ThresholdReview: f.Review, lifecycle.ThresholdQA: f.QA,
 	}
+	out := lifecycle.Thresholds{}
+	for _, k := range lifecycle.ThresholdKinds {
+		v := raw[k]
+		n, isInt := v.(int64)
+		switch {
+		case v == nil:
+		case isInt && n >= 1:
+			out[k] = int(n)
+		case v == lifecycle.ThresholdOff:
+			out[k] = 0
+		default:
+			return nil, fmt.Errorf("thresholds.%s must be a whole number of 1 or more, or %q", k, lifecycle.ThresholdOff)
+		}
+	}
+	return out, nil
 }
 
 // defaultThresholds apply to each kind that [thresholds] does not set.
 // projects and qa have none.
 var defaultThresholds = lifecycle.Thresholds{lifecycle.ThresholdBuild: 5, lifecycle.ThresholdReview: 3}
-
-func (f thresholdsFile) check() error {
-	for _, k := range lifecycle.ThresholdKinds {
-		if v := f.values()[k]; v != nil && *v < 1 {
-			return fmt.Errorf("thresholds.%s must be at least 1", k)
-		}
-	}
-	return nil
-}
 
 func parseMaxWait(s string) (time.Duration, error) {
 	d, err := time.ParseDuration(s)
@@ -419,14 +428,12 @@ func (g *Global) ReviewQueues() []ReviewQueue {
 }
 
 // Thresholds is the threshold of each kind of work: each key of
-// [thresholds], else its default (PROD-LIFE-003).
+// [thresholds], else its default (PROD-LIFE-003). A key of "off" is 0, so it
+// has no threshold, whatever its default (PROD-LIFE-024).
 func (g *Global) Thresholds() lifecycle.Thresholds {
 	out := maps.Clone(defaultThresholds)
-	for k, v := range g.file.Thresholds.values() {
-		if v != nil {
-			out[k] = *v
-		}
-	}
+	set, _ := g.file.Thresholds.values() // the load refuses a bad value
+	maps.Copy(out, set)
 	return out
 }
 
@@ -521,7 +528,7 @@ func parseGlobal(globalPath, data string) (*Global, error) {
 	if err := validateReview(g.file.Review.Queues); err != nil {
 		return nil, fmt.Errorf("%s: %w", globalPath, err)
 	}
-	if err := g.file.Thresholds.check(); err != nil {
+	if _, err := g.file.Thresholds.values(); err != nil {
 		return nil, fmt.Errorf("%s: %w", globalPath, err)
 	}
 	if err := g.file.QA.checkTop(); err != nil {

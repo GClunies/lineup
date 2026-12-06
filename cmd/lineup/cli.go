@@ -629,10 +629,11 @@ func thresholdCounts(v scheduler.BoardView) string {
 }
 
 // cmdThreshold prints the count and the threshold of each kind of work, one
-// line each. With a kind and n, it writes the threshold to [thresholds] in
-// the config file, then gives it to the running Scheduler.
+// line each. With a kind and n, or off, it writes the threshold to
+// [thresholds] in the config file, then gives it to the running Scheduler
+// (PROD-LIFE-024).
 func cmdThreshold(c scheduler.Client, args []string, out io.Writer) error {
-	const use = "lineup threshold [<kind> <n>], where kind is projects, build, review, or qa, and n is at least 1"
+	const use = "lineup threshold [<kind> <n>], where kind is projects, build, review, or qa, and n is at least 1, or off"
 	switch len(args) {
 	case 0:
 		var v scheduler.BoardView
@@ -648,25 +649,28 @@ func cmdThreshold(c scheduler.Client, args []string, out io.Writer) error {
 		return fmt.Errorf("%w: %s", errUsage, use)
 	}
 	k, kerr := lifecycle.ParseThresholdKind(args[0])
-	n, nerr := strconv.Atoi(args[1])
-	if kerr != nil || nerr != nil || n < 1 {
+	n, nerr := lifecycle.ParseThreshold(args[1])
+	if kerr != nil || nerr != nil {
 		return fmt.Errorf("%w: %s", errUsage, use)
 	}
 	f, err := config.ReadFile(configPath())
 	if err != nil {
 		return err
 	}
-	value := strconv.Itoa(n)
+	value, done := strconv.Itoa(n), fmt.Sprintf("Set the %s threshold to %d", k, n)
+	if n == 0 {
+		value, done = strconv.Quote(lifecycle.ThresholdOff), fmt.Sprintf("Turned off the %s threshold", k)
+	}
 	if err := f.Apply(config.Edit{Level: config.LevelTop, Path: "thresholds." + string(k), Value: &value}); err != nil {
 		return err
 	}
-	switch err := c.Do(scheduler.Request{Op: "threshold", Key: string(k), N: n}, nil); {
+	switch err := c.Do(scheduler.Request{Op: "threshold", Key: string(k), Value: args[1]}, nil); {
 	case errors.Is(err, scheduler.ErrNotRunning):
-		fmt.Fprintf(out, "Set the %s threshold to %d in %s. The Scheduler is not running, so it takes the value at its next start.\n", k, n, f.Path)
+		fmt.Fprintf(out, "%s in %s. The Scheduler is not running, so it takes the value at its next start.\n", done, f.Path)
 	case err != nil:
 		return err
 	default:
-		fmt.Fprintf(out, "Set the %s threshold to %d.\n", k, n)
+		fmt.Fprintf(out, "%s.\n", done)
 	}
 	return nil
 }

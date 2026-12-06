@@ -223,7 +223,7 @@ _Avoid_: One-shot, clean merge
 ### Capacity
 
 **Threshold**:
-A count of the work that the user holds at once, past which lineup asks before a start: `projects`, `build`, `review`, or `qa`. A threshold never blocks a start that the user confirms. A start of lineup's own waits at it for the user's yes.
+A count of the work that the user holds at once, past which lineup asks before a start: `projects`, `build`, `review`, or `qa`. A threshold never blocks a start that the user confirms. A start of lineup's own waits at it for the user's yes. A threshold can be `off`, and then lineup still counts the work but never asks before a start or holds a start back.
 _Avoid_: WIP cap, slots, limit, concurrency limit
 
 **Stage group word**:

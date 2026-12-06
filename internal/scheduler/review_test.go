@@ -703,8 +703,8 @@ func TestRecoveryWithNoTabWhileReviewingFlagsTheTask(t *testing.T) {
 // with the user's yes (PROD-REVIEW-004).
 func TestALineupReviewPastTheReviewThresholdStartsOnlyWithAYes(t *testing.T) {
 	h := newHarness(t, filepath.Join(t.TempDir(), "state.db"), nil)
-	h.do(Request{Op: "threshold", Key: "build", N: 1})
-	h.do(Request{Op: "threshold", Key: "review", N: 1})
+	h.do(Request{Op: "threshold", Key: "build", Value: "1"})
+	h.do(Request{Op: "threshold", Key: "review", Value: "1"})
 	h.do(Request{Op: "add", Issue: "ENG-1"})
 	h.gh.setReview(openPR(7, "h1"))
 	h.gh.setReview(openPR(8, "h8"))
