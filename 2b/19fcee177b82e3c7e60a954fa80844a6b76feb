@@ -1,0 +1,37 @@
+internal/harness/claude/lead-linear.md
+  s_168d3524e45df9::t_bd5dd469d53463 1-32
+cmd/lineup/lead_test.go
+  s_168d3524e45df9::t_5057b6eac14779 124-153
+internal/harness/claude/claude_test.go
+  s_168d3524e45df9::t_361bb77e58a8c6 180,185,317,328,340,361,366,610,734-737
+  s_168d3524e45df9::t_17931fd42adf52 722-725
+internal/harness/claude/lead-github.md
+  s_168d3524e45df9::t_c96aad1bffbbbd 1-42
+internal/harness/claude/lead.md
+  s_168d3524e45df9::t_b98f272afe8c88 3,8,17,21,27,38,42
+cmd/lineup/wire.go
+  s_168d3524e45df9::t_adc91be9745ace 400-404
+  s_168d3524e45df9::t_2eb6b98f3afd80 388-392
+internal/harness/claude/lead.go
+  s_168d3524e45df9::t_0e819c25e20f04 6,12-13,18-19,21-22,24-98,100-110,117,119,121,123-125,127,132,134-135,145-146,163
+internal/harness/claude/claude.go
+  s_168d3524e45df9::t_7073e904dc5075 220-224,250
+internal/harness/claude/lead_test.go
+  s_168d3524e45df9::t_07dbc2071af4d0 21-30,36-57,59-73,75-80,85-88,90-92,113-138,144-147,153-161
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "2b19fcee177b82e3c7e60a954fa80844a6b76feb",
+  "prompts": {},
+  "sessions": {
+    "s_168d3524e45df9": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c48492d5-1d2d-47c0-8f6e-16ff1bef8c68",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
