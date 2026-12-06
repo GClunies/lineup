@@ -72,4 +72,8 @@ The Repos of a Linear Project are the Repos whose `teams` holds a team of the Pr
 
 ## PROD-PROJ-018: Shaping ends when the Brief and the split are in the Tracker
 
-When the Lead stops in Shaping, lineup reads its Project. If the overview holds each heading of the Brief, in order, and the Project holds one or more Issues, the Lead moves to Split ready. Else the Lead gets the flag `stopped`, and the user's reply in its tab clears it.
+When the Lead stops in Shaping, lineup reads its Project. If the Brief holds each of its headings, in order, and the Project holds one or more Issues, the Lead moves to Split ready. Else the Lead gets the flag `stopped`, and the user's reply in its tab clears it.
+
+## PROD-PROJ-019: A Project ref names its Tracker
+
+`lineup shape` and `lineup run` take a Project by its name, its ID, or its URL. A GitHub Project URL, for example `https://github.com/users/<login>/projects/<n>`, names a GitHub Project, and a Linear Project URL names a Linear Project. A name names the Linear Project or the GitHub Project of the user's own account with that name, with case ignored. A GitHub Project of an organization takes its URL. If more than one Project has the name, the command changes nothing and lists their URLs.

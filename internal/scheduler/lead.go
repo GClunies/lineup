@@ -121,8 +121,8 @@ func (s *Scheduler) setupLead(ctx context.Context, r Record) bool {
 }
 
 // shaped reads the Lead's Project and reports whether the contract output of
-// Shaping is in the Tracker: an overview with each heading of the Brief in
-// order, and one or more Issues (PROD-PROJ-018). Only a lane calls it.
+// Shaping is in the Tracker: a Brief with each of its headings in order, and
+// one or more Issues (PROD-PROJ-018). Only a lane calls it.
 func (s *Scheduler) shaped(ctx context.Context, p Project) (bool, error) {
 	cur, err := s.d.Tracker.Project(ctx, p.Kind, p.ID)
 	if err != nil {

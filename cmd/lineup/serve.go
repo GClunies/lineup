@@ -106,7 +106,7 @@ func serve() error {
 	lin := &trackerPort{cfg: cfg}
 	tracker := trackerMux{kinds: map[string]issueTracker{
 		scheduler.KindLinear: lin,
-		scheduler.KindGitHub: githubTracker{c: gh.c, labels: cfg.GitHubLabels()},
+		scheduler.KindGitHub: githubTracker{c: gh.c, labels: cfg.GitHubLabels(), stateDir: stateDir()},
 		scheduler.KindLocal:  localTracker{s: local},
 	}, prefixes: cfg.Prefixes(), fixTracker: cfg.FixTracker}
 	s, err := scheduler.New(scheduler.Deps{

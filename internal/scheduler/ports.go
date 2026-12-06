@@ -380,7 +380,8 @@ type Tracker interface {
 	// or else the Local Tracker (PROD-QA-011).
 	CreateFix(ctx context.Context, build *Issue, repo, title, description string) (Issue, error)
 	// Project reads the Project that ref names, with its Brief and its
-	// Issues. ref is a name, an ID, or a URL. An empty kind is Linear.
+	// Issues. ref is a name, an ID, or a URL. With an empty kind, the ref
+	// names the Tracker (ARCH-TRACK-007).
 	Project(ctx context.Context, kind, ref string) (Project, error)
 	// CompleteProject marks the Project completed (PROD-PROJ-014).
 	CompleteProject(ctx context.Context, p Project) error

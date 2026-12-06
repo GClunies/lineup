@@ -544,38 +544,108 @@ func (m trackerMux) CreateFix(ctx context.Context, build *scheduler.Issue, repo,
 }
 
 // projectTracker is a Tracker with Projects that lineup can shape and run.
+// The error of Project wraps the ErrNoProject of the Tracker's package when
+// the Tracker holds no Project of the ref, and it is an offError when the
+// Projects of the Tracker are off.
 type projectTracker interface {
 	Project(ctx context.Context, ref string) (scheduler.Project, error)
 	CompleteProject(ctx context.Context, p scheduler.Project) error
 }
 
-// projects is the Tracker of kind, Linear when kind is empty, when it has
-// Projects. Only a Linear Project can be shaped now (PROD-PROJ-001).
-func (m trackerMux) projects(kind string) (projectTracker, string, error) {
-	kind = cmp.Or(kind, scheduler.KindLinear)
+// offError is the error of a Tracker whose Projects are off: Linear with no
+// signed-in workspace, and GitHub before it is a Tracker or while gh lacks
+// the project scope (ARCH-TRACK-007).
+type offError struct{ error }
+
+// projectKinds are the Trackers with Projects, in the order that a Project
+// ref with no Kind asks them.
+var projectKinds = []string{scheduler.KindLinear, scheduler.KindGitHub}
+
+// projects is the Tracker of kind, when it has Projects. The Local Tracker
+// has none (PROD-PROJ-001).
+func (m trackerMux) projects(kind string) (projectTracker, error) {
 	t, err := m.of(kind)
 	if err != nil {
-		return nil, kind, err
+		return nil, err
 	}
 	pt, ok := t.(projectTracker)
 	if !ok {
-		return nil, kind, fmt.Errorf("lineup shapes only a Linear Project now, not a %s Project", cmp.Or(trackerNames[kind], kind))
+		return nil, fmt.Errorf("the %s Tracker has no Projects", cmp.Or(trackerNames[kind], kind))
 	}
-	return pt, kind, nil
+	return pt, nil
 }
 
+// projectKind is the Tracker that the form of a Project ref names: a GitHub
+// Project URL or node ID names GitHub, and a Linear Project URL names
+// Linear. A name, or the ID of a Linear Project, names none (ARCH-TRACK-007).
+func projectKind(ref string) string {
+	if _, ok := github.ParseProjectURL(ref); ok || github.IsProjectID(ref) {
+		return scheduler.KindGitHub
+	}
+	if _, _, ok := linear.ParseProjectURL(ref); ok {
+		return scheduler.KindLinear
+	}
+	return ""
+}
+
+// noMatch reports whether the error of a Tracker only says that it has no
+// Project of the ref, or that its Projects are off.
+func noMatch(err error) bool {
+	var off offError
+	return errors.As(err, &off) || errors.Is(err, linear.ErrNoProject) || errors.Is(err, github.ErrNoProject)
+}
+
+// Project reads the Project that ref names in the Tracker of kind. With no
+// kind, the form of ref names the Tracker, else each Tracker with Projects
+// reads ref, and exactly one match wins. A match in more than one Tracker,
+// and an error other than no match, fails the read. With no match, the
+// error joins the error of each Tracker (PROD-PROJ-019, ARCH-TRACK-007).
 func (m trackerMux) Project(ctx context.Context, kind, ref string) (scheduler.Project, error) {
-	pt, kind, err := m.projects(kind)
-	if err != nil {
-		return scheduler.Project{}, err
+	if kind == "" {
+		kind = projectKind(ref)
 	}
-	p, err := pt.Project(ctx, ref)
-	p.Kind = kind
-	return p, err
+	if kind != "" {
+		pt, err := m.projects(kind)
+		if err != nil {
+			return scheduler.Project{}, err
+		}
+		p, err := pt.Project(ctx, ref)
+		p.Kind = kind
+		return p, err
+	}
+	var found []scheduler.Project
+	var errs []error
+	failed := false
+	for _, kind := range projectKinds {
+		pt, err := m.projects(kind)
+		if err != nil {
+			continue
+		}
+		p, err := pt.Project(ctx, ref)
+		if err != nil {
+			errs, failed = append(errs, err), failed || !noMatch(err)
+			continue
+		}
+		p.Kind = kind
+		found = append(found, p)
+	}
+	switch {
+	case len(found) > 1:
+		urls := make([]string, len(found))
+		for i, p := range found {
+			urls[i] = p.URL
+		}
+		return scheduler.Project{}, fmt.Errorf("%d Projects are named %q, so pass the URL of one: %s", len(found), ref, strings.Join(urls, ", "))
+	case len(found) == 0 || failed:
+		return scheduler.Project{}, errors.Join(errs...)
+	}
+	return found[0], nil
 }
 
+// CompleteProject marks the Project completed in its own Tracker
+// (PROD-PROJ-014).
 func (m trackerMux) CompleteProject(ctx context.Context, p scheduler.Project) error {
-	pt, _, err := m.projects(p.Kind)
+	pt, err := m.projects(p.Kind)
 	if err != nil {
 		return err
 	}
@@ -585,13 +655,17 @@ func (m trackerMux) CompleteProject(ctx context.Context, p scheduler.Project) er
 type trackerPort struct{ cfg *config.Global }
 
 // Project finds the Linear Project that ref names in the signed-in
-// workspaces. Its overview is the Brief (PROD-PROJ-003).
+// workspaces. Its overview is the Brief (PROD-PROJ-003). With no signed-in
+// workspace, the Projects of Linear are off.
 func (p *trackerPort) Project(ctx context.Context, ref string) (scheduler.Project, error) {
 	wss, err := linear.Workspaces()
 	if err != nil {
 		return scheduler.Project{}, err
 	}
 	ws, d, err := linear.FindProject(ctx, wss, ref)
+	if errors.Is(err, linear.ErrNotSignedIn) {
+		return scheduler.Project{}, offError{err}
+	}
 	if err != nil {
 		return scheduler.Project{}, err
 	}
@@ -781,11 +855,61 @@ func (p *trackerPort) fixTeam(ctx context.Context, build *scheduler.Issue, repo 
 	return nil, linear.Workspace{}, linear.NewIssue{}, err
 }
 
-// githubTracker reaches GitHub Issues through gh. labels maps a lifecycle
-// event to the label it sets.
+// githubTracker reaches GitHub Issues and GitHub Projects through gh. labels
+// maps a lifecycle event to the label it sets. stateDir holds the record
+// that makes GitHub a Tracker (PROD-TRACK-003).
 type githubTracker struct {
-	c      *github.Client
-	labels map[string]string
+	c        *github.Client
+	labels   map[string]string
+	stateDir string
+}
+
+// Project reads the GitHub Project that ref names. Its readme is the Brief
+// (PROD-PROJ-003). Its Projects are off until GitHub is a Tracker, and while
+// gh lacks the project scope, lineup shapes no GitHub Project
+// (PROD-TRACK-003, PROD-PROJ-004).
+func (g githubTracker) Project(ctx context.Context, ref string) (scheduler.Project, error) {
+	_, on, err := github.TrackerLogin(g.stateDir)
+	if err != nil {
+		return scheduler.Project{}, err
+	}
+	if !on {
+		return scheduler.Project{}, offError{errors.New("GitHub is not a Tracker: run `lineup login github`")}
+	}
+	if err := g.c.ProjectScope(ctx); err != nil {
+		return scheduler.Project{}, offError{err}
+	}
+	p, err := g.c.Project(ctx, ref)
+	if err != nil {
+		return scheduler.Project{}, err
+	}
+	out := scheduler.Project{Kind: scheduler.KindGitHub, ID: p.ID, Name: p.Title, URL: p.URL, Repos: p.Repos, Brief: p.Readme}
+	for _, is := range p.Issues {
+		pi := scheduler.ProjectIssue{Identifier: is.ID, State: githubState(is.Dependency)}
+		for _, b := range is.BlockedBy {
+			pi.BlockedBy = append(pi.BlockedBy, scheduler.Dependency{Identifier: b.ID, State: githubState(b)})
+		}
+		out.Issues = append(out.Issues, pi)
+	}
+	return out, nil
+}
+
+// githubState maps the state of a GitHub Issue to the state that a run
+// reads. An Issue closed as not planned or as a duplicate ends with no
+// merge, as a canceled Issue does (PROD-PROJ-007).
+func githubState(is github.Dependency) scheduler.IssueState {
+	switch {
+	case is.State != "CLOSED":
+		return scheduler.IssueOpen
+	case is.Reason == "NOT_PLANNED" || is.Reason == "DUPLICATE":
+		return scheduler.IssueCanceled
+	}
+	return scheduler.IssueCompleted
+}
+
+// CompleteProject closes the GitHub Project (PROD-PROJ-014).
+func (g githubTracker) CompleteProject(ctx context.Context, p scheduler.Project) error {
+	return g.c.CloseProject(ctx, p.ID)
 }
 
 func (g githubTracker) Lookup(ctx context.Context, identifier string) (scheduler.Issue, error) {

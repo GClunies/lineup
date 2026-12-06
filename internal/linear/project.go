@@ -43,6 +43,9 @@ type Blocker struct {
 	State      string
 }
 
+// ErrNoProject is the error of a ref that names no Linear Project.
+var ErrNoProject = errors.New("no Linear Project")
+
 // projectIssues is the most Issues that a Project read takes. A Project
 // with more is an error, so that a run never misses an Issue. Linear refuses
 // a query whose complexity passes 10000, and 100 Issues with 20 relations
@@ -125,7 +128,7 @@ func (c *Client) Project(ctx context.Context, id string) (ProjectDetail, error) 
 		return ProjectDetail{}, err
 	}
 	if res.Project == nil {
-		return ProjectDetail{}, fmt.Errorf("no Linear Project has the ID %s", id)
+		return ProjectDetail{}, fmt.Errorf("%w has the ID %s", ErrNoProject, id)
 	}
 	return res.Project.detail()
 }
@@ -209,10 +212,11 @@ func ParseProjectURL(ref string) (urlKey, slugID string, ok bool) {
 
 // FindProject finds the Project that ref names in one of the workspaces: by
 // its URL, by its ID or slug ID, or by its name with case ignored. A name
-// that more than one Project has is an error that lists them.
+// that more than one Project has is an error that lists them. With no
+// workspace, the error wraps ErrNotSignedIn, and with no match, ErrNoProject.
 func FindProject(ctx context.Context, wss []Workspace, ref string) (Workspace, ProjectDetail, error) {
 	if len(wss) == 0 {
-		return Workspace{}, ProjectDetail{}, errors.New("not signed in to Linear: run `lineup login`")
+		return Workspace{}, ProjectDetail{}, fmt.Errorf("%w to Linear: run `lineup login`", ErrNotSignedIn)
 	}
 	if key, slug, ok := ParseProjectURL(ref); ok {
 		for _, ws := range wss {
@@ -263,5 +267,5 @@ func FindProject(ctx context.Context, wss []Workspace, ref string) (Workspace, P
 	case len(errs) > 0:
 		return Workspace{}, ProjectDetail{}, fmt.Errorf("project %q: %w", ref, errors.Join(errs...))
 	}
-	return Workspace{}, ProjectDetail{}, fmt.Errorf("no Linear Project is named %q", ref)
+	return Workspace{}, ProjectDetail{}, fmt.Errorf("%w is named %q", ErrNoProject, ref)
 }
