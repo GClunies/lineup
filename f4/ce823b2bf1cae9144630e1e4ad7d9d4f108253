@@ -1,0 +1,21 @@
+internal/brief/brief.go
+  s_2552b0fb10f41b::t_45499ac59d0d01 30-52
+internal/brief/brief_test.go
+  s_2552b0fb10f41b::t_e3869393125eaf 18-38
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "f4ce823b2bf1cae9144630e1e4ad7d9d4f108253",
+  "prompts": {},
+  "sessions": {
+    "s_2552b0fb10f41b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "def20fa8-1f13-4dea-8b2f-810bc90ba1be",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
