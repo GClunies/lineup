@@ -253,7 +253,8 @@ func (s *Scheduler) plan(lead string, p Project, qaOn map[string]bool) runPlan {
 // qaEnded reports whether the QA of the Issue's build Task ended: its QA
 // Task is Done, or the Task gets none. A merge in a Repo with QA on adds
 // the QA Task on its lane, so a merged PR with no QA Task yet waits for it.
-// Only the loop calls it.
+// A merge after the step read qaOn leaves its Repo out of qaOn, so its QA
+// waits for the next step. Only the loop calls it.
 func (s *Scheduler) qaEnded(issue string, qaOn map[string]bool) bool {
 	r, ok := s.recs[issue]
 	if !ok || !r.mergedBuild() {
@@ -262,7 +263,11 @@ func (s *Scheduler) qaEnded(issue string, qaOn map[string]bool) bool {
 	if q, ok := s.recs[qaPrefix+r.ID]; ok {
 		return q.Stage == lifecycle.Done
 	}
-	return r.PR == nil || !qaOn[r.Repo]
+	if r.PR == nil {
+		return true
+	}
+	on, read := qaOn[r.Repo]
+	return read && !on
 }
 
 // qaOn reads whether QA is on for each Repo that holds a merged build Task
