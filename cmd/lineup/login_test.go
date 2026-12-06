@@ -37,6 +37,40 @@ func TestLoginGitHubRecordsTheTracker(t *testing.T) {
 	}
 }
 
+// lineup login github tells the user to add the project scope when gh lacks
+// it, and the sign-in still holds, because GitHub Issues work without it
+// (PROD-PROJ-004).
+func TestLoginGitHubChecksTheProjectScope(t *testing.T) {
+	gh := func(scopes string) *github.Client {
+		return fakeGHUser(t, `case "$*" in
+"api -i user") printf 'HTTP/2.0 200 OK\r\nX-Oauth-Scopes: `+scopes+`\r\n\r\n{}\n' ;;
+*) echo octo ;;
+esac`)
+	}
+	const hint = "run `gh auth refresh -s project`"
+	for _, c := range []struct {
+		name string
+		gh   *github.Client
+		hint bool
+	}{
+		{"with the scope", gh("gist, project, repo"), false},
+		{"without the scope", gh("gist, read:project, repo"), true},
+		{"a failed scope read", fakeGHUser(t, `case "$*" in "api -i user") echo 'HTTP 502' >&2; exit 1 ;; *) echo octo ;; esac`), true},
+	} {
+		dir := t.TempDir()
+		var out bytes.Buffer
+		if err := loginGitHub(context.Background(), c.gh, dir, &out); err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		if login, on, _ := github.TrackerLogin(dir); !on || login != "octo" {
+			t.Errorf("%s: on=%v login=%q", c.name, on, login)
+		}
+		if !strings.HasPrefix(out.String(), "GitHub is a Tracker for octo\n") || strings.Contains(out.String(), hint) != c.hint {
+			t.Errorf("%s: out %q, want the hint %v", c.name, out.String(), c.hint)
+		}
+	}
+}
+
 func TestLoginNamesTheTrackerForms(t *testing.T) {
 	err := login([]string{"acme"}, strings.NewReader(""), &bytes.Buffer{})
 	if err == nil || !strings.Contains(err.Error(), "lineup login linear [workspace]") {
