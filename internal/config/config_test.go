@@ -750,12 +750,25 @@ func TestEachThresholdTakesItsKeyElseItsDefault(t *testing.T) {
 		t.Errorf("thresholds = %v, want %v", got, want)
 	}
 	for text, msg := range map[string]string{
-		"[thresholds]\nreview = 0\n": "thresholds.review must be at least 1",
-		"[thresholds]\nlead = 2\n":   "unknown keys: thresholds.lead",
+		"[thresholds]\nreview = 0\n":    `thresholds.review must be a whole number of 1 or more, or "off"`,
+		"[thresholds]\nqa = \"Off\"\n":  `thresholds.qa must be a whole number of 1 or more, or "off"`,
+		"[thresholds]\nbuild = \"6\"\n": `thresholds.build must be a whole number of 1 or more, or "off"`,
+		"[thresholds]\nbuild = 2.5\n":   `thresholds.build must be a whole number of 1 or more, or "off"`,
+		"[thresholds]\nlead = 2\n":      "unknown keys: thresholds.lead",
 	} {
 		if err := loadErr(t, text); err == nil || !strings.HasSuffix(err.Error(), msg) {
 			t.Errorf("%q: err = %v, want %q", text, err, msg)
 		}
+	}
+}
+
+// PROD-LIFE-024: "off" turns one threshold off, also one with a default,
+// and the other kinds keep their values.
+func TestAThresholdOfOffIsNoThreshold(t *testing.T) {
+	g := load(t, "[thresholds]\nbuild = \"off\"\nqa = \"off\"\nprojects = 2\n")
+	want := lifecycle.Thresholds{lifecycle.ThresholdProjects: 2, lifecycle.ThresholdBuild: 0, lifecycle.ThresholdReview: 3, lifecycle.ThresholdQA: 0}
+	if got := g.Thresholds(); !reflect.DeepEqual(got, want) {
+		t.Errorf("thresholds = %v, want %v", got, want)
 	}
 }
 

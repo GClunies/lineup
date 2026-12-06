@@ -152,6 +152,7 @@ func TestEncodeWritesTheTOMLOfEachType(t *testing.T) {
 	}
 	for _, c := range []struct{ path, in, want string }{
 		{"thresholds.build", " 7 ", "7"},
+		{"thresholds.review", "off", `"off"`},
 		{"poll_interval", "1m", `"1m"`},
 		{"local_tracker", "true", "true"},
 		{"landing_bar.checks", "all", `"all"`},
@@ -164,7 +165,7 @@ func TestEncodeWritesTheTOMLOfEachType(t *testing.T) {
 		}
 	}
 	for _, c := range []struct{ path, in string }{
-		{"thresholds.build", "five"}, {"local_tracker", "yes"}, {"roots", "a,,b"}, {"review.queues.<field>", "x"},
+		{"thresholds.build", "five"}, {"thresholds.build", "Off"}, {"budgets.ci_debug", "off"}, {"local_tracker", "yes"}, {"roots", "a,,b"}, {"review.queues.<field>", "x"},
 	} {
 		if got, err := key(c.path).Encode(c.in); err == nil {
 			t.Errorf("%s: Encode(%q) = %s, want an error", c.path, c.in, got)
