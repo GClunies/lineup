@@ -85,10 +85,15 @@ const usage = `usage: lineup [command]
   lineup decide <task> <choice> ["<text>"]
                                do one of those choices, for example lineup decide ENG-34 close
   lineup steer <task> "<text>" type text into the Task's Worker
-  lineup ask <task> "<question>"
-                               a Worker's question for the user, on the Task's row
+  lineup ask [--about <task>] <task> "<question>"
+                               a Worker's question, on the Task's row. A build Task's
+                               question goes to the Lead of its running Project first.
+                               --about names the Worker that a Lead's question is about
   lineup ask --drafts <n> <task>
                                a Responding Worker's Draft replies wait for the user
+  lineup answer <task> --cite "<heading>" "<text>"
+                               a Lead's answer to its Worker, from the heading of the
+                               Brief that holds it
   lineup statusline            print this Worker's Task, Stage, and Project, for its status
                                line; nothing outside a Worker
   lineup qa <task> wait <when> "<reason>"
