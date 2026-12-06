@@ -41,3 +41,7 @@ Configure lineup… in Rex's palette opens `lineup config` in a new tab of the s
 ## PROD-PALETTE-010: Close This Task closes the Task of the palette's tab
 
 Close This Task in Rex's palette asks again, then closes the Task of the tab where the user opened the palette, as `lineup close` with no Task ID does.
+
+## PROD-PALETTE-011: Lineup Here… opens the actions of the tab in focus
+
+In the tab of a Task, Lineup Here… in Rex's palette lists the actions of that Task, each with a letter. They are m Merge the PR, s Tell the Worker, r Run a Stage again, o Open the PR or the Issue, and x Close the Task. Each action shows only when it applies, and m, o, and x apply as on the Board. In the `my-lineup` tab or another tab of no Task, it opens What Needs Me…. The user binds one key to `lineup_here`. `lineup here` lists the same actions.
