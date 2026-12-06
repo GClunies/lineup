@@ -1,0 +1,29 @@
+internal/scheduler/lead.go
+  s_168d3524e45df9::t_653f826521646f 44-48,53-60,62-64
+  s_168d3524e45df9::t_fdc4517b16aae3 22-25
+internal/scheduler/ports.go
+  s_168d3524e45df9::t_96a3b739440d9c 320-323,328-340
+docs/product-intent/projects.md
+  s_168d3524e45df9::t_dcff09e9bff4f2 69,71
+internal/scheduler/lead_test.go
+  s_168d3524e45df9::t_450bc856d953aa 108-137
+internal/scheduler/scheduler_test.go
+  s_168d3524e45df9::t_b45f9b561dc621 777,783
+  s_168d3524e45df9::t_e2c60c588884c0 843-846
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "3f637a2d3cf25ecd466b82a6482bd3c122a7549a",
+  "prompts": {},
+  "sessions": {
+    "s_168d3524e45df9": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c48492d5-1d2d-47c0-8f6e-16ff1bef8c68",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}

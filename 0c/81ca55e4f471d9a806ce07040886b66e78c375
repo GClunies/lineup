@@ -1,0 +1,21 @@
+cmd/lineup/serve.go
+  s_168d3524e45df9::t_2261b9ab317350 192-193,203-205
+cmd/lineup/login_test.go
+  s_168d3524e45df9::t_cb9516e47b3237 40-73
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "0c81ca55e4f471d9a806ce07040886b66e78c375",
+  "prompts": {},
+  "sessions": {
+    "s_168d3524e45df9": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c48492d5-1d2d-47c0-8f6e-16ff1bef8c68",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
