@@ -133,3 +133,7 @@ If the marked Issues take the `build` count past its threshold, the Board asks o
 ## PROD-BOARD-033: The Repo picker opens for an Issue with no Repo mapping
 
 After the skill picker, an Issue with no Repo mapping opens the Repo picker for that Issue only, before its add. It lists each Repo of the row's Tracker, or only the Repos that the Issue fits when it fits more than one. With several such marked Issues, the Repo picker opens for each in turn, and `esc` skips only that Issue.
+
+## PROD-BOARD-034: The arrow keys step the Board through one Repo or Project
+
+The right and left arrow keys step the Board scope forward and back: all, then each Repo with a row on the Board, in name order. In the Project view, they step through each Project with a row. While the scope names a Repo or a Project, only its Task rows and Issue rows show, and each heading counts only those rows. The header names the scope, as in `scope: lineup`. The filter works inside the scope. A capture of a local Issue sets the scope to all. Otherwise each view keeps its scope until the user changes it or quits.

@@ -49,7 +49,7 @@ type Request struct {
 	// Stats is what a stats op counts.
 	Stats *StatsQuery `json:"stats,omitempty"`
 	// Block and Dir are the Rex block and the folder of a statusline call,
-	// or of a close with no Task (PROD-TABS-021).
+	// of a here call, or of a close with no Task (PROD-TABS-021).
 	Block string `json:"block,omitempty"`
 	Dir   string `json:"dir,omitempty"`
 }
@@ -246,6 +246,18 @@ func (s *Scheduler) Handle(ctx context.Context, req Request) (any, error) {
 			}
 		}
 		return s.closeTask(ctx, id)
+	case "here":
+		// The Task of the tab or the folder, or null when no Task has them
+		// (PROD-PALETTE-011).
+		id, err := s.here(ctx, req.Block, req.Dir)
+		if errors.Is(err, errNoTaskHere) {
+			return nil, nil
+		}
+		if err != nil {
+			return nil, err
+		}
+		var v TaskView
+		return &v, s.with(id, func(r *Record) error { v = r.view(); return nil })
 	case "archive":
 		return nil, s.with(req.Task, func(r *Record) error {
 			if r.Stage != lifecycle.Done {
@@ -411,6 +423,9 @@ func (s *Scheduler) closeTask(ctx context.Context, id string) (string, error) {
 	return r.worktreeNote(), nil
 }
 
+// errNoTaskHere is the error of here when no Task has the tab or the folder.
+var errNoTaskHere = errors.New("no Task has this tab or this folder: run lineup close <task>")
+
 // here is the ID of the Task whose tab holds block, else of the one Task
 // whose worktree holds dir (PROD-TABS-021). Rex names the tab outside the
 // loop (ARCH-CORE-008). If Rex cannot name it, dir alone decides.
@@ -419,7 +434,7 @@ func (s *Scheduler) here(ctx context.Context, block, dir string) (string, error)
 	if block != "" {
 		var err error
 		if window, err = s.d.Rex.WindowOf(ctx, block); err != nil {
-			s.d.Log.Warn("close with no Task", "block", block, "err", err)
+			s.d.Log.Warn("the tab of a block", "block", block, "err", err)
 		}
 	}
 	var tab string
@@ -442,7 +457,7 @@ func (s *Scheduler) here(ctx context.Context, block, dir string) (string, error)
 	case len(held) > 1:
 		return "", fmt.Errorf("more than one Task has this folder: run lineup close <task> with one of %s", strings.Join(held, ", "))
 	}
-	return "", errors.New("no Task has this tab or this folder: run lineup close <task>")
+	return "", errNoTaskHere
 }
 
 func (s *Scheduler) signal(id string, sig lifecycle.Signal) error {

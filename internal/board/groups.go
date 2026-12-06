@@ -200,26 +200,17 @@ func (m Model) projectPlacement(tasks placement) placement {
 		w           word
 		lead        bool
 	}
-	names := m.mine.projectNames()
+	projects := m.scopeKeys(viewProject)
 	of := map[string]row{}
 	for _, t := range m.tasks {
-		project := cmp.Or(t.Project, names[t.ID])
-		// A QA Task's ID is QA- and its build Task's ID.
-		if build, ok := strings.CutPrefix(t.ID, "QA-"); ok && t.Kind == lifecycle.KindQA {
-			project = cmp.Or(project, names[build])
-		}
-		of[t.ID] = row{t.ID, project, taskWord(t), t.Kind == lifecycle.KindLead}
+		of[t.ID] = row{t.ID, projects[t.ID], taskWord(t), t.Kind == lifecycle.KindLead}
 	}
 	for _, r := range m.issues {
-		var project string
-		if r.lin != nil && r.lin.Project != nil {
-			project = r.lin.Project.Name
-		}
-		of[r.ID] = row{r.ID, project, issueWord(r), false}
+		of[r.ID] = row{r.ID, projects[r.ID], issueWord(r), false}
 	}
 	var rows []row
 	for _, g := range tasks.order {
-		if m.query() == "" && m.lay.hidden[g] {
+		if !m.listed(g) {
 			continue
 		}
 		for _, id := range tasks.rows[g] {
@@ -239,8 +230,7 @@ func (m Model) projectPlacement(tasks placement) placement {
 		}
 	}
 	p.order = slices.SortedFunc(maps.Keys(p.rows), func(a, b string) int {
-		return cmp.Or(cmp.Compare(last(a == noProject), last(b == noProject)), cmp.Compare(needs[b], needs[a]),
-			cmp.Compare(strings.ToLower(a), strings.ToLower(b)), strings.Compare(a, b))
+		return cmp.Or(cmp.Compare(last(a == noProject), last(b == noProject)), cmp.Compare(needs[b], needs[a]), byName(a, b))
 	})
 	return p
 }
@@ -251,6 +241,12 @@ func last(b bool) int {
 		return 1
 	}
 	return 0
+}
+
+// byName orders names in any case, and then by case, so that the order is
+// total.
+func byName(a, b string) int {
+	return cmp.Or(cmp.Compare(strings.ToLower(a), strings.ToLower(b)), strings.Compare(a, b))
 }
 
 // rank is the place of group g in the order.

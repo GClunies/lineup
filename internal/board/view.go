@@ -92,12 +92,16 @@ func windowStart(lines []string, h int) int {
 func windowAt(sel, n, h int) int { return max(min(sel-h/2, n-h), 0) }
 
 // header shows lineup, the name of the view, and the alerts at the left, and
-// the live state at the right (PROD-BOARD-001). The live state ends with the
-// count of each kind that has a threshold, pink past the threshold. A narrow
-// header drops the other live items from the start, and it always keeps the
-// counts (PROD-BOARD-009).
+// the live state at the right (PROD-BOARD-001). While the view has a scope,
+// the scope follows the name of the view (PROD-BOARD-034). The live state
+// ends with the count of each kind that has a threshold, pink past the
+// threshold. A narrow header drops the other live items from the start, and
+// it always keeps the counts (PROD-BOARD-009).
 func (m Model) header() string {
 	left := " " + bold.Render("lineup") + "   " + dim.Render(m.view.String())
+	if s := m.scope[m.view]; s != "" {
+		left += "   " + dim.Render("scope:") + " " + s
+	}
 	if m.board.ReviewsPaused {
 		left += "   " + bad.Render("reviews paused")
 	}
@@ -325,7 +329,7 @@ func hintBar(width int, hints []hint) string {
 
 // boardHints lists the keys for the selected Task, most useful first.
 func (m Model) boardHints() []hint {
-	tail := []hint{{"v", m.view.other().String()}, {"z", "agent"}, {"R", "refresh now"}, {"q", "quit"}, {"?", "all keys"}}
+	tail := []hint{{"v", m.view.other().String()}, {"←/→", "scope"}, {"z", "agent"}, {"R", "refresh now"}, {"q", "quit"}, {"?", "all keys"}}
 	if m.query() != "" {
 		tail = append([]hint{{"esc", "clear the filter"}, {"n", "new Issue"}}, tail...)
 	} else {
@@ -827,6 +831,8 @@ const boardHelp = `
             on "+ N more rows": show every row of the group
    d        show or hide Done
    v        switch between the Task view and the Project view
+   ← →      step the scope: all, then each Repo, or each Project in
+            the Project view
    p        live preview of the Worker's screen
    f        detail pane at full screen, and back; on an Issue row,
             the Issue's description

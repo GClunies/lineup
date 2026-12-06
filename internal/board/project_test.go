@@ -122,8 +122,8 @@ func TestVSwitchesTheViewAndTheHeaderNamesIt(t *testing.T) {
 		if h := ansi.Strip(m.header()); !strings.HasPrefix(h, " lineup   "+want.shows+"  ") {
 			t.Fatalf("header %q, want lineup and then %s", h, want.shows)
 		}
-		if f := footerAt(m, 160); !strings.Contains(f, "v "+want.next+"   z agent") {
-			t.Fatalf("footer %q, want v %s before z", f, want.next)
+		if f := footerAt(m, 160); !strings.Contains(f, "v "+want.next+"   ←/→ scope   z agent") {
+			t.Fatalf("footer %q, want v %s, then the arrows, before z", f, want.next)
 		}
 		m, _ = press(m, "v")
 	}

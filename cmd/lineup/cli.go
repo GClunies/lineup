@@ -46,6 +46,7 @@ var clientCommands = map[string]func(c scheduler.Client, args []string, out io.W
 	"merge":      simple("merge"),
 	"close":      cmdClose,
 	"archive":    simple("archive"),
+	"here":       cmdHere,
 }
 
 var errUsage = errors.New("usage")
@@ -672,10 +673,7 @@ func cmdClose(c scheduler.Client, args []string, out io.Writer) error {
 	req := scheduler.Request{Op: "close"}
 	switch len(args) {
 	case 0:
-		req.Block = os.Getenv("REX_BLOCK")
-		if d, err := os.Getwd(); err == nil {
-			req.Dir, _ = filepath.EvalSymlinks(d)
-		}
+		req = hereRequest("close")
 	case 1:
 		req.Task = args[0]
 	default:

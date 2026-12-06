@@ -129,13 +129,15 @@ type Model struct {
 	client Client
 
 	board   scheduler.BoardView
-	tasks   []scheduler.TaskView // the Task rows, in group order
-	issues  []issueRow           // the Issue rows of the work view, in group order
-	sel     string               // the ID of the selected Task or Issue row, or a heading's key
-	view    view                 // the view that shows
-	lay     sections             // the Task view's order of the groups, and which are closed or hidden
-	proj    sections             // the Project view's closed Projects
-	place   placement            // where the rows of the view go on the screen
+	tasks   []scheduler.TaskView   // the Task rows, in group order
+	issues  []issueRow             // the Issue rows of the work view, in group order
+	sel     string                 // the ID of the selected Task or Issue row, or a heading's key
+	view    view                   // the view that shows
+	scope   [len(viewNames)]string // by view: the Repo that the Task view shows, and the Project that the Project view shows; "" shows every row (PROD-BOARD-034)
+	scopes  []string               // the scopes that the arrows step through in the view that shows
+	lay     sections               // the Task view's order of the groups, and which are closed or hidden
+	proj    sections               // the Project view's closed Projects
+	place   placement              // where the rows of the view go on the screen
 	online  bool
 	status  string
 	statusE bool
@@ -207,7 +209,7 @@ func New(v scheduler.BoardView, opts Options) Model {
 
 func (m *Model) setBoard(v scheduler.BoardView) {
 	m.board = v
-	m.tasks = m.tasks[:0]
+	m.tasks = nil
 	own := slices.DeleteFunc(slices.Clone(v.Tasks), func(t scheduler.TaskView) bool { return !onBoard(t) })
 	// Follow-up holds only build Task rows: open is keyed by Issue ID, which
 	// is a build Task's own ID, and a QA Task's ID adds QA- (PROD-BOARD-002).
@@ -229,6 +231,7 @@ func (m *Model) setBoard(v scheduler.BoardView) {
 		m.tasks = matching(q, m.tasks, func(t scheduler.TaskView) string { return t.ID + "  " + t.Title })
 		m.issues = matching(q, m.issues, func(r issueRow) string { return r.ID + "  " + r.Title })
 	}
+	m.narrowToScope()
 	m.place = m.taskPlacement()
 	if m.view == viewProject {
 		m.place = m.projectPlacement(m.place)
@@ -285,6 +288,10 @@ func (m Model) open(g string) bool { return m.query() != "" || !m.secs().closed[
 // shown reports whether the group shows at all. Under a filter every group
 // with a match shows, a hidden one too.
 func (m Model) shown(g string) bool { return m.query() != "" || !m.secs().hidden[g] }
+
+// listed reports whether the rows of the Task view's group g are on the
+// Board, in either view. A hidden group lists its rows only under a filter.
+func (m Model) listed(g string) bool { return m.query() != "" || !m.lay.hidden[g] }
 
 // limit is how many of the n rows of open group g show. An open Team of the
 // Task view shows at most teamRows until the user asks for every row, and the
@@ -523,6 +530,10 @@ func (m Model) boardKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m.toggleDone(), nil
 	case "v":
 		return m.switchView()
+	case "right":
+		return m.stepScope(1), nil
+	case "left":
+		return m.stepScope(-1), nil
 	case "/":
 		return m.startFilter()
 	case "esc":

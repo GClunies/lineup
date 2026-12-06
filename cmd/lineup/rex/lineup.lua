@@ -142,6 +142,44 @@ local AGENT_STAGES = {
 
 local MODELS = { "claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5", "claude-fable-5-1" }
 
+-- needsMe lists the Tasks of lineup decide, then runs the choice that the
+-- user picks for one of them (PROD-PALETTE-003).
+local function needsMe()
+  local tasks = rex.json.decode(lineup({ "decide", "--json" })).tasks
+  if #tasks == 0 then
+    rex.ui.pick{ title = "No Task needs you", items = {} }
+    return { needs_you = 0 }
+  end
+  local title = #tasks == 1 and "1 Task needs you" or (#tasks .. " Tasks need you")
+  local task, reason = pick(title, tasks)
+  if task == nil then
+    return { answered = false, reason = reason }
+  end
+  local choice = task.choices[1]
+  if #task.choices > 1 or choice.id ~= "open" then
+    local items = {}
+    for _, c in ipairs(task.choices) do
+      items[#items + 1] = { id = c.id, title = c.title }
+    end
+    local id
+    id, reason = rex.ui.pick{ title = task.id .. ": " .. why(task), items = items }
+    choice = find(task.choices, id)
+    if choice == nil then
+      return { task = task.id, answered = false, reason = reason }
+    end
+  end
+  local argv = { "decide", task.id, choice.id }
+  if choice.takes_text then
+    local text
+    text, reason = rex.ui.input{ title = task.id .. ": " .. why(task), placeholder = "Your words for the Worker", confirm = "Send to " .. task.id }
+    if text == nil then
+      return { task = task.id, choice = choice.id, answered = false, reason = reason }
+    end
+    argv[#argv + 1] = text
+  end
+  return { task = task.id, choice = choice.id, out = lineup(argv) }
+end
+
 rex.action{
   name = "lineup_next",
   title = "What Needs Me…",
@@ -149,41 +187,18 @@ rex.action{
   category = "Lineup",
   keywords = "lineup needs you inbox decide",
   run = function(ctx, args)
-    local tasks = rex.json.decode(lineup({ "decide", "--json" })).tasks
-    if #tasks == 0 then
-      rex.ui.pick{ title = "No Task needs you", items = {} }
-      return { needs_you = 0 }
-    end
-    local title = #tasks == 1 and "1 Task needs you" or (#tasks .. " Tasks need you")
-    local task, reason = pick(title, tasks)
-    if task == nil then
-      return { answered = false, reason = reason }
-    end
-    local choice = task.choices[1]
-    if #task.choices > 1 or choice.id ~= "open" then
-      local items = {}
-      for _, c in ipairs(task.choices) do
-        items[#items + 1] = { id = c.id, title = c.title }
-      end
-      local id
-      id, reason = rex.ui.pick{ title = task.id .. ": " .. why(task), items = items }
-      choice = find(task.choices, id)
-      if choice == nil then
-        return { task = task.id, answered = false, reason = reason }
-      end
-    end
-    local argv = { "decide", task.id, choice.id }
-    if choice.takes_text then
-      local text
-      text, reason = rex.ui.input{ title = task.id .. ": " .. why(task), placeholder = "Your words for the Worker", confirm = "Send to " .. task.id }
-      if text == nil then
-        return { task = task.id, choice = choice.id, answered = false, reason = reason }
-      end
-      argv[#argv + 1] = text
-    end
-    return { task = task.id, choice = choice.id, out = lineup(argv) }
+    return needsMe()
   end,
 }
+
+-- tell asks for the user's words and types them into the Task's Worker.
+local function tell(task)
+  local text, reason = rex.ui.input{ title = "Tell " .. task.id, placeholder = "Your words for the Worker", confirm = "Send to " .. task.id }
+  if text == nil then
+    return { task = task.id, answered = false, reason = reason }
+  end
+  return { task = task.id, out = lineup({ "steer", task.id, text }) }
+end
 
 rex.action{
   name = "lineup_steer",
@@ -196,12 +211,7 @@ rex.action{
     if task == nil then
       return { answered = false, reason = reason }
     end
-    local text
-    text, reason = rex.ui.input{ title = "Tell " .. task.id, placeholder = "Your words for the Worker", confirm = "Send to " .. task.id }
-    if text == nil then
-      return { task = task.id, answered = false, reason = reason }
-    end
-    return { task = task.id, out = lineup({ "steer", task.id, text }) }
+    return tell(task)
   end,
 }
 
@@ -292,6 +302,21 @@ rex.action{
   end,
 }
 
+-- closeTask asks again, then closes the Task.
+local function closeTask(task)
+  local yes, reason = rex.ui.pick{
+    title = "Close " .. task.id .. "?",
+    items = {
+      { id = "close", title = "Close " .. task.id, subtitle = "End the Task, and close its tab and worktree" },
+      { id = "keep", title = "Keep " .. task.id },
+    },
+  }
+  if yes ~= "close" then
+    return { task = task.id, closed = false, reason = reason or "kept" }
+  end
+  return { task = task.id, closed = true, out = lineup({ "close", task.id }) }
+end
+
 rex.action{
   name = "lineup_close",
   title = "Close a Task…",
@@ -303,18 +328,7 @@ rex.action{
     if task == nil then
       return { answered = false, reason = reason }
     end
-    local yes
-    yes, reason = rex.ui.pick{
-      title = "Close " .. task.id .. "?",
-      items = {
-        { id = "close", title = "Close " .. task.id, subtitle = "End the Task, and close its tab and worktree" },
-        { id = "keep", title = "Keep " .. task.id },
-      },
-    }
-    if yes ~= "close" then
-      return { task = task.id, closed = false, reason = reason or "kept" }
-    end
-    return { task = task.id, closed = true, out = lineup({ "close", task.id }) }
+    return closeTask(task)
   end,
 }
 
@@ -368,6 +382,26 @@ rex.action{
   end,
 }
 
+-- rerunStage asks for an agent Stage of the Task, its own Stage first, and
+-- types that Stage's prompt into its Worker again.
+local function rerunStage(task)
+  local items = {}
+  for _, st in ipairs(AGENT_STAGES[task.kind] or {}) do
+    local item = { id = st.id, title = st.title }
+    if st.id == task.stage_key then
+      item.detail = "now"
+      table.insert(items, 1, item)
+    else
+      items[#items + 1] = item
+    end
+  end
+  local stage, reason = rex.ui.pick{ title = "Run which Stage of " .. task.id .. "?", items = items }
+  if stage == nil then
+    return { task = task.id, answered = false, reason = reason }
+  end
+  return { task = task.id, stage = stage, out = lineup({ "rerun", task.id, stage }) }
+end
+
 rex.action{
   name = "lineup_rerun",
   title = "Run a Stage Again…",
@@ -379,22 +413,53 @@ rex.action{
     if task == nil then
       return { answered = false, reason = reason }
     end
-    local items = {}
-    for _, st in ipairs(AGENT_STAGES[task.kind] or {}) do
-      local item = { id = st.id, title = st.title }
-      if st.id == task.stage_key then
-        item.detail = "now"
-        table.insert(items, 1, item)
-      else
-        items[#items + 1] = item
-      end
+    return rerunStage(task)
+  end,
+}
+
+-- TASK_ACTIONS runs each action that lineup here lists, by its ID.
+-- rexactions_test.go checks that it runs each one.
+local TASK_ACTIONS = {
+  merge = function(task)
+    return { task = task.id, out = lineup({ "merge", task.id }) }
+  end,
+  steer = tell,
+  rerun = rerunStage,
+  open = function(task, a)
+    rex.client.queue("client.url.open", { url = a.url })
+    return { task = task.id, url = a.url }
+  end,
+  close = closeTask,
+  archive = function(task)
+    return { task = task.id, out = lineup({ "archive", task.id }) }
+  end,
+}
+
+rex.action{
+  name = "lineup_here",
+  title = "Lineup Here…",
+  description = "Act on the lineup Task of this tab, or see what needs you.",
+  category = "Lineup",
+  keywords = "lineup here this tab task actions chord merge steer rerun open close",
+  run = function(ctx, args)
+    local env = ctx.block_id and { REX_BLOCK = ctx.block_id } or nil
+    local here = rex.json.decode(lineup({ "here", "--json" }, env))
+    local task = here.task
+    if task == nil then
+      return needsMe()
     end
-    local stage
-    stage, reason = rex.ui.pick{ title = "Run which Stage of " .. task.id .. "?", items = items }
-    if stage == nil then
+    local items = {}
+    for _, a in ipairs(here.actions) do
+      items[#items + 1] = { id = a.id, title = a.title, detail = a.key }
+    end
+    local id, reason = rex.ui.pick{ title = task.id .. "  " .. task.title, items = items }
+    local a = find(here.actions, id)
+    if a == nil then
       return { task = task.id, answered = false, reason = reason }
     end
-    return { task = task.id, stage = stage, out = lineup({ "rerun", task.id, stage }) }
+    local result = TASK_ACTIONS[a.id](task, a)
+    result.action = a.id
+    return result
   end,
 }
 
