@@ -84,11 +84,18 @@ func sinceTime(s string, now time.Time) (time.Time, error) {
 	return time.Time{}, fmt.Errorf("--since %q is not a count of days such as 7d, of weeks such as 2w, a duration such as 36h, or a date such as 2026-11-01", s)
 }
 
+// printStats prints a row for each period, then the total. The first pass
+// column is the first-pass rate as a whole percent, or - when no PR merged
+// (PROD-WORKER-021).
 func printStats(out io.Writer, st scheduler.Stats) {
 	tw := tabwriter.NewWriter(out, 0, 2, 2, ' ', tabwriter.AlignRight)
-	fmt.Fprintf(tw, "%s\tstarted\tdone\tmerged\tinput\toutput\tcache write\tcache read\tagent time\t\n", st.By)
+	fmt.Fprintf(tw, "%s\tstarted\tdone\tmerged\tfirst pass\tinput\toutput\tcache write\tcache read\tagent time\t\n", st.By)
 	line := func(label string, r scheduler.StatsRow) {
-		fmt.Fprintf(tw, "%s\t%d\t%d\t%d\t%s\t%s\t%s\t%s\t%s\t\n", label, r.Started, r.Done, r.Merged,
+		firstPass := "-"
+		if rate, ok := r.FirstPassRate(); ok {
+			firstPass = fmt.Sprintf("%.0f%%", 100*rate)
+		}
+		fmt.Fprintf(tw, "%s\t%d\t%d\t%d\t%s\t%s\t%s\t%s\t%s\t%s\t\n", label, r.Started, r.Done, r.Merged, firstPass,
 			scheduler.TokenCount(r.Input), scheduler.TokenCount(r.Output), scheduler.TokenCount(r.CacheWrite),
 			scheduler.TokenCount(r.CacheRead), scheduler.AgentTime(r.AgentSeconds))
 	}

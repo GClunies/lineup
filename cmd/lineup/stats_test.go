@@ -85,11 +85,11 @@ func TestLineupStatsPrintsARowForEachPeriodThenTheTotal(t *testing.T) {
 	if err := cmdStats(c, []string{"--by", "week", "--since", "2w"}, &out); err != nil {
 		t.Fatal(err)
 	}
-	want := "        week  started  done  merged  input  output  cache write  cache read  agent time\n" +
-		"  2026-11-16        3     2       1    268   83.6k         634k       22.4M      5h 12m\n" +
-		"  2026-11-23       12    10       7  1.20k    920k        5.10M        210M      25h 0m\n" +
-		"  2026-11-30        1     0       0      0       0            0           0          0s\n" +
-		"       total       16    12       8  1.47k   1.00M        5.73M        232M     30h 12m\n" +
+	want := "        week  started  done  merged  first pass  input  output  cache write  cache read  agent time\n" +
+		"  2026-11-16        3     2       1        100%    268   83.6k         634k       22.4M      5h 12m\n" +
+		"  2026-11-23       12    10       7         43%  1.20k    920k        5.10M        210M      25h 0m\n" +
+		"  2026-11-30        1     0       0           -      0       0            0           0          0s\n" +
+		"       total       16    12       8         50%  1.47k   1.00M        5.73M        232M     30h 12m\n" +
 		"Skipped the usage of 2 Tasks: it is unknown. The Tasks count in started and done.\n"
 	if out.String() != want {
 		t.Errorf("lineup stats printed\n%q\nwant\n%q", out.String(), want)
