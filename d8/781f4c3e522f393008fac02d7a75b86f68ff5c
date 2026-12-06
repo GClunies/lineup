@@ -1,0 +1,20 @@
+internal/scheduler/run.go
+  s_7a3f5453f997f6::t_b3854b9472f376 256-257
+  s_7a3f5453f997f6::t_577dcf13268de8 266-270
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "d8781f4c3e522f393008fac02d7a75b86f68ff5c",
+  "prompts": {},
+  "sessions": {
+    "s_7a3f5453f997f6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "be7a94c4-fad3-47ad-a00d-af9a19d39741",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
