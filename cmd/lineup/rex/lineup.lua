@@ -497,18 +497,22 @@ rex.action{
     local text
     text, reason = rex.ui.input{
       title = "The " .. kind .. " threshold: " .. countText(current),
-      placeholder = "A number of 1 or more",
+      placeholder = "A number of 1 or more, or off",
       value = (current.threshold or 0) > 0 and tostring(current.threshold) or "",
       confirm = "Set the threshold",
     }
     if text == nil then
       return { kind = kind, answered = false, reason = reason }
     end
-    local n = tonumber(text)
-    if n == nil or n < 1 or n ~= math.floor(n) then
-      error("the threshold must be a whole number of 1 or more, not " .. text, 0)
+    local value = text:match("^%s*(.-)%s*$")
+    local n = tonumber(value)
+    if value ~= "off" and (n == nil or n < 1 or n ~= math.floor(n)) then
+      error("the threshold must be a whole number of 1 or more, or off, not " .. text, 0)
     end
-    return { kind = kind, threshold = n, out = lineup({ "threshold", kind, tostring(n) }) }
+    if value ~= "off" then
+      value = tostring(n)
+    end
+    return { kind = kind, threshold = value, out = lineup({ "threshold", kind, value }) }
   end,
 }
 
