@@ -332,9 +332,11 @@ type TaskInfo struct {
 	LeadRepos []RepoInfo
 	// Brief is the Brief of the Project whose run started a build Task
 	// (PROD-PROJ-009). Results are the lines of a Lead's summary in Project
-	// done, one for each Issue (PROD-PROJ-014).
-	Brief   string
-	Results []string
+	// done, one for each Issue (PROD-PROJ-014). Question is a Worker's
+	// question that lineup types into its Lead (PROD-PROJ-010).
+	Question *QuestionInfo
+	Brief    string
+	Results  []string
 }
 
 var contracts = map[lifecycle.Stage]string{
@@ -403,7 +405,8 @@ const scopeRule = "Before you make a change, check it against the intent of the 
 	"If a change goes against that intent, goes outside that scope, or you are not sure, the user decides it. " +
 	"Then push nothing yet, not even your other changes, and post nothing about that change. " +
 	"Run `lineup ask %[1]s \"<one question>\"`. In the question, name the change, who asked for it, and why it is outside the scope. " +
-	"Then stop, and wait for the user's answer in this tab. When the user decides, do what the user says, then push."
+	"Then stop, and wait for the answer in this tab. In a running Project, the Lead of the Project can answer from the Brief first. " +
+	"When the answer comes, do what it says, then push."
 
 // cycleIntro opens a Responding round that a low review bot score started.
 // %[1]s is the bot, %[2]d/%[3]d its score, and %[4]d the minimum.
@@ -491,6 +494,9 @@ func Input(text string) []string {
 // Prompt returns the Stage prompt with the Stage contract appended. extra is
 // free text from configuration, for example a command to run first.
 func Prompt(stage lifecycle.Stage, task TaskInfo, skill, extra string) string {
+	if task.Question != nil {
+		return questionPrompt(task)
+	}
 	switch stage {
 	case lifecycle.Reviewing:
 		return reviewPrompt(task, extra)

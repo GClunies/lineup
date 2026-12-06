@@ -615,7 +615,7 @@ func TestEachFixingPromptAsksBeforeAChangeOutsideTheScope(t *testing.T) {
 			"each suggestion from a person or a review bot before you apply or decline it",
 			"push nothing yet, not even your other changes",
 			"Run `lineup ask APP-1 \"<one question>\"`. In the question, name the change, who asked for it, and why it is outside the scope.",
-			"wait for the user's answer in this tab",
+			"wait for the answer in this tab",
 		} {
 			if !strings.Contains(p, want) {
 				t.Errorf("%s: missing %q in\n%s", name, want, p)
