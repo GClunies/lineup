@@ -1,0 +1,56 @@
+internal/harness/claude/lead.md
+  s_2552b0fb10f41b::t_1201395998d86c 40-57
+  s_2552b0fb10f41b::t_656e7e8503423f 3
+  s_2c12d98c020035::t_be90b02ac8a1e9 58
+cmd/lineup/wire.go
+  s_2552b0fb10f41b::t_300eac0720770f 365-367
+internal/harness/claude/lead_test.go
+  s_2552b0fb10f41b::t_084b7a3151c30f 71
+  s_2552b0fb10f41b::t_774670686c7af9 97-114,116
+  s_2552b0fb10f41b::t_bf490b2b44c84d 39-40
+  s_2c12d98c020035::t_c087ab456ac91f 115,117-118
+internal/harness/claude/lead.go
+  s_2552b0fb10f41b::t_9a8ec65330e5fb 35-36
+  s_2552b0fb10f41b::t_a5da5c204b32ab 90
+  s_2552b0fb10f41b::t_48dc63d590afd8 151-171
+  s_2b221f8da4e918::t_ae1361a574e923 172-174
+internal/harness/claude/claude_test.go
+  s_2552b0fb10f41b::t_b04dea5052485a 618
+internal/harness/claude/claude.go
+  s_2552b0fb10f41b::t_591362f6dafd23 335-338
+  s_2552b0fb10f41b::t_5c19206679e733 497-499
+  s_2552b0fb10f41b::t_abc53f0b002510 408-409
+  s_2552b0fb10f41b::t_ada94fed1a7ba9 339
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "54a5c9dfa52f7ea7ed04ae2d577068bee4f269fb",
+  "prompts": {},
+  "sessions": {
+    "s_2552b0fb10f41b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "def20fa8-1f13-4dea-8b2f-810bc90ba1be",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    },
+    "s_2b221f8da4e918": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "5f58638a-aa6c-409c-8afc-a7c083342ed3",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    },
+    "s_2c12d98c020035": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "fdb3432c-778b-44ae-87d6-8e75779f7784",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
