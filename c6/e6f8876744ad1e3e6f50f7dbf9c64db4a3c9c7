@@ -1,0 +1,21 @@
+GLOSSARY.md
+  s_2c12d98c020035::t_633af345147d86 219-222
+docs/product-intent/workers.md
+  s_2c12d98c020035::t_33701a1a222176 84-87
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "c6e6f8876744ad1e3e6f50f7dbf9c64db4a3c9c7",
+  "prompts": {},
+  "sessions": {
+    "s_2c12d98c020035": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "fdb3432c-778b-44ae-87d6-8e75779f7784",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
