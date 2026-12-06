@@ -22,8 +22,9 @@ func projectSession(name string) string { return "◆ " + name }
 // Shaping (PROD-PROJ-002). The Repos of the Project are those of its Linear
 // teams, or the checkouts of the repositories of its GitHub Project. The Lead
 // runs in the main checkout of the Repo that req.Repo names, else of the
-// first Repo by key, and it reads each other Repo (PROD-PROJ-017). Past the projects threshold it adds
-// nothing unless req.OverThreshold is the user's yes (PROD-LIFE-003).
+// first Repo by key, and it reads each other Repo (PROD-PROJ-017). Past the
+// projects threshold it adds nothing unless req.OverThreshold is the user's
+// yes (PROD-LIFE-003).
 func (s *Scheduler) shape(ctx context.Context, req Request) (TaskView, error) {
 	ref := strings.TrimSpace(req.Text)
 	if ref == "" {
