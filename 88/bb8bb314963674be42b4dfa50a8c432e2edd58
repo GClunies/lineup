@@ -1,0 +1,23 @@
+internal/scheduler/queue_test.go
+  s_a119fa347b3f05::t_ba6804689642ad 580-604
+internal/scheduler/qa_test.go
+  s_a119fa347b3f05::t_93f28aa0cb00b2 324-344
+internal/scheduler/api_test.go
+  s_a119fa347b3f05::t_4cb659bbda160f 306-332
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "88bb8bb314963674be42b4dfa50a8c432e2edd58",
+  "prompts": {},
+  "sessions": {
+    "s_a119fa347b3f05": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c1ec9c7d-5834-4f78-bc20-821eb7843114",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
