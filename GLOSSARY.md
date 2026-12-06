@@ -216,6 +216,10 @@ _Avoid_: Reviewer, AI reviewer
 A Responding round that the review bot starts: a score below the minimum, or open threads that only bots opened on a score that passes. Review cycles have their own Loop budget, apart from the Responding rounds that people's reviews start.
 _Avoid_: Bot round, greploop, review round
 
+**First pass**:
+A merged PR whose build Task got no steer and had no CI debug, Responding, or second Working round. `lineup stats` gives the share of the merged PRs that are first passes.
+_Avoid_: One-shot, clean merge
+
 ### Capacity
 
 **Threshold**:

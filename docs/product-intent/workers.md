@@ -81,3 +81,7 @@ The Claude Code status line of each Worker shows the Task ID, the current Stage,
 ## PROD-WORKER-020: `lineup stats` names the Tasks whose usage it cannot read
 
 A Task whose usage is unknown counts in the Task columns of `lineup stats` and adds no tokens and no agent time. `lineup stats` names how many such Tasks it skipped, and `--json` gives the count as `usage_unknown`.
+
+## PROD-WORKER-021: `lineup stats` gives the share of merged PRs that landed in one pass
+
+Each row of `lineup stats` and its total give the first-pass rate as a whole percent. The rate is the share of the PRs merged in that period whose build Task got no steer and had no CI debug, Responding, or second Working round. A row with no merged PR shows `-`. `--json` gives the count as `prs_first_pass` and the rate as `first_pass_rate`, from 0 to 1, or null with no merged PR.

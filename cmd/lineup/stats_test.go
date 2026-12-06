@@ -71,10 +71,11 @@ func TestLineupStatsRefusesABadFlag(t *testing.T) {
 var weekStats = scheduler.Stats{
 	By: "week", Since: "2026-11-21",
 	Rows: []scheduler.StatsRow{
-		{Start: "2026-11-16", Started: 3, Done: 2, Merged: 1, Usage: scheduler.Usage{Input: 268, Output: 83615, CacheWrite: 634187, CacheRead: 22427257, AgentSeconds: 18752}},
-		{Start: "2026-11-23", Started: 12, Done: 10, Merged: 7, Usage: scheduler.Usage{Input: 1200, Output: 920000, CacheWrite: 5100000, CacheRead: 210000000, AgentSeconds: 90000}},
+		{Start: "2026-11-16", Started: 3, Done: 2, Merged: 1, FirstPass: 1, Usage: scheduler.Usage{Input: 268, Output: 83615, CacheWrite: 634187, CacheRead: 22427257, AgentSeconds: 18752}},
+		{Start: "2026-11-23", Started: 12, Done: 10, Merged: 7, FirstPass: 3, Usage: scheduler.Usage{Input: 1200, Output: 920000, CacheWrite: 5100000, CacheRead: 210000000, AgentSeconds: 90000}},
+		{Start: "2026-11-30", Started: 1},
 	},
-	Total:        scheduler.StatsRow{Started: 15, Done: 12, Merged: 8, Usage: scheduler.Usage{Input: 1468, Output: 1003615, CacheWrite: 5734187, CacheRead: 232427257, AgentSeconds: 108752}},
+	Total:        scheduler.StatsRow{Started: 16, Done: 12, Merged: 8, FirstPass: 4, Usage: scheduler.Usage{Input: 1468, Output: 1003615, CacheWrite: 5734187, CacheRead: 232427257, AgentSeconds: 108752}},
 	UsageUnknown: 2,
 }
 
@@ -84,10 +85,11 @@ func TestLineupStatsPrintsARowForEachPeriodThenTheTotal(t *testing.T) {
 	if err := cmdStats(c, []string{"--by", "week", "--since", "2w"}, &out); err != nil {
 		t.Fatal(err)
 	}
-	want := "        week  started  done  merged  input  output  cache write  cache read  agent time\n" +
-		"  2026-11-16        3     2       1    268   83.6k         634k       22.4M      5h 12m\n" +
-		"  2026-11-23       12    10       7  1.20k    920k        5.10M        210M      25h 0m\n" +
-		"       total       15    12       8  1.47k   1.00M        5.73M        232M     30h 12m\n" +
+	want := "        week  started  done  merged  first pass  input  output  cache write  cache read  agent time\n" +
+		"  2026-11-16        3     2       1        100%    268   83.6k         634k       22.4M      5h 12m\n" +
+		"  2026-11-23       12    10       7         43%  1.20k    920k        5.10M        210M      25h 0m\n" +
+		"  2026-11-30        1     0       0           -      0       0            0           0          0s\n" +
+		"       total       16    12       8         50%  1.47k   1.00M        5.73M        232M     30h 12m\n" +
 		"Skipped the usage of 2 Tasks: it is unknown. The Tasks count in started and done.\n"
 	if out.String() != want {
 		t.Errorf("lineup stats printed\n%q\nwant\n%q", out.String(), want)
@@ -102,8 +104,9 @@ func TestLineupStatsJSONPrintsTheSameData(t *testing.T) {
 	}
 	for _, want := range []string{
 		`"by":"week","since":"2026-11-21"`,
-		`{"start":"2026-11-16","tasks_started":3,"tasks_done":2,"prs_merged":1,"input_tokens":268,"output_tokens":83615,"cache_write_tokens":634187,"cache_read_tokens":22427257,"agent_seconds":18752}`,
-		`"total":{"tasks_started":15,`, `"usage_unknown":2`,
+		`{"start":"2026-11-16","tasks_started":3,"tasks_done":2,"prs_merged":1,"prs_first_pass":1,"input_tokens":268,"output_tokens":83615,"cache_write_tokens":634187,"cache_read_tokens":22427257,"agent_seconds":18752,"first_pass_rate":1}`,
+		`{"start":"2026-11-30","tasks_started":1,"tasks_done":0,"prs_merged":0,"prs_first_pass":0,"input_tokens":0,"output_tokens":0,"cache_write_tokens":0,"cache_read_tokens":0,"agent_seconds":0,"first_pass_rate":null}`,
+		`"total":{"tasks_started":16,"tasks_done":12,"prs_merged":8,"prs_first_pass":4,`, `"agent_seconds":108752,"first_pass_rate":0.5}`, `"usage_unknown":2`,
 	} {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("lineup stats --json printed %s, want %s in it", out.String(), want)
