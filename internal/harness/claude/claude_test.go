@@ -290,6 +290,36 @@ func TestReviewPromptRunsPRReviewAndStopsBeforeGitHub(t *testing.T) {
 	}
 }
 
+// A queue's review asks the user Review or Skip before any review work, so
+// its prompt does not open with the slash command that loads pr-review at once
+// (PROD-REVIEW-022).
+func TestAQueueReviewAsksReviewOrSkipFirst(t *testing.T) {
+	const url = "https://github.com/umbrella/data/pull/4955"
+	p := Prompt(lifecycle.Reviewing, TaskInfo{ID: "PR-4955", PRURL: url, ReviewWorktree: "/repos/umbrella/data.review-pr-4955", Repo: "/repos/umbrella/data", Queue: "mine"}, "", "")
+	if strings.HasPrefix(p, "/pr-review") {
+		t.Errorf("a queue's review prompt starts with /pr-review:\n%s", p)
+	}
+	for _, want := range []string{
+		"Review worktree: /repos/umbrella/data.review-pr-4955\nRepo: /repos/umbrella/data\nPull request: " + url + "\n",
+		"Do no review work before the answer.",
+		"Run `gh pr view " + url + " --json title,author,url,additions,deletions,changedFiles,files,baseRefName,isDraft`.",
+		"do not use the review worktree",
+		"`AskUserQuestion` in this tab, not with `lineup ask`",
+		"Give two options: Review and Skip.",
+		"If the user picks Review, run the `pr-review` skill with " + url + ",",
+		"If the user picks Skip, run `lineup reviews skip " + url + "`, then stop.",
+		"If the user types an answer, do what the words tell you.",
+		"If the question ends with no answer, for example at a time limit, ask the same question again. Keep asking until the user answers.",
+		"\nContract. If you must stop for the user, run `lineup ask PR-4955 \"<one question>\"` first, then stop. Use the review worktree /repos/umbrella/data.review-pr-4955 as the worktree of `pr-review` Step 1.",
+		"At Step 5, wait for the user's decisions, and write nothing to GitHub before them.",
+		"Leave the findings file of `pr-review` behind, also when there are no findings.",
+	} {
+		if !strings.Contains(p, want) {
+			t.Errorf("missing %q in\n%s", want, p)
+		}
+	}
+}
+
 // Each agent Stage tells its Worker how to put a question on the Board.
 func TestEveryContractNamesTheAskCommand(t *testing.T) {
 	const want = "If you must stop for the user, run `lineup ask APP-1 \"<one question>\"` first, then stop."
@@ -600,11 +630,12 @@ func TestEachFixingPromptAsksBeforeAChangeOutsideTheScope(t *testing.T) {
 }
 
 // Only a QA Worker gives a verdict, so only it runs `lineup qa` with no
-// permission prompt (PROD-QA-005).
+// permission prompt (PROD-QA-005). Only a review Worker skips a queue's PR
+// (PROD-REVIEW-022).
 func TestAQAWorkerAlsoRunsLineupQA(t *testing.T) {
 	for kind, want := range map[lifecycle.Kind]string{
 		lifecycle.KindBuild:  "--allowedTools=Bash(lineup ask:*)",
-		lifecycle.KindReview: "--allowedTools=Bash(lineup ask:*)",
+		lifecycle.KindReview: "--allowedTools=Bash(lineup ask:*),Bash(lineup reviews skip:*)",
 		lifecycle.KindQA:     "--allowedTools=Bash(lineup ask:*),Bash(lineup qa:*)",
 	} {
 		argv, _ := Command("/bin/claude", "", config.StageConfig{Model: "m"}, kind, "", "", "check it", false, "/repos/data.qa-pr-7")

@@ -175,6 +175,12 @@ func TestAReviewWorkerReadsTheReviewWorktreeFromTheMainCheckout(t *testing.T) {
 	if argv[len(argv)-1] != prompt || !strings.HasPrefix(prompt, "/pr-review https://github.com/umbrella/data/pull/4955\n") || !strings.Contains(prompt, "At Step 5, wait for the user's decisions") {
 		t.Fatalf("prompt = %s", prompt)
 	}
+	// A queue's review asks Review or Skip first (PROD-REVIEW-022).
+	queued := spec
+	queued.Queue = "mine"
+	if prompt, err := p.Prompt(context.Background(), queued); err != nil || strings.HasPrefix(prompt, "/pr-review") || !strings.Contains(prompt, "run `lineup reviews skip https://github.com/umbrella/data/pull/4955`") {
+		t.Fatalf("queue review prompt %q, err %v, want Review or Skip first", prompt, err)
+	}
 
 	// A reopened Worker resumes the conversation with the Reviewing settings and no prompt.
 	model := argv[slices.Index(argv, "--model")+1]
@@ -186,7 +192,7 @@ func TestAReviewWorkerReadsTheReviewWorktreeFromTheMainCheckout(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{claudeBin, "--model", model, "--effort", "max", "--resume", spec.Conversation, "--name", spec.Name, "--settings", `{"statusLine":{"type":"command","command":"lineup statusline","padding":0,"refreshInterval":10}}`, "--allowedTools=Bash(lineup ask:*)", "--add-dir=/repos/umbrella/data.review-pr-4955"}
+	want := []string{claudeBin, "--model", model, "--effort", "max", "--resume", spec.Conversation, "--name", spec.Name, "--settings", `{"statusLine":{"type":"command","command":"lineup statusline","padding":0,"refreshInterval":10}}`, "--allowedTools=Bash(lineup ask:*),Bash(lineup reviews skip:*)", "--add-dir=/repos/umbrella/data.review-pr-4955"}
 	if !slices.Equal(argv, want) {
 		t.Fatalf("reopen argv = %q, want %q", argv, want)
 	}

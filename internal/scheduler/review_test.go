@@ -131,7 +131,7 @@ func TestTheUsersReviewClosesTheReviewTab(t *testing.T) {
 	if !slices.Equal(trusted, []string{"/repos/acme/data"}) {
 		t.Fatalf("trusted %v, want the main checkout only", trusted)
 	}
-	if spec.Worktree != "/repos/acme/data.review-pr-7" || spec.PRURL != prURL7 || spec.Branch != "" {
+	if spec.Worktree != "/repos/acme/data.review-pr-7" || spec.PRURL != prURL7 || spec.Branch != "" || spec.Queue != "" {
 		t.Fatalf("worker spec = %+v", spec)
 	}
 	if spec.Name != worker.label {

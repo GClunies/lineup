@@ -270,10 +270,14 @@ const workerSettings = `{"statusLine":{"type":"command","command":"lineup status
 
 // allowedTools are the commands that a Worker of the Kind runs with no
 // permission prompt. A QA Worker gives its verdict with `lineup qa`
-// (PROD-QA-005).
+// (PROD-QA-005). A review Worker skips a queue's PR with `lineup reviews
+// skip` (PROD-REVIEW-022).
 func allowedTools(kind lifecycle.Kind) string {
-	if kind == lifecycle.KindQA {
+	switch kind {
+	case lifecycle.KindQA:
 		return "--allowedTools=Bash(lineup ask:*),Bash(lineup qa:*)"
+	case lifecycle.KindReview:
+		return "--allowedTools=Bash(lineup ask:*),Bash(lineup reviews skip:*)"
 	}
 	return "--allowedTools=Bash(lineup ask:*)"
 }
@@ -300,6 +304,9 @@ type TaskInfo struct {
 	PR bool
 	// ReviewWorktree is where a review Task's Worker reads the PR's code.
 	ReviewWorktree string
+	// Queue is the review queue that started a review Task, or "" for a
+	// review from `lineup review`.
+	Queue string
 	// MergeCommit and MergedAt are the merge of a QA Task's PR, and
 	// QAWorktree is where its Worker reads the merged code. Recheck is true
 	// for a later check, which the same Worker gets (PROD-QA-006).
@@ -591,12 +598,33 @@ func restartNote(b *strings.Builder, task TaskInfo, check string) {
 	}
 }
 
-// reviewPrompt always runs pr-review. The Task's skill and its pr override do not apply.
+// queueReviewSteps ask the user Review or Skip before a queue's review does
+// any work (PROD-REVIEW-022). %[1]s is the PR's URL.
+const queueReviewSteps = "1. A review queue started this review, so first ask the user if they want it. Do no review work before the answer.\n" +
+	"2. Run `gh pr view %[1]s --json title,author,url,additions,deletions,changedFiles,files,baseRefName,isDraft`. Read nothing else before the answer. Do not read the diff, and do not use the review worktree.\n" +
+	"3. Ask one question with `AskUserQuestion` in this tab, not with `lineup ask`. In the question, show the PR title, the author, the repository, the URL, the size as `+<additions> -<deletions>` and the count of changed files, and the top-level folders of the changed files. Give two options: Review and Skip.\n" +
+	"4. If the user picks Review, run the `pr-review` skill with %[1]s, and obey the contract below.\n" +
+	"5. If the user picks Skip, run `lineup reviews skip %[1]s`, then stop. The skip closes this Task and its tab.\n" +
+	"6. If the user types an answer, do what the words tell you.\n" +
+	"7. If the question ends with no answer, for example at a time limit, ask the same question again. Keep asking until the user answers.\n"
+
+// reviewPrompt always runs pr-review. The Task's skill and its pr override do
+// not apply. A queue's review asks Review or Skip first, so its prompt does
+// not open with the slash command, which loads the skill at once.
 func reviewPrompt(task TaskInfo, extra string) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "/pr-review %s\n\n%s\n\nReview worktree: %s\nRepo: %s\n", task.PRURL, intros[lifecycle.Reviewing], task.ReviewWorktree, task.Repo)
+	if task.Queue == "" {
+		fmt.Fprintf(&b, "/pr-review %s\n\n", task.PRURL)
+	}
+	fmt.Fprintf(&b, "%s\n\nReview worktree: %s\nRepo: %s\n", intros[lifecycle.Reviewing], task.ReviewWorktree, task.Repo)
+	if task.Queue != "" {
+		fmt.Fprintf(&b, "Pull request: %s\n", task.PRURL)
+	}
 	if extra != "" {
 		b.WriteString("\n" + extra + "\n")
+	}
+	if task.Queue != "" {
+		b.WriteString("\n" + fmt.Sprintf(queueReviewSteps, task.PRURL))
 	}
 	b.WriteString("\nContract. " + fmt.Sprintf(askContract, task.ID) + fmt.Sprintf(reviewContract, task.ReviewWorktree) + "\n")
 	restartNote(&b, task, workerRestart)

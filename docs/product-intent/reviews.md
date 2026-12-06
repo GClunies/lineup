@@ -4,7 +4,7 @@ This document states the current intended experience for how review queues fill,
 
 ## PROD-REVIEW-001: A review queue fills itself and writes nothing before the user decides
 
-A review queue starts the reviews of the PRs that need the user, before the user arrives. Each review Task runs `/pr-review` in its own tab of the `reviews` Rex session. lineup writes nothing to GitHub for a review Task. The Worker writes to the PR only after the user decides each finding, and then it posts what the user decided.
+A review queue starts the reviews of the PRs that need the user, before the user arrives. Each review Task runs in its own tab of the `reviews` Rex session. A queue's review runs `/pr-review` after the user picks Review, and a review from `lineup review` runs it at once. lineup writes nothing to GitHub for a review Task. The Worker writes to the PR only after the user decides each finding, and then it posts what the user decided.
 
 ## PROD-REVIEW-002: Queue filters pick the candidate PRs
 
@@ -85,3 +85,7 @@ When a fill past the `review` threshold makes PRs wait, the Board header shows t
 ## PROD-REVIEW-021: A review asks again until the user decides
 
 A review Worker asks the user for the decisions on its findings in its tab. If the question ends with no answer, for example at a time limit, the Worker asks the same questions again, with the current picks first. It keeps asking until the user answers, and it writes nothing to GitHub before the answer.
+
+## PROD-REVIEW-022: A queue's review asks Review or Skip first
+
+A review Task that a queue started asks the user Review or Skip in its tab first. Before the answer, the Worker reads only `gh pr view`, and no diff. The question shows the title, author, repository, URL, size, count of changed files, and top-level folders of the PR. Review runs `pr-review`. Skip runs `lineup reviews skip`, which ends the Task and holds the PR out of every queue. The Worker acts on a typed answer. If the question ends with no answer, the Worker asks it again until the user answers. A review from `lineup review` asks no first question.

@@ -90,7 +90,7 @@ func (s *Scheduler) spec(r Record, stage lifecycle.Stage) WorkerSpec {
 		Task: r.ID, Kind: r.Kind, Stage: stage, Repo: r.Repo, Worktree: r.Worktree, Branch: r.Branch,
 		Issue: r.Issue, Text: r.Text, PRURL: prURL(r.PR), Overrides: r.Overrides,
 		Conversation: r.Conversation, Name: r.tabLabel(), ReviewCycle: r.ReviewCycle(),
-		Bar: r.Policy.Bar, Standing: r.Standing,
+		Bar: r.Policy.Bar, Standing: r.Standing, Queue: r.Queue,
 	}
 	if r.Review != nil {
 		spec.PRURL = r.Review.URL

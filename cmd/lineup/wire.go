@@ -341,7 +341,7 @@ func (p harnessPort) Prompt(ctx context.Context, w scheduler.WorkerSpec) (string
 		Brief: w.Brief, Results: w.Results}
 	switch w.Kind {
 	case lifecycle.KindReview:
-		info.ReviewWorktree = w.Worktree
+		info.ReviewWorktree, info.Queue = w.Worktree, w.Queue
 	case lifecycle.KindQA:
 		info.QAWorktree, info.MergeCommit, info.MergedAt, info.Recheck = w.Worktree, w.MergeCommit, w.MergedAt, w.Recheck
 	case lifecycle.KindLead:
