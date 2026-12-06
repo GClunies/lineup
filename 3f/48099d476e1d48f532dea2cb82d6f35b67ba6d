@@ -1,0 +1,38 @@
+internal/configpanel/model_test.go
+  s_a119fa347b3f05::t_83eb71f7ff513d 277-285,287-290
+  s_a119fa347b3f05::t_7f35fb29ad9d9b 286
+internal/config/config.go
+  s_a119fa347b3f05::t_03f55b277108af 141-142,144-147,150-154,158-180
+  s_a119fa347b3f05::t_a0f124c8a82110 439-440,443-444
+  s_a119fa347b3f05::t_675748a55e9a11 539
+internal/config/config_test.go
+  s_a119fa347b3f05::t_08b0321b8fb7ac 765-774
+  s_a119fa347b3f05::t_f361d43e424ad9 753-757
+internal/config/catalog_test.go
+  s_a119fa347b3f05::t_b5e4cc76e9ae5e 155
+  s_a119fa347b3f05::t_761633f84a65e1 168
+internal/config/catalog.go
+  s_a119fa347b3f05::t_ddb8474a096e4b 164-165
+  s_a119fa347b3f05::t_e6efe73a5ca6cd 412-414,417-421
+  s_a119fa347b3f05::t_2f9b30d067da9d 173-174
+  s_a119fa347b3f05::t_4e1de58cf3fe2f 170-171
+  s_a119fa347b3f05::t_c661a7a4974ee6 75-76
+  s_a119fa347b3f05::t_bca73f18ddc130 167-168
+  s_a119fa347b3f05::t_66afcef28747b2 256-262,267
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "3f48099d476e1d48f532dea2cb82d6f35b67ba6d",
+  "prompts": {},
+  "sessions": {
+    "s_a119fa347b3f05": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c1ec9c7d-5834-4f78-bc20-821eb7843114",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
