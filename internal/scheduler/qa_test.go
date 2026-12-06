@@ -321,6 +321,27 @@ func TestTheQAThresholdHoldsADueCheck(t *testing.T) {
 	}
 }
 
+// PROD-LIFE-024: the threshold op with off turns the qa threshold off, so the
+// check that waits at it starts, and its flag clears.
+func TestTheQAThresholdOffStartsTheCheckThatWaits(t *testing.T) {
+	h, _ := newQA(t, qaConfig{}, func(d *Deps) { d.Thresholds[lifecycle.ThresholdQA] = 1 })
+	h.checking()
+	h.do(Request{Op: "add", Repo: "data", Text: "Fix the docs"})
+	h.rex.exits(h.waitTab("wt lineup/ah-1-fix-the-docs"), 0)
+	eventually(t, "AH-1 live", func() bool { return h.task("AH-1").Live })
+	h.merge(PRKey{Repo: "acme/data", Branch: "lineup/ah-1-fix-the-docs"}, 43)
+	h.waitStage("AH-1", lifecycle.Done)
+	eventually(t, "QA-AH-1 held", func() bool { return h.flagOf("QA-AH-1") == "threshold" })
+	h.do(Request{Op: "threshold", Key: "qa", Value: "off"})
+	h.waitStage("QA-AH-1", lifecycle.Verifying)
+	if v := h.task("QA-AH-1"); v.Flag != "" {
+		t.Fatalf("the started check kept the flag %q", v.Flag)
+	}
+	if q := h.do(Request{Op: "ls"}).(BoardView).Threshold(lifecycle.ThresholdQA); q.String() != "qa 2, no threshold" {
+		t.Fatalf("qa line %q, want qa 2, no threshold", q)
+	}
+}
+
 // Each check that comes due at the qa threshold waits with the flag
 // threshold. When the count drops, the earliest next check starts first,
 // though its Task came later (ARCH-QA-003).

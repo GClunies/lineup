@@ -303,6 +303,33 @@ func TestTheThresholdOpSetsWhatTheNextAddChecks(t *testing.T) {
 	}
 }
 
+// PROD-LIFE-024: the threshold op with off turns the build threshold off, so
+// each add starts with no yes, past any count. The line reads build 3, no
+// threshold, and the other kinds keep their thresholds.
+func TestTheBuildThresholdOffNeverAsks(t *testing.T) {
+	h := newHarness(t, filepath.Join(t.TempDir(), "state.db"), nil, func(d *Deps) {
+		d.Thresholds[lifecycle.ThresholdBuild], d.Thresholds[lifecycle.ThresholdReview] = 1, 3
+	})
+	h.do(Request{Op: "add", Issue: "ENG-1"})
+	h.do(Request{Op: "threshold", Key: "build", Value: "off"})
+	for _, id := range []string{"ENG-2", "ENG-3"} {
+		if _, err := h.s.Handle(context.Background(), Request{Op: "add", Issue: id}); err != nil {
+			t.Fatalf("add %s with the build threshold off: %v", id, err)
+		}
+	}
+	v := h.do(Request{Op: "ls"}).(BoardView)
+	if b := v.Threshold(lifecycle.ThresholdBuild); b.String() != "build 3, no threshold" || b.Over() {
+		t.Fatalf("build line %q over %v, want build 3, no threshold", b, b.Over())
+	}
+	if r := v.Threshold(lifecycle.ThresholdReview); r.Threshold != 3 {
+		t.Fatalf("review threshold %d, want 3: off of build changes no other kind", r.Threshold)
+	}
+	h.do(Request{Op: "threshold", Key: "build", Value: "3"})
+	if _, err := h.s.Handle(context.Background(), Request{Op: "add", Issue: "ENG-4"}); err == nil || err.Error() != "over threshold: build 3/3" {
+		t.Fatalf("add after the threshold is 3 again: %v, want over threshold: build 3/3", err)
+	}
+}
+
 // noCheckoutConfig has no checkout, so it maps no Issue to a Repo.
 type noCheckoutConfig struct{ fakeConfig }
 

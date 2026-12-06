@@ -577,6 +577,31 @@ func TestTheUserStartsTheReviewsThatWait(t *testing.T) {
 	}
 }
 
+// PROD-LIFE-024: the threshold op with off turns the review threshold off, so
+// a fill holds no PR back and no PR waits. A fill still starts one review in
+// each Repo, so each fill starts the next PR of acme/data.
+func TestAFillWithTheReviewThresholdOffMakesNothingWait(t *testing.T) {
+	h := queueHarness(t, 1, authorQueue("q", "hopper"))
+	h.gh.found = map[string][]github.PullRequest{"q": {queuePR("acme/data", 7, 30), queuePR("acme/data", 8, 20), queuePR("acme/data", 9, 10)}}
+	h.s.fill(context.Background())
+	if wait := h.waits(); !slices.Equal(wait, []string{"q #8", "q #9"}) {
+		t.Fatalf("wait %v at review 1, want #8 and #9", wait)
+	}
+	h.do(Request{Op: "threshold", Key: "review", Value: "off"})
+	for i, want := range [][]string{
+		{"PR-7 #7 Reviewing", "PR-8 #8 Reviewing"},
+		{"PR-7 #7 Reviewing", "PR-8 #8 Reviewing", "PR-9 #9 Reviewing"},
+	} {
+		h.s.fill(context.Background())
+		if got, wait := h.reviews(), h.waits(); !slices.Equal(got, want) || len(wait) != 0 {
+			t.Fatalf("after fill %d with review off: reviews %v wait %v, want %v and nothing waiting", i+1, got, wait, want)
+		}
+	}
+	if r := h.do(Request{Op: "ls"}).(BoardView).Threshold(lifecycle.ThresholdReview); r.String() != "review 3, no threshold" {
+		t.Fatalf("review line %q, want review 3, no threshold", r)
+	}
+}
+
 // When the count drops below the threshold, the next fill starts the PR that
 // waits, with no ask (PROD-REVIEW-007).
 func TestAWaitingReviewStartsWhenTheCountDrops(t *testing.T) {
