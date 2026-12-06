@@ -74,3 +74,7 @@ One step on the Task's lane converges the tab on one side pane. It runs after a 
 
 Because: a typed `hunk` has the label `shell`, and a rexweb pane has the page's title and runs `bash` with the `rexweb-pane` script as its first argument. One check alone misses a pane.
 Not: the merge-base computed once in the pane's shell, which freezes the base.
+
+## ARCH-REX-013: One step on the Lead's lane converges the tabs of its Project
+
+One step on the Lead's lane converges the tabs of the Project's session on the tree of its Records. The loop queues the step each time that tree changes. The step reads the session's tabs from Rex, moves each tab of the tree that is out of place, and renames each tab whose label differs. The Lead's tab goes first, and each other tab right after the tab before it in the tree. A tab that lineup does not own stays where Rex leaves it. A failed Rex call logs a warning, and the next poll queues the step again.

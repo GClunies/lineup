@@ -22,6 +22,9 @@ type Window struct{ SessionID, WindowID, BlockID string }
 
 type Status struct{ State, Kind, Msg string }
 
+// Tab is one tab of a session: its window and its label.
+type Tab struct{ WindowID, Label string }
+
 // Pane is one block of a tab: its label, and the name and argv of the
 // program in its foreground, such as hunk. A script's interpreter is the
 // program, and the script is its first argument.
@@ -45,6 +48,13 @@ type Rex interface {
 	// CloseBlock closes one block. Its tab stays while it holds another block.
 	CloseBlock(ctx context.Context, session, block string) error
 	CloseWindow(ctx context.Context, session, window string) error
+	// Tabs returns the tabs of a session in tab order. A missing session has none.
+	Tabs(ctx context.Context, session string) ([]Tab, error)
+	// RenameWindow gives the tab the label. A missing tab is no error.
+	RenameWindow(ctx context.Context, session, window, label string) error
+	// MoveWindow moves the tab right after the tab after, or first when after
+	// is "". A missing tab is no error.
+	MoveWindow(ctx context.Context, session, window, after string) error
 	DestroySession(ctx context.Context, session string) error
 	// Blocks returns the IDs of the live blocks in a session. A missing session has none.
 	Blocks(ctx context.Context, session string) (map[string]bool, error)
@@ -188,7 +198,9 @@ type WorkerSpec struct {
 	// Conversation is the ID of the Task's Claude conversation. The Task's
 	// first Worker starts it, and a Worker in a new tab resumes it.
 	Conversation string
-	// Name is the Worker's session name, the same as its Rex tab label.
+	// Name is the Worker's session name: its Rex tab label with no branch of
+	// a Project's tree, because the branch changes when a tab beside it opens
+	// or closes (PROD-PROJ-016).
 	Name string
 	// ReviewCycle is the review bot's score that started a Responding round,
 	// or nil.

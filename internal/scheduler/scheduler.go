@@ -103,6 +103,9 @@ type Scheduler struct {
 	fixing map[string]bool
 	// runSteps holds each Lead whose run step waits on its lane.
 	runSteps map[string]bool
+	// layouts holds the tree of each Lead's session that its last layout
+	// step was queued for (ARCH-REX-013).
+	layouts map[string][]projectTab
 }
 
 type orphan struct {
@@ -122,7 +125,7 @@ func New(d Deps) (*Scheduler, error) {
 		recs: map[string]*Record{}, lanes: map[string]chan func(context.Context){},
 		watchers: map[chan BoardView]struct{}{}, orphans: map[string][]orphan{},
 		repoLocks: map[string]*sync.Mutex{}, sideChecks: map[string]bool{}, fixing: map[string]bool{},
-		runSteps: map[string]bool{},
+		runSteps: map[string]bool{}, layouts: map[string][]projectTab{},
 	}
 	paused, err := d.Store.Setting(pausedKey)
 	if err != nil {
@@ -209,6 +212,7 @@ func (s *Scheduler) Run(ctx context.Context, events <-chan RexEvent) error {
 			s.clockQA()
 			s.checkSides()
 			s.runProjects()
+			s.layoutProjects()
 			go s.poll(ctx, nil)
 		}
 	}
@@ -346,6 +350,9 @@ func (s *Scheduler) save(r *Record, events ...store.Event) {
 		s.d.Log.Error("save", "task", r.ID, "err", err)
 	}
 	s.publish()
+	if lead, ok := s.projectLead(r); ok {
+		s.layoutLater(lead)
+	}
 }
 
 // enqueue runs f on the Task's lane. Each Task's Effects run in order, and
@@ -462,7 +469,7 @@ func (s *Scheduler) setup(ctx context.Context, r Record) {
 	if r.keptSetupTab() {
 		s.closeTab(ctx, r)
 	}
-	w, err := s.d.Rex.NewWindow(ctx, session, r.tabLabel(), r.Repo, nil, s.d.Worktrees.CreateArgv(r.Repo, r.Branch), true)
+	w, err := s.d.Rex.NewWindow(ctx, session, s.newTabLabel(r), r.Repo, nil, s.d.Worktrees.CreateArgv(r.Repo, r.Branch), true)
 	if err != nil {
 		s.setupFailed(r.ID, "rex tab: "+err.Error())
 		return
@@ -1082,13 +1089,15 @@ func (s *Scheduler) recover(ctx context.Context) {
 	s.tidy()
 }
 
-// renameRepoSessions gives each build Task's session the Repo key. A Record
-// from before the key names its session after the Repo's folder. The rename
-// keeps the session's ID, so its tabs stay open. Only the loop calls it.
+// renameRepoSessions gives the session of each build Task outside a Project
+// the Repo key. A Record from before the key names its session after the
+// Repo's folder. The rename keeps the session's ID, so its tabs stay open. A
+// Task of a Project keeps the Project's session (PROD-PROJ-015). Only the
+// loop calls it.
 func (s *Scheduler) renameRepoSessions(ctx context.Context) {
 	renamed := map[string]bool{}
 	for _, r := range s.list() {
-		if r.Kind != lifecycle.KindBuild {
+		if r.Kind != lifecycle.KindBuild || r.Lead != "" {
 			continue
 		}
 		key, _ := s.d.Config.SetUp(r.Repo)

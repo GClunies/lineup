@@ -604,13 +604,17 @@ func (s *Scheduler) add(ctx context.Context, req Request, lead string) (TaskView
 				r.Branch = "lineup/" + strings.ToLower(r.ID) + "-" + slug
 			}
 		}
+		session := key
 		if lead != "" {
-			if l, ok := s.recs[lead]; !ok || l.Stage != lifecycle.Running {
+			l, ok := s.recs[lead]
+			if !ok || l.Stage != lifecycle.Running {
 				return errRunStopped
 			}
 			if _, ok := s.find(r.ID); ok {
 				return errStarted
 			}
+			// A Task of a run opens in the Project's session (PROD-PROJ-015).
+			session = l.Session
 		}
 		if old, ok := s.find(r.ID); ok {
 			if r.Issue != nil && (old.Issue == nil || old.Issue.Tracker() != r.Issue.Tracker()) {
@@ -634,7 +638,7 @@ func (s *Scheduler) add(ctx context.Context, req Request, lead string) (TaskView
 			s.d.Store.SetSetting("next_id", strconv.Itoa(adHoc+1))
 		}
 		r.RepoLabel = repoLabel(r.Repo, s.repos())
-		r.Session = key
+		r.Session = session
 		r.Task = *t
 		s.board.Tasks[r.ID] = &r.Task
 		r.Overrides = maps.Clone(req.Set)

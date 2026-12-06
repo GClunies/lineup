@@ -89,7 +89,7 @@ func (s *Scheduler) spec(r Record, stage lifecycle.Stage) WorkerSpec {
 		Restart: replaced, Steers: steers,
 		Task: r.ID, Kind: r.Kind, Stage: stage, Repo: r.Repo, Worktree: r.Worktree, Branch: r.Branch,
 		Issue: r.Issue, Text: r.Text, PRURL: prURL(r.PR), Overrides: r.Overrides,
-		Conversation: r.Conversation, Name: r.tabLabel(), ReviewCycle: r.ReviewCycle(),
+		Conversation: r.Conversation, Name: r.tabLabel(""), ReviewCycle: r.ReviewCycle(),
 		Bar: r.Policy.Bar, Standing: r.Standing, Queue: r.Queue,
 	}
 	if r.Review != nil {
@@ -165,7 +165,7 @@ func (s *Scheduler) openWorker(ctx context.Context, r Record, stage lifecycle.St
 	}
 	w, inSetup := s.workerInSetupTab(ctx, r, folder, env, argv)
 	if !inSetup {
-		if w, err = s.d.Rex.NewWindow(ctx, session, r.tabLabel(), folder, env, argv, false); err != nil {
+		if w, err = s.d.Rex.NewWindow(ctx, session, s.newTabLabel(r), folder, env, argv, false); err != nil {
 			s.fail(r.ID, "rex tab", err)
 			return false
 		}
