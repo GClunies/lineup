@@ -231,11 +231,12 @@ func (s *Scheduler) Handle(ctx context.Context, req Request) (any, error) {
 		if err != nil {
 			return nil, err
 		}
-		if req.N < 1 {
-			return nil, fmt.Errorf("the %s threshold must be at least 1", k)
+		n, err := lifecycle.ParseThreshold(req.Value)
+		if err != nil {
+			return nil, fmt.Errorf("the %s threshold: %w", k, err)
 		}
 		s.call(func() {
-			s.board.Thresholds[k] = req.N
+			s.board.Thresholds[k] = n
 			s.publish()
 		})
 		return nil, nil

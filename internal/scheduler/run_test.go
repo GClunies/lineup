@@ -139,7 +139,7 @@ func TestAClosedDependencyFlagsTheLead(t *testing.T) {
 // count that drops starts the next one with no ask.
 func TestARunWaitsAtTheBuildThreshold(t *testing.T) {
 	h := newHarness(t, filepath.Join(t.TempDir(), "state.db"), nil)
-	h.do(Request{Op: "threshold", Key: "build", N: 1})
+	h.do(Request{Op: "threshold", Key: "build", Value: "1"})
 	h.splitReady(openIssue("ENG-7"), openIssue("ENG-8"), openIssue("ENG-9"))
 	h.run(Request{Op: "run", Text: "Billing"})
 	h.waitFlag("LEAD-1", "threshold", "build 1/1: ENG-8 waits")
@@ -165,7 +165,7 @@ func TestARunWaitsAtTheBuildThreshold(t *testing.T) {
 // run too.
 func TestTheStopAndTheCloseOfTheLeadEndTheStarts(t *testing.T) {
 	h := newHarness(t, filepath.Join(t.TempDir(), "state.db"), nil)
-	h.do(Request{Op: "threshold", Key: "build", N: 1})
+	h.do(Request{Op: "threshold", Key: "build", Value: "1"})
 	h.splitReady(openIssue("ENG-7"), openIssue("ENG-8"), openIssue("ENG-9"))
 	h.run(Request{Op: "run", Text: "Billing"})
 	h.waitFlag("LEAD-1", "threshold", "build 1/1: ENG-8 waits")

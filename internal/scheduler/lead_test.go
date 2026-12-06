@@ -221,7 +221,7 @@ func TestALeadsQuestionWaitsForTheUser(t *testing.T) {
 // The build threshold does not count a Lead (PROD-LIFE-003).
 func TestALeadNeverCountsTowardTheBuildThreshold(t *testing.T) {
 	h := newHarness(t, filepath.Join(t.TempDir(), "state.db"), nil)
-	h.do(Request{Op: "threshold", Key: "build", N: 1})
+	h.do(Request{Op: "threshold", Key: "build", Value: "1"})
 	h.shape("Billing", "")
 	if v := h.do(Request{Op: "add", Issue: "ENG-1"}).(TaskView); v.Stage != "Working" {
 		t.Fatalf("a build Task beside a Lead = %+v", v)
@@ -237,7 +237,7 @@ func TestALeadNeverCountsTowardTheBuildThreshold(t *testing.T) {
 // whatever the threshold (PROD-LIFE-003, PROD-PROJ-002).
 func TestAShapeAtTheProjectsThresholdAsksAndLeavesNothing(t *testing.T) {
 	h := newHarness(t, filepath.Join(t.TempDir(), "state.db"), nil)
-	h.do(Request{Op: "threshold", Key: "projects", N: 1})
+	h.do(Request{Op: "threshold", Key: "projects", Value: "1"})
 	h.shape("Billing", "")
 	_, err := h.s.Handle(context.Background(), Request{Op: "shape", Text: "Payments"})
 	var over *lifecycle.OverThresholdError

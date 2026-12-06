@@ -283,17 +283,18 @@ func TestAnAddAtTheThresholdSendsTheCountOverTheSocket(t *testing.T) {
 func TestTheThresholdOpSetsWhatTheNextAddChecks(t *testing.T) {
 	h := newHarness(t, filepath.Join(t.TempDir(), "state.db"), nil)
 	ctx := context.Background()
-	for _, req := range []Request{{Op: "threshold", Key: "wip", N: 2}, {Op: "threshold", Key: "build", N: 0}} {
+	for _, req := range []Request{{Op: "threshold", Key: "wip", Value: "2"}, {Op: "threshold", Key: "build", Value: "0"},
+		{Op: "threshold", Key: "build", Value: "Off"}, {Op: "threshold", Key: "build"}} {
 		if _, err := h.s.Handle(ctx, req); err == nil {
-			t.Errorf("threshold %s %d: no error", req.Key, req.N)
+			t.Errorf("threshold %s %q: no error", req.Key, req.Value)
 		}
 	}
 	h.do(Request{Op: "add", Issue: "ENG-1"})
-	h.do(Request{Op: "threshold", Key: "build", N: 1})
+	h.do(Request{Op: "threshold", Key: "build", Value: "1"})
 	if _, err := h.s.Handle(ctx, Request{Op: "add", Issue: "ENG-2"}); err == nil || err.Error() != "over threshold: build 1/1" {
 		t.Fatalf("add after the threshold op: %v, want over threshold: build 1/1", err)
 	}
-	h.do(Request{Op: "threshold", Key: "build", N: 2})
+	h.do(Request{Op: "threshold", Key: "build", Value: "2"})
 	h.do(Request{Op: "add", Issue: "ENG-2"})
 	want := []ThresholdView{{Kind: lifecycle.ThresholdProjects}, {Kind: lifecycle.ThresholdBuild, Count: 2, Threshold: 2},
 		{Kind: lifecycle.ThresholdReview}, {Kind: lifecycle.ThresholdQA}}

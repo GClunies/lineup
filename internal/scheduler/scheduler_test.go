@@ -1420,7 +1420,7 @@ func TestThePollOpPollsNow(t *testing.T) {
 // with the yes starts (PROD-LIFE-003).
 func TestAnAddAtTheBuildThresholdAsksAndLeavesNothing(t *testing.T) {
 	h := newHarness(t, filepath.Join(t.TempDir(), "state.db"), nil)
-	h.do(Request{Op: "threshold", Key: "build", N: 1})
+	h.do(Request{Op: "threshold", Key: "build", Value: "1"})
 	h.do(Request{Op: "add", Issue: "ENG-1"})
 	adHoc := Request{Op: "add", Repo: "web", Text: "Fix map tooltip"}
 	for _, req := range []Request{{Op: "add", Issue: "ENG-2"}, adHoc} {
