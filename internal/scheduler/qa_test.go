@@ -620,7 +620,7 @@ func TestParseWhen(t *testing.T) {
 // A QA tab drops the owner of a GitHub ID and keeps QA- (PROD-QA-002).
 func TestAQATabLabelDropsTheGitHubOwner(t *testing.T) {
 	r := Record{Task: lifecycle.Task{ID: "QA-GClunies/lineup#123", Kind: lifecycle.KindQA}, Title: "Add billing model"}
-	if got := r.tabLabel(); got != "QA-lineup#123 Add billing model" {
+	if got := r.tabLabel(""); got != "QA-lineup#123 Add billing model" {
 		t.Fatalf("label = %q", got)
 	}
 }

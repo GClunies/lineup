@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 	"unicode/utf8"
+
+	"github.com/gclunies/lineup/internal/lifecycle"
 )
 
 func TestTabLabel(t *testing.T) {
@@ -64,7 +66,7 @@ func TestTabLabel(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := tt.rec.tabLabel()
+			got := tt.rec.tabLabel("")
 			if got != tt.want {
 				t.Errorf("tabLabel() = %q, want %q", got, tt.want)
 			}
@@ -73,6 +75,35 @@ func TestTabLabel(t *testing.T) {
 			}
 			if id := strings.Fields(got)[0]; !strings.HasSuffix(tt.rec.ID, id) {
 				t.Errorf("tabLabel() = %q does not start with the ID %q or its repo#n", got, tt.rec.ID)
+			}
+		})
+	}
+}
+
+// The branch of a Project's tree starts the label and counts toward its 32
+// characters, and the cut never falls inside the branch or the ID
+// (PROD-PROJ-016).
+func TestTabLabelWithABranch(t *testing.T) {
+	tests := []struct {
+		name, branch string
+		rec          Record
+		want         string
+	}{
+		{"a title that fits", "├ ", Record{Task: lifecycle.Task{ID: "ENG-1"}, Title: "Add billing model"},
+			"├ ENG-1 Add billing model"},
+		{"a long title cuts at a word", "│ └ ", Record{Task: lifecycle.Task{ID: "ENG-12"}, Title: "Drop the kyp_v3 Snowflake tables and views"},
+			"│ └ ENG-12 Drop the kyp_v3…"},
+		{"a first word that does not fit is cut after the ID", "\u200b  └ ", Record{Task: lifecycle.Task{ID: "QA-AH-7", Kind: lifecycle.KindQA}, Title: strings.Repeat("x", 50)},
+			"\u200b  └ QA-AH-7 " + strings.Repeat("x", 18) + "…"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := tt.rec.tabLabel(tt.branch)
+			if got != tt.want {
+				t.Errorf("tabLabel(%q) = %q, want %q", tt.branch, got, tt.want)
+			}
+			if n := utf8.RuneCountInString(got); n > tabLabelWidth {
+				t.Errorf("tabLabel(%q) = %q has %d characters, want at most %d", tt.branch, got, n, tabLabelWidth)
 			}
 		})
 	}

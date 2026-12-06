@@ -462,7 +462,7 @@ func (s *Scheduler) setup(ctx context.Context, r Record) {
 	if r.keptSetupTab() {
 		s.closeTab(ctx, r)
 	}
-	w, err := s.d.Rex.NewWindow(ctx, session, r.tabLabel(), r.Repo, nil, s.d.Worktrees.CreateArgv(r.Repo, r.Branch), true)
+	w, err := s.d.Rex.NewWindow(ctx, session, r.tabLabel(""), r.Repo, nil, s.d.Worktrees.CreateArgv(r.Repo, r.Branch), true)
 	if err != nil {
 		s.setupFailed(r.ID, "rex tab: "+err.Error())
 		return

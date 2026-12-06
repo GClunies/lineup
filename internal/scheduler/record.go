@@ -145,14 +145,16 @@ var (
 	commitType = regexp.MustCompile(`^[a-z]+(\([^)]*\))?!?:\s*`)
 )
 
-// tabLabel names the Task's tab and its Worker's conversation. It is the
-// Task's ID and its title, cut at a word to tabLabelWidth characters with a
-// closing "…". A GitHub ID loses its owner, because the Repo session names it
-// (PROD-TABS-003), and a QA Task keeps QA- before it (PROD-QA-002). A
-// review's title loses its repo#n prefix, its issue key, and its commit type,
-// because the ID already names the PR. A Lead's label starts with ◆, which
-// counts toward the width (PROD-PROJ-016).
-func (r *Record) tabLabel() string {
+// tabLabel names the Task's tab, and with no branch its Worker's
+// conversation. It is the branch, the Task's ID, and its title, cut at a word
+// to tabLabelWidth characters with a closing "…". The branch is the Task's
+// place in its Project's tree. It counts toward the width, and the cut never
+// falls inside it or the ID (PROD-PROJ-016). A GitHub ID loses its owner,
+// because the Repo session names it (PROD-TABS-003), and a QA Task keeps QA-
+// before it (PROD-QA-002). A review's title loses its repo#n prefix, its
+// issue key, and its commit type, because the ID already names the PR. A
+// Lead's label starts with ◆, which counts toward the width (PROD-PROJ-016).
+func (r *Record) tabLabel(branch string) string {
 	id := r.ID
 	if KindOf(id, nil) == KindGitHub {
 		_, id, _ = strings.Cut(id, "/")
@@ -163,6 +165,7 @@ func (r *Record) tabLabel() string {
 	if r.Kind == lifecycle.KindLead {
 		id = "◆ " + id
 	}
+	id = branch + id
 	title := r.Title
 	if r.Review != nil {
 		title = repoPrefix.ReplaceAllString(title, "")
