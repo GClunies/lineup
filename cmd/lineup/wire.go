@@ -385,7 +385,11 @@ func (p harnessPort) Command(ctx context.Context, w scheduler.WorkerSpec, prompt
 	if err != nil {
 		return nil, nil, err
 	}
-	argv, env := claude.Command(res.Claude, dir, res.Stages[w.Kind.FirstStage()], w.Kind, w.Conversation, w.Name, prompt, w.ReadOnly, addDirs...)
+	var tracker string
+	if w.Project != nil {
+		tracker = w.Project.Kind
+	}
+	argv, env := claude.Command(res.Claude, dir, res.Stages[w.Kind.FirstStage()], w.Kind, tracker, w.Conversation, w.Name, prompt, w.ReadOnly, addDirs...)
 	return argv, env, nil
 }
 
@@ -393,8 +397,11 @@ func (p harnessPort) Command(ctx context.Context, w scheduler.WorkerSpec, prompt
 func (p harnessPort) leadInfo(w scheduler.WorkerSpec) (*claude.ProjectInfo, []claude.RepoInfo) {
 	var project *claude.ProjectInfo
 	if pr := w.Project; pr != nil {
-		_, slug, _ := linear.ParseProjectURL(pr.URL)
-		project = &claude.ProjectInfo{ID: pr.ID, SlugID: slug, Name: pr.Name, URL: pr.URL, Workspace: pr.Workspace, Teams: pr.TeamKeys}
+		project = &claude.ProjectInfo{Tracker: pr.Kind, ID: pr.ID, Name: pr.Name, URL: pr.URL, Workspace: pr.Workspace, Teams: pr.TeamKeys}
+		_, project.SlugID, _ = linear.ParseProjectURL(pr.URL)
+		if ref, ok := github.ParseProjectURL(pr.URL); ok {
+			project.Owner, project.Number = ref.Owner, ref.Number
+		}
 	}
 	var repos []claude.RepoInfo
 	for _, path := range append([]string{w.Repo}, w.Repos...) {

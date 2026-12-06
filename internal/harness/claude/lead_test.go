@@ -18,38 +18,78 @@ var leadTask = TaskInfo{
 	LeadRepos: []RepoInfo{{"acme/data", "/repos/acme/data"}, {"acme/web", "/repos/acme/web"}},
 }
 
+// toolList is the list of the flag in argv, such as --allowedTools=.
+func toolList(t *testing.T, argv []string, flag string) []string {
+	t.Helper()
+	i := slices.IndexFunc(argv, func(a string) bool { return strings.HasPrefix(a, flag) })
+	if i < 0 {
+		t.Fatalf("argv = %q, want %s", argv, flag)
+	}
+	return strings.Split(strings.TrimPrefix(argv[i], flag), ",")
+}
+
 // A Lead asks and writes to Linear with no permission prompt. It edits no
 // file, starts no Task and no agent, and starts no Issue's work. A resumed
 // Lead keeps its rules (PROD-PROJ-013).
 func TestALeadWritesOnlyToLinear(t *testing.T) {
 	const id = "0b6f8f0e-3c1a-4b8e-9d2f-5a7c1e4b9d20"
+	for _, tracker := range []string{"linear", ""} {
+		for _, prompt := range []string{"shape it", ""} {
+			argv, _ := Command("/bin/claude", "", config.StageConfig{Model: "m"}, lifecycle.KindLead, tracker, id, "◆ LEAD-1 Billing", prompt, false, "/repos/acme/web")
+			if !slices.Equal(toolList(t, argv, "--allowedTools="), []string{"Bash(lineup ask:*)", "Bash(linear:*)"}) {
+				t.Errorf("argv = %q, want lineup ask and linear allowed", argv)
+			}
+			if got, want := toolList(t, argv, "--disallowedTools="), []string{"Edit", "Write", "NotebookEdit", "EnterWorktree", "Agent", "Task", "Bash(lineup add:*)",
+				"Bash(lineup shape:*)", "Bash(lineup review:*)", "Bash(linear issue start:*)", "Bash(linear issue pull-request:*)", "Bash(linear issue delete:*)", "Bash(linear project delete:*)"}; !slices.Equal(got, want) {
+				t.Errorf("denied %q, want %q", got, want)
+			}
+			if i := slices.Index(argv, "--system-prompt-snapshot"); i < 0 || argv[i+1] != "off" {
+				t.Errorf("argv = %q, want --system-prompt-snapshot off", argv)
+			}
+			if i := slices.Index(argv, "--append-system-prompt"); i < 0 || !strings.HasPrefix(argv[i+1], leadRules) || !strings.Contains(argv[i+1], "linear issue create") || strings.Contains(argv[i+1], "gh issue create") {
+				t.Errorf("argv = %q, want the Lead's rules for Linear in the system prompt", argv)
+			}
+			if !slices.Contains(argv, "--add-dir=/repos/acme/web") {
+				t.Errorf("argv = %q, want the other Repo added", argv)
+			}
+			if got := argv[len(argv)-1]; prompt != "" && got != prompt {
+				t.Errorf("argv ends with %q, want the prompt", got)
+			}
+		}
+	}
+}
+
+// The Lead of a GitHub Project reads and writes its Project and its Issues
+// with gh and no permission prompt. It runs no linear command, no gh api,
+// and nothing that closes or deletes an Issue or the Project, or writes an
+// iteration or a sub-issue (PROD-PROJ-001, PROD-PROJ-013).
+func TestAGitHubLeadWritesOnlyToGitHub(t *testing.T) {
+	const id = "0b6f8f0e-3c1a-4b8e-9d2f-5a7c1e4b9d20"
 	for _, prompt := range []string{"shape it", ""} {
-		argv, _ := Command("/bin/claude", "", config.StageConfig{Model: "m"}, lifecycle.KindLead, id, "◆ LEAD-1 Billing", prompt, false, "/repos/acme/web")
-		if !slices.Contains(argv, "--allowedTools=Bash(lineup ask:*),Bash(linear:*)") {
-			t.Errorf("argv = %q, want lineup ask and linear allowed", argv)
+		argv, _ := Command("/bin/claude", "", config.StageConfig{Model: "m"}, lifecycle.KindLead, "github", id, "◆ LEAD-1 Billing", prompt, false, "/repos/acme/web")
+		allowed := toolList(t, argv, "--allowedTools=")
+		if want := []string{"Bash(lineup ask:*)", "Bash(gh project view:*)", "Bash(gh project item-list:*)", "Bash(gh project item-add:*)",
+			"Bash(gh project edit:*)", "Bash(gh issue view:*)", "Bash(gh issue list:*)", "Bash(gh issue create:*)", "Bash(gh issue edit:*)"}; !slices.Equal(allowed, want) {
+			t.Errorf("allowed %q, want %q", allowed, want)
 		}
-		i := slices.IndexFunc(argv, func(a string) bool { return strings.HasPrefix(a, "--disallowedTools=") })
-		if i < 0 {
-			t.Fatalf("argv = %q, want denied tools", argv)
-		}
-		denied := strings.Split(strings.TrimPrefix(argv[i], "--disallowedTools="), ",")
-		for _, tool := range []string{"Edit", "Write", "NotebookEdit", "EnterWorktree", "Agent", "Task", "Bash(lineup add:*)",
-			"Bash(lineup shape:*)", "Bash(lineup review:*)", "Bash(linear issue start:*)", "Bash(linear issue pull-request:*)", "Bash(linear issue delete:*)", "Bash(linear project delete:*)"} {
+		denied := toolList(t, argv, "--disallowedTools=")
+		for _, tool := range []string{"Edit", "Write", "NotebookEdit", "EnterWorktree", "Agent", "Task", "Bash(lineup add:*)", "Bash(lineup shape:*)",
+			"Bash(lineup review:*)", "Bash(gh pr:*)", "Bash(gh issue delete:*)", "Bash(gh issue close:*)", "Bash(gh issue reopen:*)",
+			"Bash(gh issue develop:*)", "Bash(gh issue transfer:*)", "Bash(gh project delete:*)", "Bash(gh project close:*)",
+			"Bash(gh project item-delete:*)", "Bash(gh project item-archive:*)", "Bash(gh project item-edit:*)",
+			"Bash(gh project field-create:*)", "Bash(gh project field-delete:*)", "Bash(gh repo:*)", "Bash(gh api:*)"} {
 			if !slices.Contains(denied, tool) {
 				t.Errorf("%s is not denied: %q", tool, denied)
 			}
 		}
-		if i := slices.Index(argv, "--system-prompt-snapshot"); i < 0 || argv[i+1] != "off" {
-			t.Errorf("argv = %q, want --system-prompt-snapshot off", argv)
+		for _, tools := range [][]string{allowed, denied} {
+			if slices.ContainsFunc(tools, func(s string) bool { return strings.Contains(s, "linear") }) {
+				t.Errorf("a GitHub Lead has a linear tool: %q", tools)
+			}
 		}
-		if i := slices.Index(argv, "--append-system-prompt"); i < 0 || argv[i+1] != leadRules {
-			t.Errorf("argv = %q, want the Lead's rules in the system prompt", argv)
-		}
-		if !slices.Contains(argv, "--add-dir=/repos/acme/web") {
-			t.Errorf("argv = %q, want the other Repo added", argv)
-		}
-		if got := argv[len(argv)-1]; prompt != "" && got != prompt {
-			t.Errorf("argv ends with %q, want the prompt", got)
+		i := slices.Index(argv, "--append-system-prompt")
+		if i < 0 || !strings.HasPrefix(argv[i+1], leadRules) || !strings.Contains(argv[i+1], "gh issue create --repo") || strings.Contains(argv[i+1], "linear ") {
+			t.Errorf("argv = %q, want the Lead's rules for GitHub in the system prompt", argv)
 		}
 	}
 }
@@ -70,22 +110,55 @@ func TestTheShapingPromptNamesTheProjectAndItsRepos(t *testing.T) {
 	}
 	restart := leadTask
 	restart.Restart = true
-	if got := Prompt(lifecycle.Shaping, restart, "", ""); !strings.Contains(got, "This is a restart. Read the Project overview and its Issues") {
+	if got := Prompt(lifecycle.Shaping, restart, "", ""); !strings.Contains(got, "This is a restart. Read the Project overview and its Issues before you repeat any write to Linear.") {
+		t.Errorf("restart prompt =\n%s", got)
+	}
+}
+
+// The Shaping prompt of a GitHub Lead names the Project to gh: its number and
+// its owner. The Brief is the readme (PROD-PROJ-002, PROD-PROJ-003).
+func TestTheShapingPromptOfAGitHubLeadNamesTheOwnerAndTheNumber(t *testing.T) {
+	task := leadTask
+	task.Project = &ProjectInfo{Tracker: "github", ID: "PVT_kwHOAbpLvs4BVl8T", Name: "Billing",
+		URL: "https://github.com/users/octo/projects/3", Owner: "octo", Number: 3}
+	got := Prompt(lifecycle.Shaping, task, "grilling", "")
+	for _, want := range []string{
+		"/grilling Shape this GitHub Project with the user.",
+		"\n\nGitHub Project: Billing\nURL: https://github.com/users/octo/projects/3\nProject ID: PVT_kwHOAbpLvs4BVl8T\nNumber: 3\nOwner: octo\n\nRepos of the Project",
+		"leave this behind: the Brief in the Project readme, and the approved Issues",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("prompt lacks %q:\n%s", want, got)
+		}
+	}
+	if strings.Contains(got, "Linear") || strings.Contains(got, "Workspace") {
+		t.Errorf("a GitHub prompt names Linear:\n%s", got)
+	}
+	task.Restart = true
+	if got := Prompt(lifecycle.Shaping, task, "", ""); !strings.Contains(got, "Read the Project readme and its Issues before you repeat any write to GitHub.") {
 		t.Errorf("restart prompt =\n%s", got)
 	}
 }
 
 // The Lead's rules list the headings of the Brief in the order that lineup
-// checks them, and write the Brief as the Project overview from stdin, never
-// from a file (PROD-PROJ-003, PROD-PROJ-018).
+// checks them. A Linear Lead writes the Brief as the Project overview from
+// stdin, and a GitHub Lead as the Project readme, never from a file. A
+// GitHub Lead writes each dependency as a native blocked-by link
+// (PROD-PROJ-003, PROD-PROJ-018, PROD-TRACK-016).
 func TestTheLeadRulesKeepTheHeadingsOfTheBrief(t *testing.T) {
 	if !strings.Contains(leadRules, "Goal, Non-goals, Done when, Decisions, Constraints, A PR I would reject, Checks, and Skill") ||
 		!reflect.DeepEqual(brief.Headings, []string{"Goal", "Non-goals", "Done when", "Decisions", "Constraints", "A PR I would reject", "Checks", "Skill"}) {
 		t.Errorf("the rules and brief.Headings differ: %q", brief.Headings)
 	}
-	for _, want := range []string{"projectUpdate(id: $id, input: { content: $content })", "--variable content=@/dev/stdin", "linear issue create --project <slug ID>", "linear issue relation add"} {
-		if !strings.Contains(leadRules, want) {
-			t.Errorf("the rules lack %q", want)
+	for tracker, wants := range map[string][]string{
+		"linear": {"projectUpdate(id: $id, input: { content: $content })", "--variable content=@/dev/stdin", "linear issue create --project <slug ID>", "linear issue relation add"},
+		"github": {"gh project edit <number> --owner <owner> --readme \"$(cat <<'EOF'", "gh issue create --repo <repo key> --title \"<title>\" --body-file - <<'EOF'",
+			"gh project item-add <number> --owner <owner> --url <issue URL>", "--add-blocked-by"},
+	} {
+		for _, want := range wants {
+			if !strings.Contains(leadTrackers[tracker].rules, want) {
+				t.Errorf("the %s rules lack %q", tracker, want)
+			}
 		}
 	}
 }

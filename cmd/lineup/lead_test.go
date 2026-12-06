@@ -121,6 +121,36 @@ func TestALeadGetsTheShapingSettingsAndItsRepos(t *testing.T) {
 	}
 }
 
+// The Lead of a GitHub Project gets the owner and the number of the Project
+// from its URL, and the gh tools in place of the linear ones
+// (PROD-PROJ-001, PROD-PROJ-013).
+func TestAGitHubLeadGetsItsProjectAndTheGitHubTools(t *testing.T) {
+	claudeOnPath(t)
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	data := gitCheckout(t, filepath.Join(home, "code", "acme", "data"), "git@github.com:acme/data.git")
+	p := harnessPort{cfg: loadConfig(t, "roots = [\"~/code\"]\n")}
+	spec := scheduler.WorkerSpec{Task: "LEAD-1", Kind: lifecycle.KindLead, Stage: lifecycle.Shaping, Repo: data,
+		Name: "◆ LEAD-1 Billing", Conversation: "0b6f8f0e-3c1a-4b8e-9d2f-5a7c1e4b9d20",
+		Project: &scheduler.Project{Kind: scheduler.KindGitHub, ID: "PVT_kwHOAbpLvs4BVl8T", Name: "Billing",
+			URL: "https://github.com/orgs/acme/projects/3"}}
+	prompt, err := p.Prompt(context.Background(), spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "GitHub Project: Billing\nURL: https://github.com/orgs/acme/projects/3\nProject ID: PVT_kwHOAbpLvs4BVl8T\nNumber: 3\nOwner: acme\n"; !strings.Contains(prompt, want) {
+		t.Errorf("prompt lacks %q:\n%s", want, prompt)
+	}
+	argv, _, err := p.Command(context.Background(), spec, prompt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	joined := strings.Join(argv, " ")
+	if !strings.Contains(joined, "Bash(gh issue create:*)") || strings.Contains(joined, "Bash(linear:*)") {
+		t.Errorf("argv = %q, want the gh tools and no linear", argv)
+	}
+}
+
 // --over-threshold is the user's yes to a shape past the projects threshold,
 // before or after the Project (PROD-LIFE-003).
 func TestShapeOverThresholdSendsTheYes(t *testing.T) {

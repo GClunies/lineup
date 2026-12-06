@@ -217,10 +217,11 @@ const NoConversation = "No conversation found"
 // Every Worker can run `lineup ask` with no prompt, because the user's own
 // allow list can be empty, and a QA Worker can also run `lineup qa`. A
 // readOnly Worker has no tool that writes files, so it cannot run `lineup ask`
-// either. A Lead can also run linear, and it gets its rules in the system
-// prompt (PROD-PROJ-013). Every Worker's status line names its Task
-// (PROD-WORKER-017).
-func Command(bin, configDir string, st config.StageConfig, kind lifecycle.Kind, conversation, name, prompt string, readOnly bool, addDirs ...string) ([]string, map[string]string) {
+// either. tracker is the Kind of the Tracker of a Lead's Project. A Lead can
+// also run the commands of that Tracker, and it gets its rules for the
+// Tracker in the system prompt (PROD-PROJ-013). Every Worker's status line
+// names its Task (PROD-WORKER-017).
+func Command(bin, configDir string, st config.StageConfig, kind lifecycle.Kind, tracker, conversation, name, prompt string, readOnly bool, addDirs ...string) ([]string, map[string]string) {
 	argv := []string{bin}
 	if st.Model != "" {
 		argv = append(argv, "--model", st.Model)
@@ -246,7 +247,7 @@ func Command(bin, configDir string, st config.StageConfig, kind lifecycle.Kind, 
 	case readOnly:
 		argv = append(argv, "--disallowedTools="+readOnlyDenied, "--system-prompt-snapshot", "off", "--append-system-prompt", readOnlyPrompt)
 	case kind == lifecycle.KindLead:
-		argv = append(argv, leadAllowed, leadDenied, "--system-prompt-snapshot", "off", "--append-system-prompt", leadRules)
+		argv = append(argv, leadOf(tracker).flags()...)
 	default:
 		argv = append(argv, allowedTools(kind))
 	}
