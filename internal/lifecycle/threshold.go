@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -30,6 +31,21 @@ func ParseThresholdKind(s string) (ThresholdKind, error) {
 		names[i] = string(k)
 	}
 	return "", fmt.Errorf("%q is not one of %s", s, strings.Join(names, ", "))
+}
+
+// ThresholdOff is the value that turns a threshold off (PROD-LIFE-024).
+const ThresholdOff = "off"
+
+// ParseThreshold reads a threshold as the user types it: a whole number of 1
+// or more, or off, which is 0 and means no threshold (PROD-LIFE-024).
+func ParseThreshold(s string) (int, error) {
+	if s == ThresholdOff {
+		return 0, nil
+	}
+	if n, err := strconv.Atoi(s); err == nil && n >= 1 {
+		return n, nil
+	}
+	return 0, fmt.Errorf("%q is not a whole number of 1 or more, or %s", s, ThresholdOff)
 }
 
 // Thresholds is the threshold of each kind of work. A kind that is missing,
