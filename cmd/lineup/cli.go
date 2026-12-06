@@ -657,14 +657,14 @@ func cmdThreshold(c scheduler.Client, args []string, out io.Writer) error {
 	if err != nil {
 		return err
 	}
-	text, value, done := strconv.Itoa(n), strconv.Itoa(n), fmt.Sprintf("Set the %s threshold to %d", k, n)
+	value, done := strconv.Itoa(n), fmt.Sprintf("Set the %s threshold to %d", k, n)
 	if n == 0 {
-		text, value, done = lifecycle.ThresholdOff, strconv.Quote(lifecycle.ThresholdOff), fmt.Sprintf("Turned off the %s threshold", k)
+		value, done = strconv.Quote(lifecycle.ThresholdOff), fmt.Sprintf("Turned off the %s threshold", k)
 	}
 	if err := f.Apply(config.Edit{Level: config.LevelTop, Path: "thresholds." + string(k), Value: &value}); err != nil {
 		return err
 	}
-	switch err := c.Do(scheduler.Request{Op: "threshold", Key: string(k), Value: text}, nil); {
+	switch err := c.Do(scheduler.Request{Op: "threshold", Key: string(k), Value: args[1]}, nil); {
 	case errors.Is(err, scheduler.ErrNotRunning):
 		fmt.Fprintf(out, "%s in %s. The Scheduler is not running, so it takes the value at its next start.\n", done, f.Path)
 	case err != nil:

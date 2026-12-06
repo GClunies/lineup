@@ -157,27 +157,19 @@ func (f thresholdsFile) values() (lifecycle.Thresholds, error) {
 	}
 	out := lifecycle.Thresholds{}
 	for _, k := range lifecycle.ThresholdKinds {
-		switch v := raw[k].(type) {
-		case nil:
-		case int64:
-			if v < 1 {
-				return nil, thresholdErr(k)
-			}
-			out[k] = int(v)
-		case string:
-			if v != lifecycle.ThresholdOff {
-				return nil, thresholdErr(k)
-			}
+		v := raw[k]
+		n, isInt := v.(int64)
+		switch {
+		case v == nil:
+		case isInt && n >= 1:
+			out[k] = int(n)
+		case v == lifecycle.ThresholdOff:
 			out[k] = 0
 		default:
-			return nil, thresholdErr(k)
+			return nil, fmt.Errorf("thresholds.%s must be a whole number of 1 or more, or %q", k, lifecycle.ThresholdOff)
 		}
 	}
 	return out, nil
-}
-
-func thresholdErr(k lifecycle.ThresholdKind) error {
-	return fmt.Errorf("thresholds.%s must be a whole number of 1 or more, or %q", k, lifecycle.ThresholdOff)
 }
 
 // defaultThresholds apply to each kind that [thresholds] does not set.
