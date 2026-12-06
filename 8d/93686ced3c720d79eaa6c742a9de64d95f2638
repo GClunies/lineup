@@ -1,0 +1,27 @@
+internal/config/catalog.go
+  s_a119fa347b3f05::t_4c29587b688822 260
+internal/config/config.go
+  s_a119fa347b3f05::t_31e8a49c27cc76 151
+GLOSSARY.md
+  s_a119fa347b3f05::t_03582192b0280d 226
+cmd/lineup/agent/CLAUDE.md
+  s_a119fa347b3f05::t_63fb77b778a43f 93
+docs/product-intent/lifecycle.md
+  s_a119fa347b3f05::t_e0f5631ef8dff6 95-98
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "8d93686ced3c720d79eaa6c742a9de64d95f2638",
+  "prompts": {},
+  "sessions": {
+    "s_a119fa347b3f05": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c1ec9c7d-5834-4f78-bc20-821eb7843114",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
