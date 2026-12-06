@@ -2,6 +2,7 @@ package linear
 
 import (
 	"context"
+	"errors"
 	"reflect"
 	"slices"
 	"strings"
@@ -165,16 +166,19 @@ func TestFindProjectNamesEachProjectOfAnAmbiguousName(t *testing.T) {
 	}
 }
 
+// A missing name is no match, and no workspace is no sign-in, so that a
+// Project ref with no Kind can ask another Tracker (ARCH-TRACK-007). An
+// unknown workspace is neither.
 func TestFindProjectFailsForAMissingNameAndAnUnknownWorkspace(t *testing.T) {
 	signedIn(t)
 	fakeLinear(t, reply(200, data(map[string]any{"projects": map[string]any{"nodes": []any{}}})))
-	if _, _, err := FindProject(context.Background(), []Workspace{acme}, "Billing"); err == nil || !strings.Contains(err.Error(), `no Linear Project is named "Billing"`) {
+	if _, _, err := FindProject(context.Background(), []Workspace{acme}, "Billing"); !errors.Is(err, ErrNoProject) || !strings.Contains(err.Error(), `no Linear Project is named "Billing"`) {
 		t.Errorf("a missing name: err = %v", err)
 	}
-	if _, _, err := FindProject(context.Background(), []Workspace{acme}, "https://linear.app/globex/project/billing-3f2a1b9c8d7e"); err == nil || !strings.Contains(err.Error(), "lineup login globex") {
+	if _, _, err := FindProject(context.Background(), []Workspace{acme}, "https://linear.app/globex/project/billing-3f2a1b9c8d7e"); err == nil || errors.Is(err, ErrNoProject) || errors.Is(err, ErrNotSignedIn) || !strings.Contains(err.Error(), "lineup login globex") {
 		t.Errorf("an unknown workspace: err = %v", err)
 	}
-	if _, _, err := FindProject(context.Background(), nil, "Billing"); err == nil || !strings.Contains(err.Error(), "lineup login") {
+	if _, _, err := FindProject(context.Background(), nil, "Billing"); !errors.Is(err, ErrNotSignedIn) || !strings.Contains(err.Error(), "lineup login") {
 		t.Errorf("no workspace: err = %v", err)
 	}
 }

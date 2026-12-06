@@ -105,6 +105,36 @@ func TestShapeOfAProjectWithNoRepoNamesTheRepoFlag(t *testing.T) {
 	}
 }
 
+// The Repos of a GitHub Project are the checkouts of its repositories, by
+// key. A repository with no checkout below the roots is left out, and a
+// Project with no checkout names --repo (PROD-PROJ-017).
+func TestShapeOfAGitHubProjectTakesTheReposOfItsRepositories(t *testing.T) {
+	h := newHarness(t, filepath.Join(t.TempDir(), "state.db"), nil)
+	h.tr.repos = []string{"acme/data", "acme/gone"}
+	if v := h.shape("Billing", ""); v.ID != "LEAD-1" || v.Repo != "data" {
+		t.Fatalf("shaped = %+v", v)
+	}
+	h.waitTab("claude shaping")
+	if spec := h.lastSpec(); spec.Repo != "/repos/acme/data" || len(spec.Repos) != 0 || spec.Project == nil || spec.Project.Kind != KindGitHub {
+		t.Fatalf("Lead spec = %+v, project %+v", spec, spec.Project)
+	}
+
+	h = newHarness(t, filepath.Join(t.TempDir(), "state.db"), nil)
+	h.tr.repos = []string{"acme/data"}
+	h.shape("Billing", "web")
+	h.waitTab("claude shaping")
+	if spec := h.lastSpec(); spec.Repo != "/repos/acme/web" || !slices.Equal(spec.Repos, []string{"/repos/acme/data"}) {
+		t.Fatalf("Lead spec = %+v, want web first and data once", spec)
+	}
+
+	h = newHarness(t, filepath.Join(t.TempDir(), "state.db"), nil)
+	h.tr.repos = []string{"acme/gone"}
+	_, err := h.s.Handle(context.Background(), Request{Op: "shape", Text: "Billing"})
+	if err == nil || !strings.Contains(err.Error(), "acme/gone") || !strings.Contains(err.Error(), "--repo") {
+		t.Fatalf("err = %v, want one that names the repository and --repo", err)
+	}
+}
+
 // One Lead serves one Project, so a second shape names it. A closed Lead
 // frees the Project, and the next Lead takes the next ID (PROD-PROJ-002).
 func TestASecondShapeOfTheProjectNamesItsLead(t *testing.T) {

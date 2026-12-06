@@ -4,55 +4,231 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
+	"os"
 	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
 	"testing"
 
+	"github.com/gclunies/lineup/internal/github"
 	"github.com/gclunies/lineup/internal/lifecycle"
+	"github.com/gclunies/lineup/internal/linear"
 	"github.com/gclunies/lineup/internal/scheduler"
 )
 
-// projectSpy is a Linear Tracker with one Project.
+// projectSpy is a Tracker with the Project of each ref in projects. Any
+// other ref is no match. A set err fails each read.
 type projectSpy struct {
 	spyTracker
-	refs *[]string
+	refs     *[]string
+	projects map[string]scheduler.Project
+	err      error
 }
 
 func (p projectSpy) Project(_ context.Context, ref string) (scheduler.Project, error) {
-	*p.refs = append(*p.refs, ref)
-	return scheduler.Project{ID: "p-1", Name: "Billing"}, nil
+	*p.refs = append(*p.refs, p.name+" "+ref)
+	if p.err != nil {
+		return scheduler.Project{}, p.err
+	}
+	if pr, ok := p.projects[ref]; ok {
+		return pr, nil
+	}
+	none := map[string]error{scheduler.KindLinear: linear.ErrNoProject, scheduler.KindGitHub: github.ErrNoProject}[p.name]
+	return scheduler.Project{}, fmt.Errorf("%w is named %q", none, ref)
 }
 
 func (p projectSpy) CompleteProject(_ context.Context, pr scheduler.Project) error {
-	*p.refs = append(*p.refs, "complete "+pr.ID)
+	*p.refs = append(*p.refs, p.name+" complete "+pr.ID)
 	return nil
 }
 
-// A Project comes from Linear when the request names no Tracker. lineup
-// shapes no GitHub Project yet (PROD-PROJ-001, ARCH-TRACK-001).
-func TestTheMuxReadsAProjectOnlyFromLinear(t *testing.T) {
-	var calls, refs []string
-	mux := trackerMux{kinds: map[string]issueTracker{
-		scheduler.KindLinear: projectSpy{spyTracker{name: "linear", calls: &calls}, &refs},
-		scheduler.KindGitHub: spyTracker{name: "github", calls: &calls},
+const (
+	linearBilling = "https://linear.app/acme/project/billing-3f2a1b9c8d7e"
+	githubDocs    = "https://github.com/users/octo/projects/1"
+)
+
+// projectMux has Billing and Payments in Linear, and Docs and Payments on
+// GitHub. linearErr and githubErr fail each read of that Tracker.
+func projectMux(refs *[]string, linearErr, githubErr error) trackerMux {
+	var calls []string
+	return trackerMux{kinds: map[string]issueTracker{
+		scheduler.KindLinear: projectSpy{spyTracker{name: "linear", calls: &calls}, refs, map[string]scheduler.Project{
+			"Billing":     {ID: "p-billing", Name: "Billing", URL: linearBilling},
+			linearBilling: {ID: "p-billing", Name: "Billing", URL: linearBilling},
+			"Payments":    {ID: "p-payments", Name: "Payments", URL: "https://linear.app/acme/project/payments-1a2b3c4d5e6f"},
+		}, linearErr},
+		scheduler.KindGitHub: projectSpy{spyTracker{name: "github", calls: &calls}, refs, map[string]scheduler.Project{
+			"Docs":     {ID: "PVT_docs", Name: "Docs", URL: githubDocs},
+			githubDocs: {ID: "PVT_docs", Name: "Docs", URL: githubDocs},
+			"PVT_docs": {ID: "PVT_docs", Name: "Docs", URL: githubDocs},
+			"Payments": {ID: "PVT_payments", Name: "Payments", URL: "https://github.com/users/octo/projects/2"},
+		}, githubErr},
+		scheduler.KindLocal: spyTracker{name: "local", calls: &calls},
 	}}
-	p, err := mux.Project(context.Background(), "", "Billing")
-	if err != nil || p.Kind != scheduler.KindLinear || p.ID != "p-1" || !slices.Equal(refs, []string{"Billing"}) {
-		t.Fatalf("Project = %+v %v, refs %v", p, err, refs)
+}
+
+// A Project URL or a GitHub node ID names its Tracker, so only that Tracker
+// reads it. A name goes to each Tracker with Projects, and the one match
+// wins (PROD-PROJ-019, ARCH-TRACK-007).
+func TestTheMuxRoutesAProjectRefToItsTracker(t *testing.T) {
+	for _, c := range []struct {
+		kind, ref, wantKind, wantID string
+		wantRefs                    []string
+	}{
+		{"", githubDocs, scheduler.KindGitHub, "PVT_docs", []string{"github " + githubDocs}},
+		{"", "PVT_docs", scheduler.KindGitHub, "PVT_docs", []string{"github PVT_docs"}},
+		{"", linearBilling, scheduler.KindLinear, "p-billing", []string{"linear " + linearBilling}},
+		{"", "Billing", scheduler.KindLinear, "p-billing", []string{"linear Billing", "github Billing"}},
+		{"", "Docs", scheduler.KindGitHub, "PVT_docs", []string{"linear Docs", "github Docs"}},
+		{scheduler.KindGitHub, "Payments", scheduler.KindGitHub, "PVT_payments", []string{"github Payments"}},
+		{scheduler.KindLinear, "Payments", scheduler.KindLinear, "p-payments", []string{"linear Payments"}},
+	} {
+		var refs []string
+		p, err := projectMux(&refs, nil, nil).Project(context.Background(), c.kind, c.ref)
+		if err != nil || p.Kind != c.wantKind || p.ID != c.wantID || !slices.Equal(refs, c.wantRefs) {
+			t.Errorf("Project(%q, %q) = %+v, %v, reads %q; want %s %s, reads %q", c.kind, c.ref, p, err, refs, c.wantKind, c.wantID, c.wantRefs)
+		}
 	}
-	if _, err := mux.Project(context.Background(), scheduler.KindGitHub, "octo/1"); err == nil || !strings.Contains(err.Error(), "only a Linear Project") {
-		t.Fatalf("a GitHub Project: err = %v", err)
+}
+
+// A name that more than one Tracker holds reads nothing and lists the URLs.
+// A name that no Tracker holds gives the error of each (PROD-PROJ-019).
+func TestTheMuxRefusesANameInTwoTrackersOrInNone(t *testing.T) {
+	var refs []string
+	mux := projectMux(&refs, nil, nil)
+	_, err := mux.Project(context.Background(), "", "Payments")
+	if err == nil || !strings.Contains(err.Error(), "https://linear.app/acme/project/payments-1a2b3c4d5e6f, https://github.com/users/octo/projects/2") {
+		t.Errorf("a name in both Trackers: err = %v", err)
 	}
-	// PROD-PROJ-014: the close in Project done completes the Project in its
-	// own Tracker.
-	if err := mux.CompleteProject(context.Background(), scheduler.Project{ID: "p-1"}); err != nil || !slices.Equal(refs, []string{"Billing", "complete p-1"}) {
-		t.Fatalf("CompleteProject: %v, refs %v", err, refs)
+	_, err = mux.Project(context.Background(), "", "Nothing")
+	if !errors.Is(err, linear.ErrNoProject) || !errors.Is(err, github.ErrNoProject) {
+		t.Errorf("a name in no Tracker: err = %v, want the no match of each", err)
 	}
-	if err := mux.CompleteProject(context.Background(), scheduler.Project{Kind: scheduler.KindGitHub, ID: "octo/1"}); err == nil || !strings.Contains(err.Error(), "only a Linear Project") {
-		t.Fatalf("a GitHub Project: err = %v", err)
+}
+
+// A Tracker whose Projects are off is no match, so the match of the other
+// Tracker wins, and its error shows when nothing matches. Any other error
+// fails the read, as the Tracker could hold the name too (ARCH-TRACK-007).
+func TestTheMuxSkipsATrackerWhoseProjectsAreOff(t *testing.T) {
+	var refs []string
+	off := offError{errors.New("gh lacks the project scope, which GitHub Projects need: run `gh auth refresh -s project`")}
+	mux := projectMux(&refs, nil, off)
+	if p, err := mux.Project(context.Background(), "", "Billing"); err != nil || p.Kind != scheduler.KindLinear {
+		t.Errorf("Billing with GitHub off = %+v, %v", p, err)
+	}
+	if _, err := mux.Project(context.Background(), "", "Nothing"); err == nil || !strings.Contains(err.Error(), "gh auth refresh -s project") ||
+		!errors.Is(err, linear.ErrNoProject) {
+		t.Errorf("no match with GitHub off: err = %v", err)
+	}
+	if _, err := mux.Project(context.Background(), "", githubDocs); err == nil || !strings.Contains(err.Error(), "gh auth refresh -s project") {
+		t.Errorf("a GitHub URL with GitHub off: err = %v", err)
+	}
+	mux = projectMux(&refs, errors.New("linear: 503"), nil)
+	if _, err := mux.Project(context.Background(), "", "Docs"); err == nil || !strings.Contains(err.Error(), "linear: 503") {
+		t.Errorf("Docs with a Linear failure: err = %v, want the failure", err)
+	}
+}
+
+// The close in Project done completes the Project in its own Tracker. The
+// Local Tracker has no Project (PROD-PROJ-001, PROD-PROJ-014).
+func TestTheMuxCompletesAProjectInItsTracker(t *testing.T) {
+	var refs []string
+	mux := projectMux(&refs, nil, nil)
+	for _, p := range []scheduler.Project{{Kind: scheduler.KindLinear, ID: "p-billing"}, {Kind: scheduler.KindGitHub, ID: "PVT_docs"}} {
+		if err := mux.CompleteProject(context.Background(), p); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if want := []string{"linear complete p-billing", "github complete PVT_docs"}; !slices.Equal(refs, want) {
+		t.Errorf("completes %q, want %q", refs, want)
+	}
+	if err := mux.CompleteProject(context.Background(), scheduler.Project{Kind: scheduler.KindLocal, ID: "x"}); err == nil || !strings.Contains(err.Error(), "has no Projects") {
+		t.Errorf("a local Project: err = %v", err)
+	}
+	if _, err := mux.Project(context.Background(), scheduler.KindLocal, "Billing"); err == nil || !strings.Contains(err.Error(), "has no Projects") {
+		t.Errorf("a local Project read: err = %v", err)
+	}
+}
+
+// fakeProjectGH is gh with the given scopes and the GitHub Project Docs. It
+// logs the arguments of each call, one line for each.
+func fakeProjectGH(t *testing.T, scopes string) (*github.Client, string) {
+	t.Helper()
+	dir := t.TempDir()
+	bin, log, reply := filepath.Join(dir, "gh"), filepath.Join(dir, "calls"), filepath.Join(dir, "project.json")
+	project := `{"data":{"owner":{"project":{"id":"PVT_docs","title":"Docs","url":"https://github.com/users/octo/projects/1","readme":"## Goal\nDocs.",
+"repositories":{"nodes":[{"nameWithOwner":"octo/site"}]},"items":{"pageInfo":{"hasNextPage":false},"nodes":[
+{"content":{"__typename":"Issue","number":1,"state":"OPEN","stateReason":null,"repository":{"nameWithOwner":"octo/api"},"blockedBy":{"nodes":[
+  {"number":2,"state":"CLOSED","stateReason":"COMPLETED","repository":{"nameWithOwner":"octo/api"}},
+  {"number":3,"state":"CLOSED","stateReason":"NOT_PLANNED","repository":{"nameWithOwner":"octo/api"}},
+  {"number":4,"state":"CLOSED","stateReason":"DUPLICATE","repository":{"nameWithOwner":"octo/api"}}]}}}]}}}}}`
+	script := "#!/bin/sh\n(IFS='|'; printf '%s|' \"$@\") | tr '\\n' ' ' >> " + log + "\necho >> " + log + "\ncase \"$*\" in\n" +
+		"'api -i user') printf 'HTTP/2.0 200 OK\\r\\nX-Oauth-Scopes: " + scopes + "\\r\\n\\r\\n{}\\n' ;;\n" +
+		"'api graphql'*) cat " + reply + " ;;\n" +
+		"*) echo \"unexpected: $*\" >&2; exit 1 ;;\nesac\n"
+	if err := os.WriteFile(reply, []byte(project), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(bin, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	return &github.Client{Bin: bin}, log
+}
+
+// lineup reads a GitHub Project only when GitHub is a Tracker and gh holds
+// the project scope. Its readme is the Brief, and an Issue closed as not
+// planned or as a duplicate ended with no merge (PROD-PROJ-003,
+// PROD-PROJ-004, PROD-PROJ-007, PROD-TRACK-003).
+func TestTheGitHubTrackerReadsAProjectOnlyWithTheProjectScope(t *testing.T) {
+	ctx := context.Background()
+	var off offError
+	gh, log := fakeProjectGH(t, "project, repo")
+	dir := t.TempDir()
+	_, err := githubTracker{c: gh, stateDir: dir}.Project(ctx, githubDocs)
+	if !errors.As(err, &off) || !strings.Contains(err.Error(), "lineup login github") {
+		t.Fatalf("GitHub not a Tracker: err = %v", err)
+	}
+	if calls, _ := os.ReadFile(log); len(calls) != 0 {
+		t.Errorf("a read while GitHub is not a Tracker ran gh: %q", calls)
+	}
+	if err := github.SaveTracker(dir, "octo"); err != nil {
+		t.Fatal(err)
+	}
+	noScope, noScopeLog := fakeProjectGH(t, "read:project, repo")
+	_, err = githubTracker{c: noScope, stateDir: dir}.Project(ctx, githubDocs)
+	if !errors.As(err, &off) || !strings.Contains(err.Error(), "gh auth refresh -s project") {
+		t.Fatalf("no project scope: err = %v", err)
+	}
+	if calls, _ := os.ReadFile(noScopeLog); string(calls) != "api|-i|user|\n" {
+		t.Errorf("a read with no project scope ran %q", calls)
+	}
+
+	p, err := githubTracker{c: gh, stateDir: dir}.Project(ctx, githubDocs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := scheduler.Project{Kind: scheduler.KindGitHub, ID: "PVT_docs", Name: "Docs", URL: githubDocs, Brief: "## Goal\nDocs.",
+		Repos: []string{"octo/api", "octo/site"},
+		Issues: []scheduler.ProjectIssue{{Identifier: "octo/api#1", State: scheduler.IssueOpen, BlockedBy: []scheduler.Dependency{
+			{Identifier: "octo/api#2", State: scheduler.IssueCompleted},
+			{Identifier: "octo/api#3", State: scheduler.IssueCanceled},
+			{Identifier: "octo/api#4", State: scheduler.IssueCanceled},
+		}}}}
+	if !reflect.DeepEqual(p, want) {
+		t.Errorf("Project =\n%+v\nwant\n%+v", p, want)
+	}
+
+	// PROD-PROJ-014: the close in Project done closes the GitHub Project.
+	if err := (githubTracker{c: gh, stateDir: dir}).CompleteProject(ctx, p); err != nil {
+		t.Fatal(err)
+	}
+	calls, _ := os.ReadFile(log)
+	lines := strings.Split(strings.TrimSpace(string(calls)), "\n")
+	if last := lines[len(lines)-1]; !strings.Contains(last, "updateProjectV2") || !strings.HasSuffix(last, "|id=PVT_docs|") {
+		t.Errorf("the close ran %q", last)
 	}
 }
 
@@ -118,6 +294,36 @@ func TestALeadGetsTheShapingSettingsAndItsRepos(t *testing.T) {
 	}
 	if !slices.Equal(dirs, []string{web}) {
 		t.Errorf("added dirs %q, want only %s", dirs, web)
+	}
+}
+
+// The Lead of a GitHub Project gets the owner and the number of the Project
+// from its URL, and the gh tools in place of the linear ones
+// (PROD-PROJ-001, PROD-PROJ-013).
+func TestAGitHubLeadGetsItsProjectAndTheGitHubTools(t *testing.T) {
+	claudeOnPath(t)
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	data := gitCheckout(t, filepath.Join(home, "code", "acme", "data"), "git@github.com:acme/data.git")
+	p := harnessPort{cfg: loadConfig(t, "roots = [\"~/code\"]\n")}
+	spec := scheduler.WorkerSpec{Task: "LEAD-1", Kind: lifecycle.KindLead, Stage: lifecycle.Shaping, Repo: data,
+		Name: "◆ LEAD-1 Billing", Conversation: "0b6f8f0e-3c1a-4b8e-9d2f-5a7c1e4b9d20",
+		Project: &scheduler.Project{Kind: scheduler.KindGitHub, ID: "PVT_kwHOAbpLvs4BVl8T", Name: "Billing",
+			URL: "https://github.com/orgs/acme/projects/3"}}
+	prompt, err := p.Prompt(context.Background(), spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "GitHub Project: Billing\nURL: https://github.com/orgs/acme/projects/3\nProject ID: PVT_kwHOAbpLvs4BVl8T\nNumber: 3\nOwner: acme\n"; !strings.Contains(prompt, want) {
+		t.Errorf("prompt lacks %q:\n%s", want, prompt)
+	}
+	argv, _, err := p.Command(context.Background(), spec, prompt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	joined := strings.Join(argv, " ")
+	if !strings.Contains(joined, "Bash(gh issue create:*)") || strings.Contains(joined, "Bash(linear:*)") {
+		t.Errorf("argv = %q, want the gh tools and no linear", argv)
 	}
 }
 

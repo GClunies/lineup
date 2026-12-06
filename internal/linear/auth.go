@@ -48,7 +48,8 @@ var httpClient = &http.Client{Timeout: 30 * time.Second}
 // ErrSignedOut means there are no usable credentials: run `lineup login`.
 var ErrSignedOut = errors.New("not signed in to Linear")
 
-// ErrNotSignedIn: Logout found nothing to sign out of.
+// ErrNotSignedIn: Logout found nothing to sign out of, or FindProject had
+// no workspace to look in.
 var ErrNotSignedIn = errors.New("not signed in")
 
 type tokens struct {

@@ -36,3 +36,9 @@ A new local Issue takes one more than the highest number of its prefix in the fo
 For a Linear Issue, lineup runs fixed steps in order and stops at the first that names exactly one candidate Repo. One candidate needs no read from Linear. Then come the Issue's `Repo:` line or `repo:` label, the Project's Repo, and the GitHub links. Only then a model reads the Issue and the start of each candidate's README. It runs as `claude -p --safe-mode --model haiku --tools ""`, with a JSON schema that allows only the candidates and `unsure`. A failure or a run over 1 minute counts as `unsure`.
 
 Because: a model with no tools and a closed answer set can at worst pick a wrong candidate.
+
+## ARCH-TRACK-007: The mux reads the Tracker of a Project ref with no Kind
+
+For a Project read with no Kind, the mux reads the Tracker from the ref. A GitHub Project URL or node ID is `github`, and a Linear Project URL is `linear`. Any other ref goes to each Tracker with Projects, and exactly one match wins. A Tracker with no such Project, or whose Projects are off, is no match. GitHub Projects are off until GitHub is a Tracker and `gh` holds the `project` scope. Any other error, or a match in two Trackers, fails the read. With no match, the error joins the errors of the Trackers.
+
+Because: a Tracker that fails its read can hold a second Project of the name.

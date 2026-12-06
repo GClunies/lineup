@@ -613,6 +613,12 @@ func (s *Scheduler) add(ctx context.Context, req Request, lead string) (TaskView
 			if _, ok := s.find(r.ID); ok {
 				return errStarted
 			}
+			// A Task that a run starts belongs to the Lead's Project, also
+			// when its Tracker names no Project for the Issue, as GitHub
+			// does (PROD-BOARD-029, PROD-WORKER-017).
+			if r.Issue != nil && l.Project != nil && r.Issue.ProjectName == "" {
+				r.Issue.ProjectName = l.Project.Name
+			}
 			// A Task of a run opens in the Project's session (PROD-PROJ-015).
 			session = l.Session
 		}

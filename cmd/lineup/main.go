@@ -52,11 +52,11 @@ const usage = `usage: lineup [command]
                                threshold it fails with over threshold, and
                                --over-threshold starts it anyway
   lineup shape [--over-threshold] <project> [--repo <repo>]
-                               start the Lead of a Linear Project, by its name, ID, or URL.
-                               The Lead grills you, then writes the Brief and the Issues.
-                               --repo adds a Repo to those of the Project's teams. Past the
-                               projects threshold it fails with over threshold, and
-                               --over-threshold starts it anyway
+                               start the Lead of a Linear Project or a GitHub Project, by
+                               its name, ID, or URL. The Lead grills you, then writes the
+                               Brief and the Issues. --repo adds a Repo to those of the
+                               Project. Past the projects threshold it fails with over
+                               threshold, and --over-threshold starts it anyway
   lineup run [--stop] <project>
                                run a Project whose split you approved, by its name, ID, URL,
                                or Lead: start each Issue when its dependencies merge. Past

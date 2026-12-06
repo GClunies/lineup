@@ -106,7 +106,7 @@ func serve() error {
 	lin := &trackerPort{cfg: cfg}
 	tracker := trackerMux{kinds: map[string]issueTracker{
 		scheduler.KindLinear: lin,
-		scheduler.KindGitHub: githubTracker{c: gh.c, labels: cfg.GitHubLabels()},
+		scheduler.KindGitHub: githubTracker{c: gh.c, labels: cfg.GitHubLabels(), stateDir: stateDir()},
 		scheduler.KindLocal:  localTracker{s: local},
 	}, prefixes: cfg.Prefixes(), fixTracker: cfg.FixTracker}
 	s, err := scheduler.New(scheduler.Deps{
@@ -189,6 +189,8 @@ func loginLinear(args []string, out io.Writer) error {
 }
 
 // loginGitHub makes GitHub a Tracker for the account that gh is signed in to.
+// GitHub Issues work without the project scope, so a missing scope only adds
+// the line that tells the user how to add it (PROD-PROJ-004).
 func loginGitHub(ctx context.Context, gh *github.Client, dir string, out io.Writer) error {
 	login, err := gh.Viewer(ctx)
 	if err != nil {
@@ -198,6 +200,9 @@ func loginGitHub(ctx context.Context, gh *github.Client, dir string, out io.Writ
 		return err
 	}
 	fmt.Fprintf(out, "GitHub is a Tracker for %s\n", login)
+	if err := gh.ProjectScope(ctx); err != nil {
+		fmt.Fprintln(out, err)
+	}
 	return nil
 }
 
