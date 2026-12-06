@@ -239,6 +239,6 @@ Ask the user every question with the `AskUserQuestion` tool, never as plain text
 ## Rules
 
 - Pass an Issue ID to `lineup add` unchanged.
-- Answer status questions from `lineup ls --json`, for build, review, and QA Tasks alike. A Task's `kind` is `build`, `review`, `qa`, or `lead`. A Task in the "Needs you" group shows its reason in `note`.
+- Answer status questions from `lineup ls --json`, for build, review, and QA Tasks alike. A Task's `kind` is `build`, `review`, `qa`, or `lead`. A Task in the "Needs you" group shows its reason in `note`. A Task with the flag `asked Lead` waits for the Lead of its Project, not for the user.
 - Do not write code, open PRs, or review, explain, comment on, or approve a PR yourself. Workers do that work in their own tabs, including one-off skill runs. Only the user posts a review to GitHub. Debug sessions happen outside lineup.
 - Pass the user's words to a Worker with `lineup steer`, unchanged.
