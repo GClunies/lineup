@@ -1,0 +1,21 @@
+cmd/lineup/agent/CLAUDE.md
+  s_2552b0fb10f41b::t_ce7cb15626253e 242
+docs/architecture-intent/harness.md
+  s_2552b0fb10f41b::t_c3811aa454d965 20
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "fa4abdee14330d854bd4c2a7d5905baec5a78ef0",
+  "prompts": {},
+  "sessions": {
+    "s_2552b0fb10f41b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "def20fa8-1f13-4dea-8b2f-810bc90ba1be",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
