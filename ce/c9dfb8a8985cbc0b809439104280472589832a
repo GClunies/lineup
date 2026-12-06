@@ -1,0 +1,38 @@
+internal/scheduler/record.go
+  s_7a3f5453f997f6::t_d9d3ed6f8f2dd2 168
+  s_7a3f5453f997f6::t_6a99a28f07808a 148-157
+internal/scheduler/record_test.go
+  s_7a3f5453f997f6::t_b69a6ef3446e2b 7-8,69,83-107,109
+  s_3e06e4d89e5fd7::t_18be79b54ca892 108,110-111
+internal/scheduler/deliver.go
+  s_7a3f5453f997f6::t_002b0ed16c3b5b 92
+  s_7a3f5453f997f6::t_82eecb085d0244 168
+internal/scheduler/scheduler.go
+  s_7a3f5453f997f6::t_e61908d26aefe9 465
+internal/scheduler/qa_test.go
+  s_7a3f5453f997f6::t_e9018fda0b909e 623
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "cec9dfb8a8985cbc0b809439104280472589832a",
+  "prompts": {},
+  "sessions": {
+    "s_3e06e4d89e5fd7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c70bc728-b4c7-467d-993a-0f40badcbd62",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    },
+    "s_7a3f5453f997f6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "be7a94c4-fad3-47ad-a00d-af9a19d39741",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
