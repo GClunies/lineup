@@ -31,12 +31,12 @@ The Board sends each toast as an OSC 777 notification from its own pane, so a cl
 
 Because: the Scheduler runs under launchd with no terminal, so it has no pane to notify from.
 
-## ARCH-REX-006: lineup owns the choices, and the Lua file only asks
+## ARCH-REX-006: lineup owns the choices and the actions, and the Lua file only asks
 
-lineup holds the choices of each Needs you reason. `lineup decide --json` lists the Tasks in Needs you with their choices, and `lineup decide <task> <choice>` runs one. The palette actions in lineup's Lua file only ask with Rex prompts and run lineup commands that exist. The Lua file holds one lineup rule, the agent Stages of each Kind, and a test checks that table against the lifecycle.
+lineup holds the choices of each Needs you reason and the actions of each Task. `lineup decide --json` lists the Tasks in Needs you with their choices, and `lineup decide <task> <choice>` runs one. `lineup here --json` lists the Task of a tab with its actions and their letters. The palette actions in lineup's Lua file only ask with Rex prompts, run lineup commands that exist, and open the URLs that lineup names. The Lua file holds one lineup rule, the agent Stages of each Kind, and a test checks that table against the lifecycle.
 
 Because: CI cannot test the Lua file, and choices there repeat lineup's reason names.
-Not: the choices in the Lua file.
+Not: the choices or the actions in the Lua file.
 
 ## ARCH-REX-007: lineup writes only its own Lua file
 
