@@ -947,3 +947,34 @@ func TestABadLayoutStopsLineupBeforeItChangesTheHub(t *testing.T) {
 		})
 	}
 }
+
+func TestTheOrchestratorRunsMakeTicketAndTicketItself(t *testing.T) {
+	raw, _, err := agentFiles(agentRole, agentSettings, "/Users/g/issues", "/Users/g/.config/lineup/config.toml", "/Users/g/bin/lineup", "/Users/g/.claude/projects/-Users-g-state-lineup", nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	role := string(raw)
+	skills := section(t, role, "## Skills")
+	for _, want := range []string{
+		"If the skill is `make-ticket`, follow the skill",
+		"`references/lineup.md`",
+		"**Write** or **Write nothing**",
+		"If the skill is `ticket`, run `lineup add <ID>`, as the Intake job does",
+		"`lineup add --repo <repo> \"<command-args>\" --set skill=<skill name>`",
+	} {
+		if !strings.Contains(skills, want) {
+			t.Errorf("the Skills section has no %q", want)
+		}
+	}
+	if strings.Contains(role, "you never follow a skill") {
+		t.Error("the role still says that the Orchestrator never follows a skill")
+	}
+	for _, row := range []string{
+		"| Intake | `/ticket ENG-123` | `lineup add ENG-123` |",
+		"| Plan | `/make-ticket <the work>` | Follow [Skills](#skills) |",
+	} {
+		if !strings.Contains(role, row) {
+			t.Errorf("the Jobs table has no row %q", row)
+		}
+	}
+}
