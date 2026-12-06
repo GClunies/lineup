@@ -1,0 +1,23 @@
+cmd/lineup/stats.go
+  s_2c12d98c020035::t_5ded7ef212929b 87-89,92,94-98
+cmd/lineup/stats_test.go
+  s_2c12d98c020035::t_3aa56a7a0e998c 88-92
+cmd/lineup/agent/CLAUDE.md
+  s_2c12d98c020035::t_e46e7459ba4224 35
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "de6d739ece3e3d00b4b0025ef6fd258f8e158d69",
+  "prompts": {},
+  "sessions": {
+    "s_2c12d98c020035": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "fdb3432c-778b-44ae-87d6-8e75779f7784",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
