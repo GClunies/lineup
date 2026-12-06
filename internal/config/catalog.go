@@ -257,7 +257,7 @@ var Catalog = []Key{
 // (PROD-LIFE-024).
 var thresholdWords = []string{lifecycle.ThresholdOff}
 
-const thresholdOffDoc = " Off means no threshold: lineup still counts the work, and it never asks before a start or holds a start back."
+const thresholdOffDoc = " Off means no threshold. lineup still counts the work, but it never asks before a start or holds a start back."
 
 // thresholdText is the default of a threshold: its number, or off.
 func thresholdText(k lifecycle.ThresholdKind) string {

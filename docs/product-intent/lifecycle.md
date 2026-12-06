@@ -92,3 +92,7 @@ lineup starts nothing by itself past a threshold. A run waits, and its Lead gets
 ## PROD-LIFE-023: Each flag of lineup's own starts has one source
 
 `threshold`: a start of lineup's own past a threshold, on the Task that waits or on the Lead of its run. `dependency closed`: a dependency of a running Project that ended closed with no merge, on the Lead of the Project.
+
+## PROD-LIFE-024: A threshold can be off
+
+Each key of `[thresholds]` takes a whole number of 1 or more, or `"off"`. A kind that is off has no threshold. lineup still counts its work, but it never asks before a start of that kind and never holds one back. `lineup threshold` shows its count, for example `build 10, no threshold`. `lineup threshold <kind> off` turns a kind off, and `lineup threshold <kind> <n>` sets a number again, with no restart. The value of one kind changes no other kind.

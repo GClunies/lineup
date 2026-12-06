@@ -148,7 +148,7 @@ type thresholdsFile struct {
 }
 
 // values gives the threshold of each kind that the table sets. A key takes a
-// whole number of 1 or more, or "off", which is 0: no threshold
+// whole number of 1 or more, or "off", which is 0 and means no threshold
 // (PROD-LIFE-024).
 func (f thresholdsFile) values() (lifecycle.Thresholds, error) {
 	raw := map[lifecycle.ThresholdKind]any{
