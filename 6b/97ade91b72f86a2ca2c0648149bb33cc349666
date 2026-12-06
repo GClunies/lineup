@@ -1,0 +1,22 @@
+cmd/lineup/cli.go
+  s_a119fa347b3f05::t_2f487ad4ea4bca 667
+  s_a119fa347b3f05::t_5c728cb8569c2d 660,662
+internal/config/config.go
+  s_a119fa347b3f05::t_1fe6bf8f3bb750 160-166,169
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "6b97ade91b72f86a2ca2c0648149bb33cc349666",
+  "prompts": {},
+  "sessions": {
+    "s_a119fa347b3f05": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c1ec9c7d-5834-4f78-bc20-821eb7843114",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
