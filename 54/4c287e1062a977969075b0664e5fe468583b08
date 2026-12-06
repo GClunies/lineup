@@ -1,0 +1,38 @@
+internal/scheduler/review_test.go
+  s_e7b08469a2677c::t_c72e32d4494d9d 134
+internal/scheduler/queue_test.go
+  s_e7b08469a2677c::t_445dbca7c10d1c 481-483
+internal/scheduler/deliver.go
+  s_e7b08469a2677c::t_f36ca9dd4036aa 93
+cmd/lineup/review_test.go
+  s_e7b08469a2677c::t_08b1e5c533fecb 195
+  s_e7b08469a2677c::t_aa7330d1004107 178-183
+cmd/lineup/wire.go
+  s_e7b08469a2677c::t_3bc306191c0685 344
+internal/scheduler/ports.go
+  s_e7b08469a2677c::t_2818ae34ecb7af 185-187
+internal/harness/claude/claude.go
+  s_e7b08469a2677c::t_8580a0cfa3297d 273-274,276-277,279-280
+  s_e7b08469a2677c::t_5d849306984bc7 601-613,616-622,626-628
+  s_e7b08469a2677c::t_6b100fde1b8e91 307-309
+internal/harness/claude/claude_test.go
+  s_e7b08469a2677c::t_19b6e7ece913d3 633-634
+  s_e7b08469a2677c::t_57d6e98d15dfb1 293-322
+  s_e7b08469a2677c::t_b48816f2fb4492 638
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "544c287e1062a977969075b0664e5fe468583b08",
+  "prompts": {},
+  "sessions": {
+    "s_e7b08469a2677c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6278f34c-3a80-4a38-a533-3809abe388d5",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
