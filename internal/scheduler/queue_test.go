@@ -478,6 +478,9 @@ func TestARenameThatTheTitleRegexesDropEndsTheQueuesReview(t *testing.T) {
 	h.gh.setReview(snap)
 	h.s.fill(context.Background())
 	worker := h.waitTab("claude reviewing")
+	if spec := h.lastSpec(); spec.Queue != "q" {
+		t.Fatalf("worker spec queue %q, want q", spec.Queue)
+	}
 	h.writeFindings(7, pr.Head)
 	h.status(worker.BlockID, "working")
 	h.status(worker.BlockID, "done")

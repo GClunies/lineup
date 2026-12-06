@@ -182,6 +182,9 @@ type WorkerSpec struct {
 	Text      string
 	PRURL     string
 	Overrides map[string]string
+	// Queue is the review queue that started a review Task, or "" for a
+	// review from `lineup review`.
+	Queue string
 	// Conversation is the ID of the Task's Claude conversation. The Task's
 	// first Worker starts it, and a Worker in a new tab resumes it.
 	Conversation string
