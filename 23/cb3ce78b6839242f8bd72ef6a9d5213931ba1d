@@ -1,0 +1,59 @@
+internal/board/preview_test.go
+  s_988a4e5feffa01::t_e339ca57037b74 17,20,28-206
+  s_988a4e5feffa01::t_34454fa3a462b5 207
+internal/board/qa_test.go
+  s_988a4e5feffa01::t_3b5e78de6b18c6 128-133,135
+  s_988a4e5feffa01::t_f3d9155dace62d 114
+internal/board/board_test.go
+  s_988a4e5feffa01::t_2ffecb57c742a4 32-34
+cmd/lineup/hub.go
+  s_988a4e5feffa01::t_a72c06d5ac274e 647-650,654-667
+  s_bcbf4cf0bd1e89::t_232489f22421c9 668-669
+internal/board/view.go
+  s_988a4e5feffa01::t_9ade657c37eca7 338,341-348,417-418
+  s_988a4e5feffa01::t_a3dd98b5b70461 67
+  s_988a4e5feffa01::t_f72bd5fddbcd5d 845
+  s_988a4e5feffa01::t_ba2483b51d66e7 828-829
+  s_988a4e5feffa01::t_44eb1d495ece7a 408,413-416
+internal/board/model.go
+  s_988a4e5feffa01::t_7dc55d05543189 111-112
+  s_988a4e5feffa01::t_ad8cdda9f28223 577
+  s_988a4e5feffa01::t_7f35fc819aea62 400-405
+  s_988a4e5feffa01::t_104caf2b04b981 80-82
+  s_988a4e5feffa01::t_787c4222fbb5da 563-565
+  s_988a4e5feffa01::t_e129b922fc0e4c 145
+  s_988a4e5feffa01::t_862e764a33eb04 376,378-382
+  s_988a4e5feffa01::t_84984c748e1e30 745-761,763-772,774,777-784
+internal/board/mouse.go
+  s_988a4e5feffa01::t_37776c35cf7a99 84-86
+  s_988a4e5feffa01::t_a78122bf48055b 62-63
+  s_988a4e5feffa01::t_491d47a03279c7 54
+  s_988a4e5feffa01::t_482276fe2a0743 87,91
+cmd/lineup/hub_test.go
+  s_988a4e5feffa01::t_9a7036e65cc77b 11,1009-1060
+  s_988a4e5feffa01::t_88a7512f4675a6 1061
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "23cb3ce78b6839242f8bd72ef6a9d5213931ba1d",
+  "prompts": {},
+  "sessions": {
+    "s_988a4e5feffa01": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f9d9b733-c111-4abe-948e-54ad5cd87354",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    },
+    "s_bcbf4cf0bd1e89": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e24b62a6-de70-4eff-8303-a01aea6ba037",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
