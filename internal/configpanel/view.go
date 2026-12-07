@@ -32,7 +32,48 @@ func (m Model) View() tea.View {
 	return v
 }
 
+// screen is the panel, or the help in its place, with each line cut to the
+// width.
 func (m Model) screen() string {
+	lines := strings.Split(panelHelp, "\n")
+	if m.mode != modeHelp {
+		lines = m.panel()
+	}
+	for i, l := range lines {
+		lines[i] = ansi.Truncate(l, m.width, "…")
+	}
+	return strings.Join(lines, "\n")
+}
+
+// panelHelp lists every key of the panel (PROD-CONFIG-017).
+const panelHelp = `
+ lineup config panel keys
+
+ On the rows
+   j k  ↓ ↑         move the selection
+   g G  home end    go to the first or the last row
+   →                open a group, or go to the first row of an open group
+   ←                close a group, or go to the group of a row
+   enter            open or close a group, or edit a setting
+   l  x             set or remove a setting at a level that you pick
+   /                filter the rows; enter keeps the filter
+   esc              clear the filter
+   tab  shift+tab   switch between the Global tab and the Repo tab
+   r                pick the Repo of the Repo tab
+   ?                this help      ctrl+q  quit
+
+ In the pickers and the editors
+   j k  ← →  ↓ ↑  tab  shift+tab        move in the level picker
+   h j k l  ← →  ↓ ↑  tab  shift+tab    move in the pick list
+   ↓ ↑  ctrl+n ctrl+p  tab  shift+tab   move in the Repo picker; type to filter
+   enter            pick or save; after a save, run the restart
+   esc              go back; after a save, skip the restart
+
+ press any key to go back`
+
+// panel is the lines of the panel: the tabs, the rows, the detail, the
+// status, and the footer.
+func (m Model) panel() []string {
 	rule := dim.Render(strings.Repeat("─", max(m.width, 1)))
 	top := stack(bold.Render(" lineup config")+dim.Render("  "+m.file.Path), m.tabLine(), m.legend())
 	if m.readOnly() {
@@ -55,11 +96,7 @@ func (m Model) screen() string {
 	for len(body) < h {
 		body = append(body, "")
 	}
-	lines := stack(top, rule, body[:h], rule, bottom)
-	for i, l := range lines {
-		lines[i] = ansi.Truncate(l, m.width, "…")
-	}
-	return strings.Join(lines, "\n")
+	return stack(top, rule, body[:h], rule, bottom)
 }
 
 // wrap breaks the text into lines that fit the width, each in the style. It
@@ -411,11 +448,11 @@ func (m Model) footer() []string {
 	case modeFilter:
 		keys = "type to filter · enter keep · esc clear"
 	case modeRepos:
-		keys = "type to filter · enter pick · esc cancel"
+		keys = "type to filter · ↑/↓ or tab move · enter pick · esc cancel"
 	case modeLevels:
-		keys = "enter pick · esc cancel"
+		keys = "j/k or tab move · enter pick · esc cancel"
 	case modePick:
-		keys = "←/→ choose · enter save · esc cancel"
+		keys = "←/→ or tab choose · enter save · esc cancel"
 	case modeInput:
 		keys = "enter save · esc cancel"
 	case modeSaved:
@@ -423,13 +460,34 @@ func (m Model) footer() []string {
 	case modeRunning:
 		keys = "the restart runs"
 	default:
-		keys = "enter edit · l set at level · x remove · ← group · / filter · q quit"
-		switch r, ok := m.selectedRow(); {
-		case ok && r.set == nil:
-			keys = "→ or enter open · ← close · / filter · q quit"
-		case ok && r.set.Off != "":
-			keys = "← group · / filter · q quit"
-		}
+		return []string{m.rowHints()}
 	}
 	return m.wrap(dim, keys)
+}
+
+// rowHints names the keys of the selected row, then the keys of every row.
+// It drops hints from the end to fit the width, and it always keeps "? all
+// keys" (PROD-CONFIG-017).
+func (m Model) rowHints() string {
+	hints := []string{"enter edit", "l set at level", "x remove", "← group", "/ filter"}
+	switch r, ok := m.selectedRow(); {
+	case ok && r.set == nil:
+		hints = []string{"→ or enter open", "← close", "/ filter"}
+	case ok && r.set.Off != "":
+		hints = []string{"← group", "/ filter"}
+	}
+	hints = append(hints, "g/G first/last", "tab switch tab")
+	if m.picksRepo() {
+		hints = append(hints, "r pick Repo")
+	}
+	const last = "? all keys"
+	line := " "
+	for _, h := range append(hints, "ctrl+q quit") {
+		next := line + h + " · "
+		if ansi.StringWidth(next+last) > m.width {
+			break
+		}
+		line = next
+	}
+	return dim.Render(line + last)
 }
