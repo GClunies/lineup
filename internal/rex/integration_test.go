@@ -532,7 +532,7 @@ func TestALayerClosesWhenItsCommandExits(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := c.NewLayer(ctx, sess, w.WindowID, [4]float64{0, 0, 1, 0.7}, "preview", []string{"sh", "-c", "sleep 1; exit 0"}); err != nil {
+	if _, err := c.NewLayer(ctx, sess, w.WindowID, [4]float64{0, 0, 1, 0.7}, "preview", []string{"true"}); err != nil {
 		t.Fatal(err)
 	}
 	deadline := time.Now().Add(10 * time.Second)

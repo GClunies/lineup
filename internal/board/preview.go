@@ -89,12 +89,7 @@ func (p *layerPreview) Sync() error {
 		p.layer = ""
 		return nil
 	}
-	// One rename, so the viewer never reads half an ID.
-	tmp := p.file + ".tmp"
-	if err := os.WriteFile(tmp, []byte(task), 0o600); err != nil {
-		return err
-	}
-	if err := os.Rename(tmp, p.file); err != nil {
+	if err := replaceFile(p.file, task); err != nil {
 		return err
 	}
 	if p.layer != "" {
@@ -115,12 +110,19 @@ func (p *layerPreview) Sync() error {
 	return nil
 }
 
+// replaceFile puts text in file with one rename, so a reader sees the old
+// text or the new text, never part of it.
+func replaceFile(file, text string) error {
+	tmp := file + ".tmp"
+	if err := os.WriteFile(tmp, []byte(text), 0o600); err != nil {
+		return err
+	}
+	return os.Rename(tmp, file)
+}
+
 const (
 	viewerTick   = 100 * time.Millisecond
 	captureEvery = 500 * time.Millisecond
-	// viewerMinRun keeps the viewer up for a moment, because Rex keeps a
-	// layer whose command exits within about 0.1 s.
-	viewerMinRun = time.Second
 )
 
 // RunPreview is the viewer in the preview layer. It paints the live screen
@@ -129,11 +131,10 @@ const (
 // process is gone, so Rex drops the layer (ARCH-REX-014). size gives the
 // width and the height of the layer's block.
 func RunPreview(file string, board int, c Client, out io.Writer, size func() (w, h int)) error {
-	started := time.Now()
 	io.WriteString(out, "\x1b[?25l") // hide the cursor
 	var task, shown string
 	var captured time.Time
-	for !gone(board) || time.Since(started) < viewerMinRun {
+	for !gone(board) {
 		raw, err := os.ReadFile(file)
 		if id := strings.TrimSpace(string(raw)); id != task || time.Since(captured) >= captureEvery {
 			task, captured = id, time.Now()

@@ -240,8 +240,7 @@ func rexAnswering(t *testing.T, stdout, stderr string, code int) (Client, string
 }
 
 // NewLayer asks Rex, in the session, for one floating layer in the window
-// whose one block runs argv with no shell and takes no focus. The answer is
-// the one that a live Rex gave.
+// whose one block runs argv with no shell and takes no focus.
 func TestNewLayerAsksForOneBlockThatRunsArgvWithNoShell(t *testing.T) {
 	c, log := rexAnswering(t, `{"layer_id":"layer:7","block_ids":["block:8"],"revision":2}`, "", 0)
 	argv := []string{"/bin/lineup", "preview", "/state/preview", "42"}
@@ -265,6 +264,10 @@ func TestNewLayerAsksForOneBlockThatRunsArgvWithNoShell(t *testing.T) {
 				Options       struct {
 					Shell   string
 					Command []string
+					Exit    struct {
+						OnCompletion bool `json:"on_completion"`
+						Quick        *int `json:"quick_exit_threshold_ms"`
+					}
 				}
 			}
 		}
@@ -274,13 +277,14 @@ func TestNewLayerAsksForOneBlockThatRunsArgvWithNoShell(t *testing.T) {
 	}
 	b := in.Layout.Block
 	if in.Session != "session:1" || in.Window != "window:2" || in.Bounds != [4]float64{0, 0, 1, 0.7} || in.Focus == nil || *in.Focus ||
-		b.Flavor != "com.superlogical.terminal.shell" || b.Label != "preview" || b.Options.Shell != "none" || !slices.Equal(b.Options.Command, argv) {
-		t.Fatalf("new_layer input %s, want one terminal block labeled preview that runs %q with no shell and no focus", args[5], argv)
+		b.Flavor != "com.superlogical.terminal.shell" || b.Label != "preview" || b.Options.Shell != "none" || !slices.Equal(b.Options.Command, argv) ||
+		!b.Options.Exit.OnCompletion || b.Options.Exit.Quick == nil || *b.Options.Exit.Quick != 0 {
+		t.Fatalf("new_layer input %s, want one terminal block labeled preview that runs %q with no shell and no focus, and closes on any exit", args[5], argv)
 	}
 }
 
 // CloseLayer reads Rex's answer for a layer or a session that is gone as no
-// error, as a live Rex gave it. Any other failure is an error.
+// error. Any other failure is an error.
 func TestCloseLayerOfAGoneLayerIsNoError(t *testing.T) {
 	for _, c := range []struct {
 		name, stderr string

@@ -334,14 +334,15 @@ func (c *Client) BlockPlace(ctx context.Context, block string) (session, window 
 
 // NewLayer opens a floating layer over the window at bounds, as [x, y, w, h]
 // fractions of the window. The layer holds one block with the label, which
-// runs argv with no shell. The focus stays where it is. Rex drops the layer
-// when argv exits with code 0, unless it exits at once.
+// runs argv with no shell. The focus stays where it is. Rex closes the
+// layer when argv exits, also at once, because no exit counts as quick.
 func (c *Client) NewLayer(ctx context.Context, session, window string, bounds [4]float64, label string, argv []string) (string, error) {
 	in, err := json.Marshal(map[string]any{
 		"session_id": session, "window_id": window, "bounds": bounds, "focus": false,
 		"layout": map[string]any{"block": map[string]any{
 			"flavor": "com.superlogical.terminal.shell", "label": label,
-			"options": map[string]any{"shell": "none", "command": argv},
+			"options": map[string]any{"shell": "none", "command": argv,
+				"exit": map[string]any{"on_completion": true, "quick_exit_threshold_ms": 0}},
 		}},
 	})
 	if err != nil {

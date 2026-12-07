@@ -21,10 +21,6 @@ import (
 	"github.com/gclunies/lineup/internal/scheduler"
 )
 
-// This file checks the preview: the keys that open, move, and close it, the
-// Rex layer that shows it, and the viewer that paints the Worker's screen in
-// the layer (PROD-BOARD-038).
-
 // fakePreview records each Want and counts the Syncs. Sync fails with err.
 type fakePreview struct {
 	wants []string
@@ -516,23 +512,5 @@ func TestTheViewerFollowsTheFileAndExitsWithTheBoard(t *testing.T) {
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("the viewer runs on after the Board is gone")
-	}
-}
-
-// A viewer whose Board is already gone paints, then runs on for a moment
-// before it exits. Rex keeps a layer whose command exits within about
-// 0.1 s.
-func TestTheViewerOfAGoneBoardRunsForAMoment(t *testing.T) {
-	gone := exec.Command("true")
-	if err := gone.Run(); err != nil {
-		t.Fatal(err)
-	}
-	file := filepath.Join(t.TempDir(), "preview")
-	os.WriteFile(file, []byte("ENG-1"), 0o600)
-	var out lockedBuffer
-	start := time.Now()
-	err := RunPreview(file, gone.Process.Pid, captureClient(func(string) (string, error) { return "screen", nil }), &out, func() (int, int) { return 40, 10 })
-	if err != nil || time.Since(start) < 300*time.Millisecond || !strings.Contains(ansi.Strip(out.String()), "ENG-1") {
-		t.Fatalf("RunPreview = %v after %v, painted %q, want nil after at least 300 ms and a paint", err, time.Since(start), out.String())
 	}
 }
