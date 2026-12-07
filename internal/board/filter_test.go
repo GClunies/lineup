@@ -88,12 +88,12 @@ func TestEnterKeepsTheFilterAndTheKeysWorkOnTheMatches(t *testing.T) {
 	if !strings.Contains(v, "/ eng-20") || strings.Contains(v, "ENG-9 ") {
 		t.Fatalf("enter dropped the filter:\n%s", v)
 	}
-	if f := footerAt(e.m, 200); !strings.Contains(f, "esc clear the filter") || !strings.Contains(f, "s start") {
+	if f := footerAt(e.m, 200); !strings.Contains(f, "esc clear the filter") || !strings.Contains(f, "shift+enter start") {
 		t.Fatalf("footer %q, want the row's keys and esc clear the filter", f)
 	}
-	e.press("s")
+	e.press("shift+enter")
 	if v := screen(e.m); !strings.Contains(v, "Which skill for ENG-20?") {
-		t.Fatalf("s under the filter: want the skill picker for ENG-20:\n%s", v)
+		t.Fatalf("shift+enter under the filter: want the skill picker for ENG-20:\n%s", v)
 	}
 	e.press("esc", "esc")
 	if v := screen(e.m); strings.Contains(v, "/ eng-20") || !strings.Contains(v, "ENG-9 ") {

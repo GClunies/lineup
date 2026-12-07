@@ -223,8 +223,8 @@ func TestKeyGating(t *testing.T) {
 	}{
 		{"ENG-590", "a", ""},
 		{"WEB-12", "s", ""},
-		{"WEB-12", "m", ""},
-		{"ENG-590", "m", ""},
+		{"WEB-12", "shift+enter", ""},
+		{"ENG-590", "shift+enter", "open"},
 		{"ENG-590", "enter", "open"},
 	}
 	for _, c := range cases {
@@ -255,7 +255,7 @@ func TestMergeOnReadyToLand(t *testing.T) {
 	f := &fakeClient{}
 	m := newModel(f, v)
 	m.sel = "ENG-700"
-	_, cmd := press(m, "m")
+	_, cmd := press(m, "shift+enter", "y")
 	cmd()
 	if got := f.ops(); !slices.Equal(got, []string{"merge"}) {
 		t.Fatalf("ops = %v", got)
@@ -449,7 +449,7 @@ func TestPreviewRefreshes(t *testing.T) {
 func TestTheDetailPaneCutsALongLineAndDoesNotScrollSideways(t *testing.T) {
 	e, _ := mineEnv(t)
 	e.m.sel = "ENG-9"
-	e.press("f")
+	e.press("enter")
 	m := feed(e.m, detailMsg{gen: e.m.detailGen, text: "start " + strings.Repeat("x", 200) + " end"})
 	before := ansi.Strip(m.View().Content)
 	if !strings.Contains(before, "start x") || strings.Contains(before, "end") {
@@ -600,9 +600,9 @@ func TestFooterShowsTheKeysForTheSelection(t *testing.T) {
 		sel       string
 		want, not []string
 	}{
-		{"ENG-700", []string{"m merge"}, []string{"s start"}},
-		{"ENG-601", []string{"x close"}, []string{"s start", "m merge"}},
-		{"ENG-560", []string{"x archive"}, []string{"x close", "s start"}},
+		{"ENG-700", []string{"shift+enter merge the PR"}, []string{"shift+enter start"}},
+		{"ENG-601", []string{"x close"}, []string{"shift+enter"}},
+		{"ENG-560", []string{"x archive"}, []string{"x close", "shift+enter"}},
 	}
 	for _, c := range cases {
 		m.sel = c.sel

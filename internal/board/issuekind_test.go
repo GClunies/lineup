@@ -26,20 +26,20 @@ func withLocal2(t *testing.T, e *workEnv, store localissues.Store) {
 	e.m = drain(e.m, e.m.loadMine())
 }
 
-func TestTheFooterOfAnIssueRowNamesFDetails(t *testing.T) {
+func TestTheFooterOfAnIssueRowNamesEnterDetails(t *testing.T) {
 	e, _ := mineEnv(t)
 	for _, id := range []string{"ENG-9", "LOCAL-1"} {
 		e.m.sel = id
-		if f := footerAt(e.m, 200); !strings.Contains(f, "f details") {
-			t.Fatalf("%s: footer %q, want f details", id, f)
+		if f := footerAt(e.m, 200); !strings.Contains(f, "enter details") {
+			t.Fatalf("%s: footer %q, want enter details", id, f)
 		}
 	}
 }
 
-func TestFOnALinearIssueRowShowsItsDescriptionAndFGoesBack(t *testing.T) {
+func TestEnterOnALinearIssueRowShowsItsDescriptionAndEscGoesBack(t *testing.T) {
 	e, _ := mineEnv(t)
 	e.m.sel = "ENG-9"
-	e.press("f")
+	e.press("enter")
 	v := ansi.Strip(e.m.View().Content)
 	for _, want := range []string{"ENG-9  Title of ENG-9", "Goal", "Build the billing model."} {
 		if !strings.Contains(v, want) {
@@ -52,21 +52,21 @@ func TestFOnALinearIssueRowShowsItsDescriptionAndFGoesBack(t *testing.T) {
 	if !slices.Equal(e.api.described, []string{"ENG-9"}) {
 		t.Fatalf("Issue reads %v, want ENG-9", e.api.described)
 	}
-	if f := footerAt(e.m, 100); !strings.Contains(f, "f back") {
-		t.Fatalf("footer %q, want f back", f)
+	if f := footerAt(e.m, 100); !strings.Contains(f, "esc back") {
+		t.Fatalf("footer %q, want esc back", f)
 	}
-	e.press("f")
+	e.press("esc")
 	v = ansi.Strip(e.m.View().Content)
 	if strings.Contains(v, "Goal") || !strings.Contains(v, "▸ ENG-9") {
-		t.Fatalf("f did not go back to the rows:\n%s", v)
+		t.Fatalf("esc did not go back to the rows:\n%s", v)
 	}
 }
 
-func TestFOnALocalIssueRowShowsTheFileBody(t *testing.T) {
+func TestEnterOnALocalIssueRowShowsTheFileBody(t *testing.T) {
 	e, store := mineEnv(t)
 	withLocal2(t, e, store)
 	e.m.sel = "LOCAL-2"
-	e.press("f")
+	e.press("enter")
 	v := ansi.Strip(e.m.View().Content)
 	for _, want := range []string{"LOCAL-2  Split the log writer", "todo", "The writer holds two jobs.", "rotate", "flush"} {
 		if !strings.Contains(v, want) {
@@ -86,7 +86,7 @@ func TestAFailedDescriptionReadShowsTheErrorInThePane(t *testing.T) {
 	e, _ := mineEnv(t)
 	e.api.issueErr = errors.New("Linear is down")
 	e.m.sel = "ENG-9"
-	e.press("f")
+	e.press("enter")
 	if v := ansi.Strip(e.m.View().Content); !strings.Contains(v, "ENG-9  Title of ENG-9") || !strings.Contains(v, "Linear is down") {
 		t.Fatalf("the pane does not name the error:\n%s", v)
 	}
@@ -102,20 +102,20 @@ func rowOf(m Model, id string) (issueRow, bool) {
 	return issueRow{}, false
 }
 
-func TestTheFooterOfAnIssueRowNamesCStatus(t *testing.T) {
+func TestTheFooterOfAnIssueRowNamesSStatus(t *testing.T) {
 	e, _ := mineEnv(t)
 	for _, id := range []string{"ENG-9", "LOCAL-1"} {
 		e.m.sel = id
-		if f := footerAt(e.m, 200); !strings.Contains(f, "c status") {
-			t.Fatalf("%s: footer %q, want c status", id, f)
+		if f := footerAt(e.m, 200); !strings.Contains(f, "s status") {
+			t.Fatalf("%s: footer %q, want s status", id, f)
 		}
 	}
 }
 
-func TestCOnALocalRowWritesTheNewStatusAndTheRowMovesGroup(t *testing.T) {
+func TestSOnALocalRowWritesTheNewStatusAndTheRowMovesGroup(t *testing.T) {
 	e, store := mineEnv(t)
 	e.m.sel = "LOCAL-1"
-	e.press("c")
+	e.press("s")
 	v := ansi.Strip(e.m.View().Content)
 	if e.m.mode != modeStatus {
 		t.Fatalf("mode %d, want the status list:\n%s", e.m.mode, v)
@@ -132,7 +132,7 @@ func TestCOnALocalRowWritesTheNewStatusAndTheRowMovesGroup(t *testing.T) {
 		t.Fatalf("status %q", e.m.status)
 	}
 	e.m.sel = "LOCAL-1"
-	e.press("c", "j", "j", "j", "enter")
+	e.press("s", "j", "j", "j", "enter")
 	if _, ok := rowOf(e.m, "LOCAL-1"); ok {
 		t.Fatal("LOCAL-1 in done is still on the board")
 	}
@@ -140,7 +140,7 @@ func TestCOnALocalRowWritesTheNewStatusAndTheRowMovesGroup(t *testing.T) {
 
 // For any status and any target, the file gets the target, and the row sits
 // in the group of the target or leaves the board.
-func TestCOnALocalRowPutsTheRowInTheGroupOfAnyStatus(t *testing.T) {
+func TestSOnALocalRowPutsTheRowInTheGroupOfAnyStatus(t *testing.T) {
 	rapid.Check(t, func(rt *rapid.T) {
 		e, store := mineEnv(t)
 		from := rapid.SampledFrom([]localissues.Status{localissues.Backlog, localissues.Todo}).Draw(rt, "from")
@@ -148,7 +148,7 @@ func TestCOnALocalRowPutsTheRowInTheGroupOfAnyStatus(t *testing.T) {
 		store.SetStatus("LOCAL-1", from)
 		e.m = drain(e.m, e.m.loadMine())
 		e.m.sel = "LOCAL-1"
-		e.press("c")
+		e.press("s")
 		step := "j"
 		d := slices.Index(localissues.Statuses, to) - slices.Index(localissues.Statuses, from)
 		if d < 0 {
@@ -168,10 +168,10 @@ func TestCOnALocalRowPutsTheRowInTheGroupOfAnyStatus(t *testing.T) {
 	})
 }
 
-func TestCOnALinearRowSetsTheChosenTeamStateAndReadsTheRowsAgain(t *testing.T) {
+func TestSOnALinearRowSetsTheChosenTeamStateAndReadsTheRowsAgain(t *testing.T) {
 	e, _ := mineEnv(t)
 	e.m.sel = "ENG-9"
-	e.press("c")
+	e.press("s")
 	inOrder(t, ansi.Strip(e.m.View().Content), "Status of ENG-9", "Todo", "In Progress")
 	delete(e.wrote, "w1/my")
 	e.press("j", "enter")
@@ -192,7 +192,7 @@ func TestAFailedStatusUpdateLeavesTheRowAndTheFooterNamesTheError(t *testing.T) 
 	e.m.sel = "ENG-9"
 	before, _ := rowOf(e.m, "ENG-9")
 	delete(e.wrote, "w1/my")
-	e.press("c", "j", "enter")
+	e.press("s", "j", "enter")
 	if f := footerAt(e.m, 200); !strings.Contains(f, "status ENG-9: rate limited") {
 		t.Fatalf("footer %q, want the error", f)
 	}
@@ -208,7 +208,7 @@ func TestAFailedStatusListReadNamesTheErrorAndOpensNoList(t *testing.T) {
 	e, _ := mineEnv(t)
 	e.api.statesErr = errors.New("token expired")
 	e.m.sel = "ENG-9"
-	e.press("c")
+	e.press("s")
 	if e.m.mode != modeNormal || !strings.Contains(footerAt(e.m, 200), "status ENG-9: token expired") {
 		t.Fatalf("mode %d footer %q, want no list and the error", e.m.mode, footerAt(e.m, 200))
 	}
@@ -217,12 +217,12 @@ func TestAFailedStatusListReadNamesTheErrorAndOpensNoList(t *testing.T) {
 func TestEscInTheStatusListWritesNothing(t *testing.T) {
 	e, store := mineEnv(t)
 	e.m.sel = "LOCAL-1"
-	e.press("c", "k", "esc")
+	e.press("s", "k", "esc")
 	if is, _ := store.Get("LOCAL-1"); is.Status != localissues.Todo || e.m.mode != modeNormal {
 		t.Fatalf("status %q mode %d, want todo and the keys back", is.Status, e.m.mode)
 	}
 	e.m.sel = "ENG-9"
-	e.press("c", "j", "esc")
+	e.press("s", "j", "esc")
 	if len(e.api.statuses) != 0 {
 		t.Fatalf("esc wrote %v", e.api.statuses)
 	}

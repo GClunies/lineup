@@ -361,7 +361,10 @@ func TestTheFooterNamesOnlyTheKeysOfTheKeymap(t *testing.T) {
 func TestTheHelpListsTheKeymap(t *testing.T) {
 	m, _ := press(newModel(&fakeClient{}, fixture()), "?")
 	v := screen(m)
-	inOrder(t, v, "Move", "j k", "g G", "/", "esc", "Act", "enter", "shift+enter", "x", "o", "n", "space", "s", "View", "p", "d", "v", "App", "?", "ctrl+q", "R")
+	// inOrder finds the first match of each text, so each text is a whole
+	// line start: a key such as o also shows in the word Move.
+	inOrder(t, v, "\n Move\n", "\n   j k ", "\n   g G ", "\n   / ", "\n   esc ", "\n Act\n", "\n   enter ", "\n   shift+enter ", "\n   x ", "\n   o ", "\n   n ", "\n   space ", "\n   s ",
+		"\n View\n", "\n   p ", "\n   d ", "\n   v ", "\n App\n", "\n   ? ", "\n   ctrl+q ", "\n   R ")
 	if l := regexp.MustCompile("(?m)^ +(m|f|c|P|z|q|← →) {2,}.*$").FindString(v); l != "" {
 		t.Fatalf("the help names a removed key: %q", l)
 	}

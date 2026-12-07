@@ -108,7 +108,7 @@ func TestTheFooterAndTheHelpNameTheMarkKeys(t *testing.T) {
 		t.Errorf("hints %q, want no esc with no mark", h)
 	}
 	e.press("?")
-	if v := e.m.View().Content; !strings.Contains(v, "   space    mark or unmark an Issue row") {
+	if v := e.m.View().Content; !strings.Contains(v, "   space        mark or unmark an Issue row") {
 		t.Fatalf("the help does not list space:\n%s", v)
 	}
 }
@@ -128,33 +128,33 @@ func TestATappedMarkMarksTheRow(t *testing.T) {
 	}
 }
 
-// While rows are marked, s on any row opens the skill picker once. The pick
-// starts every marked Issue with that skill, in Board order, and the marks
-// clear (PROD-BOARD-031).
-func TestSWithMarkedRowsStartsEveryMarkedIssueWithOneSkillPick(t *testing.T) {
+// While rows are marked, shift+enter on any row opens the skill picker once.
+// The pick starts every marked Issue with that skill, in Board order, and the
+// marks clear (PROD-BOARD-031).
+func TestShiftEnterWithMarkedRowsStartsEveryMarkedIssueWithOneSkillPick(t *testing.T) {
 	for _, sel := range []string{"ENG-9", "ENG-20", headingKey("Up next")} {
 		e := markEnv(t, 0)
 		e.mark("LOCAL-1", "ENG-20")
 		e.m.sel = sel
-		e.press("s")
+		e.press("shift+enter")
 		if v := screen(e.m); !strings.Contains(v, "Which skill for 2 Issues?") {
-			t.Fatalf("s on %s: want the skill picker for the 2 marked Issues:\n%s", sel, v)
+			t.Fatalf("shift+enter on %s: want the skill picker for the 2 marked Issues:\n%s", sel, v)
 		}
 		e.press("down", "enter")
 		adds := addsOf(e)
 		if got := issuesOf(adds); len(e.sched.calls) != 2 || !slices.Equal(got, []string{"ENG-20", "LOCAL-1"}) {
-			t.Fatalf("s on %s: ops %v adds %v, want the adds of ENG-20, then LOCAL-1", sel, e.sched.ops(), got)
+			t.Fatalf("shift+enter on %s: ops %v adds %v, want the adds of ENG-20, then LOCAL-1", sel, e.sched.ops(), got)
 		}
 		for _, c := range adds {
 			if !maps.Equal(c.Set, map[string]string{"skill": "kit:test-first"}) || c.OverThreshold {
-				t.Errorf("s on %s: add %+v, want the skill kit:test-first and no yes", sel, c)
+				t.Errorf("shift+enter on %s: add %+v, want the skill kit:test-first and no yes", sel, c)
 			}
 		}
 		if got := markedOnScreen(e.m); len(got) != 0 {
-			t.Errorf("s on %s: marked rows %v after the start, want none", sel, got)
+			t.Errorf("shift+enter on %s: marked rows %v after the start, want none", sel, got)
 		}
 		if want := "start ENG-20, LOCAL-1 ok · kit:test-first"; e.m.status != want || e.m.statusE {
-			t.Errorf("s on %s: status %q, want %q", sel, e.m.status, want)
+			t.Errorf("shift+enter on %s: status %q, want %q", sel, e.m.status, want)
 		}
 	}
 }
@@ -168,8 +168,8 @@ func TestEveryRowNamesTheStartOfTheMarkedRows(t *testing.T) {
 	for _, sel := range []string{"ENG-9", "LOCAL-1", "ENG-601", headingKey("Up next")} {
 		e.m.sel = sel
 		lines := strings.Split(footerAt(e.m, 200), "\n")
-		if h := lines[len(lines)-1]; !strings.HasPrefix(h, " s start 2 marked   ") || strings.Count(h, " s ") != 1 {
-			t.Errorf("%s: hints %q, want s start 2 marked first and once", sel, h)
+		if h := lines[len(lines)-1]; !strings.HasPrefix(h, " shift+enter start 2 marked   ") || strings.Count(h, "shift+enter") != 1 {
+			t.Errorf("%s: hints %q, want shift+enter start 2 marked first and once", sel, h)
 		}
 	}
 	if m, _ := tap(t, e.m, "ENG-601"); !shows(m, "start 2 marked") {
@@ -185,7 +185,7 @@ func TestAStartOfMarkedRowsPastTheThresholdAsksOnce(t *testing.T) {
 		t.Helper()
 		e := markEnv(t, 4)
 		e.mark("ENG-20", "ENG-9")
-		e.press("s", "enter")
+		e.press("shift+enter", "enter")
 		if f := footerAt(e.m, 100); len(e.sched.calls) != 0 || !strings.Contains(f, "6 build Tasks, threshold 5. Start anyway? (y/n)") {
 			t.Fatalf("ops %v, footer %q, want no add and the question", e.sched.ops(), f)
 		}
@@ -219,7 +219,7 @@ func TestAStartOfMarkedRowsPastTheThresholdAsksOnce(t *testing.T) {
 func TestMarkedRowsUpToTheThresholdStartWithNoQuestion(t *testing.T) {
 	e := markEnv(t, 3)
 	e.mark("ENG-20", "ENG-9")
-	e.press("s", "enter")
+	e.press("shift+enter", "enter")
 	adds := addsOf(e)
 	if len(adds) != 2 || adds[0].OverThreshold || adds[1].OverThreshold || e.m.mode != modeNormal {
 		t.Fatalf("adds %+v, mode %d, want two adds with no yes and no question", adds, e.m.mode)
@@ -234,7 +234,7 @@ func TestTheRepoPickerOpensForEachMarkedIssueWithNoRepoMappingInTurn(t *testing.
 	e.sched.errs["add ENG-20"] = errors.New(noMapping + " for ENG-20: pass a repo")
 	e.sched.errs["add LOCAL-1"] = errors.New(noMapping + " for LOCAL-1: pass a repo")
 	e.mark("ENG-20", "ENG-9", "LOCAL-1")
-	e.press("s", "down", "enter")
+	e.press("shift+enter", "down", "enter")
 	if got := issuesOf(addsOf(e)); !slices.Equal(got, []string{"ENG-20", "ENG-9", "LOCAL-1"}) {
 		t.Fatalf("adds %v, want one add of each marked Issue", got)
 	}
@@ -258,7 +258,7 @@ func TestARepoPickAfterTheYesSendsTheYes(t *testing.T) {
 	e := markEnv(t, 4)
 	e.sched.errs["add ENG-20"] = errors.New(noMapping + " for ENG-20: pass a repo")
 	e.mark("ENG-20", "ENG-9")
-	e.press("s", "enter", "y")
+	e.press("shift+enter", "enter", "y")
 	if v := screen(e.m); !strings.Contains(v, "Which Repo for ENG-20?") {
 		t.Fatalf("want the Repo picker for ENG-20:\n%s", v)
 	}
@@ -275,7 +275,7 @@ func TestTheStartOfMarkedRowsNamesEachFailure(t *testing.T) {
 	e.sched.errs["add ENG-9"] = errors.New("boom")
 	e.sched.errs["add LOCAL-1"] = errors.New("repo not set up: acme/data")
 	e.mark("ENG-20", "ENG-9", "LOCAL-1")
-	e.press("s", "enter")
+	e.press("shift+enter", "enter")
 	if want := "start ENG-20 ok; ENG-9: boom; LOCAL-1: acme/data is not set up"; e.m.status != want || !e.m.statusE {
 		t.Fatalf("status %q error %v, want %q in the error style", e.m.status, e.m.statusE, want)
 	}
@@ -289,7 +289,7 @@ func TestAMarkedRowThatTheFilterHidesStillStarts(t *testing.T) {
 	if strings.Contains(bodyOf(e.m), "LOCAL-1") {
 		t.Fatalf("the filter shows LOCAL-1:\n%s", screen(e.m))
 	}
-	e.press("s", "enter")
+	e.press("shift+enter", "enter")
 	if got := issuesOf(addsOf(e)); !slices.Equal(got, []string{"ENG-9", "LOCAL-1"}) {
 		t.Fatalf("adds %v, want ENG-9 and the hidden LOCAL-1", got)
 	}
@@ -303,7 +303,7 @@ func TestAMarkedIssueThatATaskHoldsDropsOut(t *testing.T) {
 	e.m = feed(e.m, boardMsg(scheduler.BoardView{Thresholds: builds(1, 5),
 		Tasks: []scheduler.TaskView{tv("ENG-9", lifecycle.Working, "data", "Title of ENG-9", "", 0)}}))
 	e.m.sel = "ENG-20"
-	e.press("s")
+	e.press("shift+enter")
 	if v := screen(e.m); !strings.Contains(v, "Which skill for LOCAL-1?") {
 		t.Fatalf("want the skill picker for LOCAL-1 only:\n%s", v)
 	}

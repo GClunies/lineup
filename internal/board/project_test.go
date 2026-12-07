@@ -336,7 +336,7 @@ func TestNInTheProjectViewOpensNoProjectAndSelectsTheNewRow(t *testing.T) {
 }
 
 // The keys of a row work the same in the Project view: enter opens a Task,
-// and s on an Issue row opens the skill picker (PROD-BOARD-028).
+// and shift+enter on an Issue row opens the skill picker (PROD-BOARD-028).
 func TestTheKeysOfARowWorkTheSameInTheProjectView(t *testing.T) {
 	m := projectBoard(t)
 	f := m.client.(*fakeClient)
@@ -347,10 +347,10 @@ func TestTheKeysOfARowWorkTheSameInTheProjectView(t *testing.T) {
 		t.Fatalf("enter on ENG-1 sent %v, want open", got)
 	}
 	m.sel = "ENG-4"
-	if fs := footerAt(m, 120); !strings.Contains(fs, " ENG-4 · Up next") || !strings.Contains(fs, "s start") {
+	if fs := footerAt(m, 120); !strings.Contains(fs, " ENG-4 · Up next") || !strings.Contains(fs, "shift+enter start") {
 		t.Fatalf("the strip of ENG-4 in the Project view:\n%s", fs)
 	}
-	m, _ = press(m, "s")
+	m, _ = press(m, "shift+enter")
 	if m.mode != modeSkill {
 		t.Fatalf("s on ENG-4 left mode %d, want the skill picker", m.mode)
 	}

@@ -193,7 +193,7 @@ func TestAStartPastAThresholdAsksByTapAfterTheMouse(t *testing.T) {
 	}{{"start anyway", true}, {"do not start", false}} {
 		e := startEnv(t)
 		e.sched.errs["add"] = &lifecycle.OverThresholdError{Kind: lifecycle.ThresholdBuild, Count: 5, Threshold: 5}
-		e.press("s")
+		e.press("shift+enter")
 		m, cmd := press(e.m, "enter")
 		m = run(wheel(m, tea.MouseWheelDown), cmd)
 		if !shows(m, "6 build Tasks, threshold 5. Start anyway?") || !shows(m, "start anyway") || !shows(m, "do not start") {

@@ -165,8 +165,6 @@ func (m Model) openBox() (tea.Model, tea.Cmd) {
 
 func (m Model) boxKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	switch msg.String() {
-	case "ctrl+c":
-		return m, tea.Quit
 	case "esc":
 		m.mode = modeNormal
 		m.box.title.Blur()
@@ -219,8 +217,6 @@ func (m Model) visibleDests() []destRow {
 func (m Model) destKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	vis := m.visibleDests()
 	switch msg.String() {
-	case "ctrl+c":
-		return m, tea.Quit
 	case "esc":
 		m.mode = modeBox
 		m.box.filter.Blur()

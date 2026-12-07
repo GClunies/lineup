@@ -14,8 +14,8 @@ import (
 	"github.com/gclunies/lineup/internal/scheduler"
 )
 
-// This file holds the start that s opens on an Issue row, or on the rows
-// that space marks: the skill picker, then the Repo picker when an Issue has
+// This file holds the start that shift+enter opens on an Issue row, or on
+// the rows that space marks: the skill picker, then the Repo picker when an Issue has
 // no Repo mapping or fits more than one Repo, then the add, which starts the
 // Task.
 
@@ -93,8 +93,6 @@ func (m Model) skillKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	st := &m.st
 	rows := skillRows(st.skillIn.Value(), m.opts.StartSkills)
 	switch msg.String() {
-	case "ctrl+c":
-		return m, tea.Quit
 	case "esc":
 		m.mode = modeNormal
 		st.skillIn.Blur()
@@ -120,8 +118,6 @@ func (m Model) repoKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	st := &m.st
 	vis := rank(st.repoIn.Value(), repoLabels(st.repos))
 	switch msg.String() {
-	case "ctrl+c":
-		return m, tea.Quit
 	case "esc":
 		m.setStatus("start "+st.queue[0].launch.row.ID+" cancelled", false)
 		return m.nextRepo()

@@ -34,7 +34,7 @@ func lastAdd(t *testing.T, e *workEnv) scheduler.Request {
 
 func TestTheSkillPickerListsJustGoFirstAndJustGoSetsNoSkill(t *testing.T) {
 	e := startEnv(t, "kit:test-first", "diagnosing-bugs")
-	e.press("s")
+	e.press("shift+enter")
 	if e.m.mode != modeSkill || len(e.sched.calls) != 0 {
 		t.Fatalf("mode %d, ops %v, want the skill picker and no op", e.m.mode, e.sched.ops())
 	}
@@ -57,7 +57,7 @@ func TestTheSkillPickerListsJustGoFirstAndJustGoSetsNoSkill(t *testing.T) {
 
 func TestASkillStartSendsOneAddWithTheSkill(t *testing.T) {
 	e := startEnv(t, "kit:test-first", "diagnosing-bugs")
-	e.press("s", "down", "enter")
+	e.press("shift+enter", "down", "enter")
 	if got := e.sched.ops(); !slices.Equal(got, []string{"add"}) {
 		t.Fatalf("ops = %v, want one add", got)
 	}
@@ -71,7 +71,7 @@ func TestASkillStartSendsOneAddWithTheSkill(t *testing.T) {
 
 func TestEscInTheSkillPickerCancelsTheStart(t *testing.T) {
 	e := startEnv(t, "kit:test-first")
-	e.press("s", "down", "esc")
+	e.press("shift+enter", "down", "esc")
 	if e.m.mode != modeNormal || len(e.sched.calls) != 0 {
 		t.Fatalf("mode %d, ops %v, want the keys back and no op", e.m.mode, e.sched.ops())
 	}
@@ -82,7 +82,7 @@ func TestEscInTheSkillPickerCancelsTheStart(t *testing.T) {
 
 func TestThePickerOpensWithNoListedSkills(t *testing.T) {
 	e := startEnv(t)
-	e.press("s")
+	e.press("shift+enter")
 	if e.m.mode != modeSkill || len(e.sched.calls) != 0 {
 		t.Fatalf("mode %d, ops %v", e.m.mode, e.sched.ops())
 	}
@@ -94,7 +94,7 @@ func TestThePickerOpensWithNoListedSkills(t *testing.T) {
 
 func TestTypedTextFiltersTheListedSkills(t *testing.T) {
 	e := startEnv(t, "kit:test-first", "diagnosing-bugs")
-	e.press("s", "test")
+	e.press("shift+enter", "test")
 	v := e.m.View().Content
 	if strings.Contains(v, "just go") || strings.Contains(v, "diagnosing-bugs") {
 		t.Fatalf("typing must hide just go and the rows that do not match:\n%s", v)
@@ -107,7 +107,7 @@ func TestTypedTextFiltersTheListedSkills(t *testing.T) {
 
 func TestASkillThatIsNotListedStartsFromTheTypedText(t *testing.T) {
 	e := startEnv(t, "kit:test-first")
-	e.press("s", "/kit:plan")
+	e.press("shift+enter", "/kit:plan")
 	if v := e.m.View().Content; !strings.Contains(v, "kit:plan") {
 		t.Fatalf("the typed skill is not a row:\n%s", v)
 	}
@@ -143,7 +143,7 @@ func TestSkillRows(t *testing.T) {
 func TestTheRepoPickerFiltersAndRemembersTheRepoOfTheProject(t *testing.T) {
 	e := startEnv(t)
 	e.sched.errs["add"] = errors.New(noMapping + " for ENG-9: pass a repo")
-	e.press("s", "enter")
+	e.press("shift+enter", "enter")
 	if e.m.mode != modeRepo {
 		t.Fatalf("mode %d, status %q, want the Repo picker", e.m.mode, e.m.status)
 	}
@@ -171,7 +171,7 @@ func TestTheRepoPickerFiltersAndRemembersTheRepoOfTheProject(t *testing.T) {
 func TestTheRepoPickerOffersOnlyTheReposThatTheAskNames(t *testing.T) {
 	e := startEnv(t)
 	e.sched.errs["add"] = &scheduler.RepoAsk{Issue: "ENG-9", Repos: []string{"crexi/backend", "crexi/data"}}
-	e.press("s", "enter")
+	e.press("shift+enter", "enter")
 	if e.m.mode != modeRepo {
 		t.Fatalf("mode %d, status %q, want the Repo picker", e.m.mode, e.m.status)
 	}
@@ -197,7 +197,7 @@ func TestTheRepoPickerOffersOnlyTheReposThatTheAskNames(t *testing.T) {
 func TestTheRepoPickerAsksForTheReposOfTheRowsKind(t *testing.T) {
 	e := startEnv(t)
 	e.sched.errs["add"] = errors.New(noMapping + " for ENG-9: pass a repo")
-	e.press("s", "enter")
+	e.press("shift+enter", "enter")
 	if e.m.mode != modeRepo {
 		t.Fatalf("mode %d, status %q, want the Repo picker", e.m.mode, e.m.status)
 	}
@@ -209,7 +209,7 @@ func TestTheRepoPickerAsksForTheReposOfTheRowsKind(t *testing.T) {
 func TestTheSkillCarriesThroughTheRepoPicker(t *testing.T) {
 	e := startEnv(t, "kit:test-first")
 	e.sched.errs["add"] = errors.New(noMapping + " for ENG-9: pass a repo")
-	e.press("s", "down", "enter")
+	e.press("shift+enter", "down", "enter")
 	if e.m.mode != modeRepo {
 		t.Fatalf("mode %d, status %q, want the Repo picker", e.m.mode, e.m.status)
 	}
@@ -228,9 +228,9 @@ func TestAStartThatNeedsARepoWaitsForTheOpenRepoPicker(t *testing.T) {
 	e := startEnv(t)
 	e.sched.errs["add ENG-9"] = errors.New(noMapping + " for ENG-9: pass a repo")
 	e.sched.errs["add LOCAL-1"] = errors.New(noMapping + " for LOCAL-1: pass a repo")
-	m, first := press(e.m, "s", "enter")
+	m, first := press(e.m, "shift+enter", "enter")
 	m.sel = "LOCAL-1"
-	m, second := press(m, "s", "enter")
+	m, second := press(m, "shift+enter", "enter")
 	e.m = drain(drain(m, first), second)
 	if v := screen(e.m); !strings.Contains(v, "Which Repo for ENG-9?") {
 		t.Fatalf("want the Repo picker for ENG-9 first:\n%s", v)
@@ -265,7 +265,7 @@ func overThresholdStart(t *testing.T, keys ...string) (*workEnv, scheduler.Reque
 func TestAStartInARepoThatIsNotSetUpStartsNothing(t *testing.T) {
 	e := startEnv(t, "kit:test-first")
 	e.sched.errs["add"] = errors.New("repo not set up: acme/data")
-	e.press("s", "down", "enter")
+	e.press("shift+enter", "down", "enter")
 	if got := e.sched.ops(); !slices.Equal(got, []string{"add"}) {
 		t.Fatalf("ops = %v, want only the refused add", got)
 	}
@@ -277,7 +277,7 @@ func TestAStartInARepoThatIsNotSetUpStartsNothing(t *testing.T) {
 func TestARepoPickedThatIsNotSetUpStartsNothing(t *testing.T) {
 	e := startEnv(t, "kit:test-first")
 	e.sched.errs["add"] = errors.New(noMapping + " for ENG-9: pass a repo")
-	e.press("s", "down", "enter")
+	e.press("shift+enter", "down", "enter")
 	if e.m.mode != modeRepo {
 		t.Fatalf("mode %d, status %q, want the Repo picker", e.m.mode, e.m.status)
 	}
@@ -296,7 +296,7 @@ func TestARepoPickedThatIsNotSetUpStartsNothing(t *testing.T) {
 
 // y sends the add again with the yes (PROD-LIFE-003).
 func TestAYesSendsTheAddAgainPastTheThreshold(t *testing.T) {
-	for _, keys := range [][]string{{"s", "enter"}, {"s", "down", "enter"}} {
+	for _, keys := range [][]string{{"shift+enter", "enter"}, {"shift+enter", "down", "enter"}} {
 		e, failed := overThresholdStart(t, keys...)
 		e.press("y")
 		want := failed
@@ -313,7 +313,7 @@ func TestAYesSendsTheAddAgainPastTheThreshold(t *testing.T) {
 // n, esc, or any other key starts nothing and says so.
 func TestANoStartsNothingPastTheThreshold(t *testing.T) {
 	for _, k := range []string{"n", "esc", "c"} {
-		e, _ := overThresholdStart(t, "s", "enter")
+		e, _ := overThresholdStart(t, "shift+enter", "enter")
 		e.press(k)
 		if e.m.mode != modeNormal || !slices.Equal(e.sched.ops(), []string{"add"}) || e.m.status != "start cancelled" {
 			t.Fatalf("%s: mode %d, ops %v, status %q, want the keys back, no other op, and start cancelled", k, e.m.mode, e.sched.ops(), e.m.status)

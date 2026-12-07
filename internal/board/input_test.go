@@ -32,13 +32,15 @@ func (k keyLog) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 // Rex sends shift+enter as a Kitty keyboard code, or as a modifyOtherKeys
 // code when the program has not turned the Kitty protocol on. The Board reads
-// each one as shift+enter, not enter. No action has the key, so the screen
-// stays and the Board sends no command.
+// each one as shift+enter, not enter. On a Task that does not need the user,
+// enter opens the tab and shift+enter has no next step, so the screen stays
+// and the Board sends no command.
 func TestTheBoardReadsShiftEnterAsItsOwnKey(t *testing.T) {
 	for name, seq := range map[string]string{"kitty": "\x1b[13;2u", "modifyOtherKeys": "\x1b[27;2;13~"} {
 		t.Run(name, func(t *testing.T) {
 			f := &fakeClient{}
 			m := newModel(f, fixture())
+			m.sel = "ENG-601"
 			before := m.View().Content
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			defer cancel()
