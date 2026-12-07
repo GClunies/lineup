@@ -1,0 +1,22 @@
+internal/scheduler/choices.go
+  s_1b4aafee64e8c9::t_33d58358834cc2 1-131
+cmd/lineup/decide.go
+  s_1b4aafee64e8c9::t_be00944f9b0492 94-95
+  s_1b4aafee64e8c9::t_bc9cebaf6a271f 15-17,19-21,26,70,85-93,96-125
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "93f73951ee9246a70acf6681d9d8c94a2892511e",
+  "prompts": {},
+  "sessions": {
+    "s_1b4aafee64e8c9": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2c11e1f0-070c-4daa-8888-16ce001db3f5",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
