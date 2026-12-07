@@ -12,127 +12,18 @@ import (
 	"github.com/gclunies/lineup/internal/scheduler"
 )
 
-type choice struct {
-	ID        string `json:"id"`
-	Title     string `json:"title"`
-	TakesText bool   `json:"takes_text,omitempty"`
-	run       func(c scheduler.Client, t scheduler.TaskView, text string, out io.Writer) error
-}
-
-func request(op string) func(scheduler.Client, scheduler.TaskView, string, io.Writer) error {
-	return func(c scheduler.Client, t scheduler.TaskView, _ string, _ io.Writer) error {
-		return c.Do(scheduler.Request{Op: op, Task: t.ID}, nil)
-	}
-}
-
-func closeIt(c scheduler.Client, t scheduler.TaskView, _ string, out io.Writer) error {
-	return cmdClose(c, []string{t.ID}, out)
-}
-
-func openWorker(c scheduler.Client, t scheduler.TaskView, _ string, out io.Writer) error {
-	return cmdOpen(c, []string{t.ID}, out)
-}
-
+// choicesFor, unflagged, and choicesOf name the choice table of the
+// scheduler, which the Board shares, so that the Board and lineup decide
+// offer the same choices (PROD-PALETTE-001).
 var (
-	openTab   = choice{ID: "open", Title: "Open the tab", run: openWorker}
-	restore   = choice{ID: "open", Title: "Restore the Worker", run: openWorker}
-	closeTask = choice{ID: "close", Title: "Close the Task", run: closeIt}
-	closeLead = choice{ID: "close", Title: "Close the Lead", run: closeIt}
-	runIt     = choice{ID: "run", Title: "Run the Project", run: func(c scheduler.Client, t scheduler.TaskView, _ string, out io.Writer) error {
-		return cmdRun(c, []string{t.ID}, out)
-	}}
-	merge = choice{ID: "merge", Title: "Merge the PR", run: request("merge")}
-	rerun = choice{ID: "rerun", Title: "Run the Stage again", run: func(c scheduler.Client, t scheduler.TaskView, _ string, _ io.Writer) error {
-		return c.Do(scheduler.Request{Op: "rerun", Task: t.ID, Stage: t.StageKey}, nil)
-	}}
-	answer = choice{ID: "answer", Title: "Answer here", TakesText: true, run: func(c scheduler.Client, t scheduler.TaskView, text string, _ io.Writer) error {
-		return c.Do(scheduler.Request{Op: "steer", Task: t.ID, Text: text}, nil)
-	}}
-	workerTab = choice{ID: "worker", Title: "Open the Worker's tab", run: func(c scheduler.Client, t scheduler.TaskView, _ string, out io.Writer) error {
-		return cmdOpen(c, []string{t.About}, out)
-	}}
-	fix         = choice{ID: "fix", Title: "Start a fix Task", run: startFix}
-	accept      = choice{ID: "accept", Title: "Accept the result", run: request("qa-accept")}
-	recheck     = choice{ID: "recheck", Title: "Check again", run: request("qa-recheck")}
-	startAnyway = choice{ID: "start", Title: "Start anyway", run: startWaiting}
+	choicesFor = scheduler.ReasonChoices
+	unflagged  = scheduler.StageChoices
+	choicesOf  = scheduler.Choices
 )
-
-// startWaiting starts the work that waits at a threshold, past the threshold,
-// because the user said yes: a QA check (PROD-QA-007), or the Issue that
-// waits in a Lead's run (PROD-LIFE-022).
-func startWaiting(c scheduler.Client, t scheduler.TaskView, _ string, _ io.Writer) error {
-	switch t.Kind {
-	case lifecycle.KindQA:
-		return c.Do(scheduler.Request{Op: "rerun", Task: t.ID, Stage: lifecycle.Verifying.Key()}, nil)
-	case lifecycle.KindLead:
-		return c.Do(scheduler.Request{Op: "run", Text: t.ID, OverThreshold: true}, nil)
-	}
-	return fmt.Errorf("%s is a %s Task. Start anyway starts only a QA check or the run of a Lead", t.ID, t.Kind)
-}
-
-// startFix files the fix Issue of a failed QA Task and names it, because the
-// user starts it as any Issue (PROD-QA-011).
-func startFix(c scheduler.Client, t scheduler.TaskView, _ string, out io.Writer) error {
-	var id string
-	if err := c.Do(scheduler.Request{Op: "qa-fix", Task: t.ID}, &id); err != nil {
-		return err
-	}
-	fmt.Fprintf(out, "Filed %s. Start it with lineup add %s.\n", id, id)
-	return nil
-}
-
-// choicesFor lists the choices for each Needs you reason in the order that
-// lineup decide lists them, the default first.
-var choicesFor = map[lifecycle.Reason][]choice{
-	lifecycle.ReasonTabClosed:   {restore, closeTask},
-	lifecycle.ReasonQuestion:    {answer, openTab},
-	lifecycle.ReasonStopped:     {openTab, closeTask},
-	lifecycle.ReasonBudgetSpent: {rerun, openTab, closeTask},
-	lifecycle.ReasonPRClosed:    {closeTask, openTab},
-	lifecycle.ReasonSetupFailed: {openTab, closeTask},
-	// A QA check or a Lead's run sets threshold, and only a run sets
-	// dependency closed (PROD-PALETTE-009).
-	lifecycle.ReasonThreshold:        {startAnyway, openTab},
-	lifecycle.ReasonDependencyClosed: {openTab},
-}
-
-// unflagged lists the choices for a Task in Needs you with no flag, by its
-// Stage. Such a Task is in a user Stage: Ready to land, Review ready, QA
-// failed, Split ready, or Project done (PROD-PALETTE-001, PROD-QA-010,
-// PROD-PALETTE-009).
-var unflagged = map[lifecycle.Stage][]choice{
-	lifecycle.ReadyToLand: {merge, openTab},
-	lifecycle.ReviewReady: {openTab, closeTask},
-	lifecycle.QAFailed:    {fix, accept, recheck, openTab},
-	lifecycle.SplitReady:  {runIt, openTab},
-	lifecycle.ProjectDone: {closeLead, openTab},
-}
-
-// choicesOf lists the choices for t. A typed answer needs a Worker to read it.
-// A Lead's question about a Worker also opens the Worker's tab
-// (PROD-PALETTE-009).
-func choicesOf(t scheduler.TaskView) []choice {
-	cs, ok := choicesFor[lifecycle.Reason(t.Flag)]
-	switch {
-	case t.Flag == "":
-		st, err := lifecycle.ParseStage(t.StageKey)
-		if cs, ok = unflagged[st]; err != nil || !ok {
-			cs = []choice{openTab}
-		}
-	case !ok:
-		cs = []choice{openTab}
-	case t.About != "":
-		cs = append(slices.Clone(cs), workerTab)
-	}
-	if t.Live {
-		return cs
-	}
-	return slices.DeleteFunc(slices.Clone(cs), func(ch choice) bool { return ch.TakesText })
-}
 
 type decision struct {
 	scheduler.TaskView
-	Choices []choice `json:"choices"`
+	Choices []scheduler.Choice `json:"choices"`
 }
 
 func decisions(v scheduler.BoardView) []decision {
@@ -176,7 +67,7 @@ func cmdDecide(c scheduler.Client, args []string, out io.Writer) error {
 	}
 	d := ds[i]
 	id = d.ID
-	j := slices.IndexFunc(d.Choices, func(ch choice) bool { return ch.ID == choiceID })
+	j := slices.IndexFunc(d.Choices, func(ch scheduler.Choice) bool { return ch.ID == choiceID })
 	if j < 0 {
 		var ids []string
 		for _, ch := range d.Choices {
@@ -191,7 +82,47 @@ func cmdDecide(c scheduler.Client, args []string, out io.Writer) error {
 	case !ch.TakesText && fs.NArg() == 3:
 		return fmt.Errorf("%w: the choice %s takes no text", errUsage, choiceID)
 	}
-	return ch.run(c, d.TaskView, text, out)
+	req, err := ch.Request(d.TaskView, text)
+	if err != nil {
+		return err
+	}
+	return runChoice(c, ch.ID, req, out)
+}
+
+// runChoice sends the request of the choice and prints the reply as the
+// command of the same name prints it.
+func runChoice(c scheduler.Client, choice string, req scheduler.Request, out io.Writer) error {
+	switch choice {
+	case "open", "worker":
+		var res scheduler.OpenResult
+		if err := c.Do(req, &res); err != nil {
+			return err
+		}
+		fmt.Fprintf(out, "%s %s: %s\n", res.ID, res.Action, res.Title)
+	case "close":
+		var why string
+		if err := c.Do(req, &why); err != nil {
+			return err
+		}
+		if why != "" {
+			fmt.Fprintln(out, why)
+		}
+	case "run":
+		var v scheduler.TaskView
+		if err := c.Do(req, &v); err != nil {
+			return err
+		}
+		fmt.Fprintf(out, "Running %s (%s).\n", v.Title, v.ID)
+	case "fix":
+		var id string
+		if err := c.Do(req, &id); err != nil {
+			return err
+		}
+		fmt.Fprintf(out, "Filed %s. Start it with lineup add %s.\n", id, id)
+	default:
+		return c.Do(req, nil)
+	}
+	return nil
 }
 
 func printDecisions(ds []decision, asJSON bool, out io.Writer) error {
