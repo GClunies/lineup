@@ -81,6 +81,11 @@ const usage = `usage: lineup [command]
                                print, for each day of the last 7 days, the Tasks started
                                and Done, the PRs merged, the tokens, and the agent time.
                                --since takes 30d, 2w, 36h, or a date such as 2026-11-01
+  lineup log [--by day|week|month] [--since <duration or date>] [--json]
+                               print a recap of yesterday and today: the Tasks Done, the
+                               reviews you submitted, the QA verdicts, the PRs merged, the
+                               tokens, and the agent time; then the Tasks that need you now.
+                               --by and --since work as for lineup stats
   lineup decide [--json]       list the Tasks that need you, with your choices for each
   lineup decide <task> <choice> ["<text>"]
                                do one of those choices, for example lineup decide ENG-34 close

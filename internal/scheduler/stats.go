@@ -93,36 +93,61 @@ func date(t time.Time) time.Time {
 	return time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
 }
 
-// stats counts the Tasks of the query. It reads the usage only of the Tasks
-// that were not Done before the window, outside the loop (ARCH-HARNESS-011).
-// It reads the events of each merged PR there too.
-func (s *Scheduler) stats(ctx context.Context, q *StatsQuery) (Stats, error) {
+// CheckBy refuses a period other than day, week, or month.
+func CheckBy(by string) error {
+	if _, ok := periods[by]; !ok {
+		return fmt.Errorf("--by is day, week, or month, not %q", by)
+	}
+	return nil
+}
+
+// window is what a StatsQuery counts. Its days run from first to last, which
+// is today. recs are the Records of its Tasks, and ws the WorkerSpecs that
+// read their usage.
+type window struct {
+	first, last time.Time
+	recs        []Record
+	ws          []WorkerSpec
+}
+
+// windowOf keeps the Records that q counts: each Task of the Repo and the
+// Kind of q that is not removed and was not Done before the window. Done and
+// archived Tasks count too (PROD-WORKER-019).
+func (s *Scheduler) windowOf(q *StatsQuery) (window, error) {
 	if q == nil {
-		return Stats{}, errors.New("stats needs a query")
+		return window{}, errors.New("the request has no query")
 	}
-	if _, ok := periods[q.By]; !ok {
-		return Stats{}, fmt.Errorf("--by is day, week, or month, not %q", q.By)
+	if err := CheckBy(q.By); err != nil {
+		return window{}, err
 	}
-	now := s.now()
-	first := date(q.Since)
-	if first.After(date(now)) {
-		return Stats{}, fmt.Errorf("--since %s is after today", first.Format(time.DateOnly))
+	w := window{first: date(q.Since), last: date(s.now())}
+	if w.first.After(w.last) {
+		return window{}, fmt.Errorf("--since %s is after today", w.first.Format(time.DateOnly))
 	}
-	var recs []Record
-	var ws []WorkerSpec
 	s.call(func() {
 		for _, r := range s.list() {
 			if r.Outcome == lifecycle.OutcomeRemoved || q.Kind != nil && r.Kind != *q.Kind ||
 				q.Repo != "" && !strings.EqualFold(r.RepoSlug, q.Repo) ||
-				r.Stage == lifecycle.Done && date(r.StageSince).Before(first) {
+				r.Stage == lifecycle.Done && date(r.StageSince).Before(w.first) {
 				continue
 			}
-			recs = append(recs, *r)
-			ws = append(ws, r.usageSpec())
+			w.recs = append(w.recs, *r)
+			w.ws = append(w.ws, r.usageSpec())
 		}
 	})
-	onePass := make([]bool, len(recs))
-	for i, r := range recs {
+	return w, nil
+}
+
+// stats counts the Tasks of the query. It reads the usage only of the Tasks
+// that were not Done before the window, outside the loop (ARCH-HARNESS-011).
+// It reads the events of each merged PR there too.
+func (s *Scheduler) stats(ctx context.Context, q *StatsQuery) (Stats, error) {
+	w, err := s.windowOf(q)
+	if err != nil {
+		return Stats{}, err
+	}
+	onePass := make([]bool, len(w.recs))
+	for i, r := range w.recs {
 		if !r.mergedBuild() {
 			continue
 		}
@@ -132,7 +157,7 @@ func (s *Scheduler) stats(ctx context.Context, q *StatsQuery) (Stats, error) {
 		}
 		onePass[i] = firstPass(events)
 	}
-	return tally(q.By, first, date(now), recs, s.d.Harness.Usage(ctx, ws), onePass), nil
+	return tally(q.By, w.first, w.last, w.recs, s.d.Harness.Usage(ctx, w.ws), onePass), nil
 }
 
 // workerStages holds the name of each build Stage that the Worker owns, as

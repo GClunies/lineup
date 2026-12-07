@@ -64,9 +64,9 @@ Not: `/model` or `/effort` typed at a handoff, which also saves the value as the
 
 ## ARCH-HARNESS-011: The usage read splits the usage by local day
 
-The adapter gives a Task's usage for each day in the Scheduler's time zone. The tokens of a message count on the day of its first entry, and the time of a turn counts on the day of its `turn_duration` entry. `lineup stats` reads the usage only of the Tasks that were not Done before its window starts.
+The adapter gives a Task's usage for each day in the Scheduler's time zone. The tokens of a message count on the day of its first entry, and the time of a turn counts on the day of its `turn_duration` entry. `lineup stats` and `lineup log` read the usage only of the Tasks that were not Done before their window starts.
 
-Because: The conversation files of every Task together can hold more than a gigabyte, so a read of all of them makes each `lineup stats` slow.
+Because: The conversation files of every Task together can hold more than a gigabyte, so a read of all of them makes each `lineup stats` and `lineup log` slow.
 
 ## ARCH-HARNESS-012: The status line of a Worker reads only the Scheduler
 
