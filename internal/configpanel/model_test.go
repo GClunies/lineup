@@ -61,31 +61,57 @@ func newPanel(t *testing.T, text string) *panel {
 	return p
 }
 
+// key is the key press that a terminal sends for the key name.
+func key(k string) tea.KeyPressMsg {
+	switch k {
+	case "enter":
+		return tea.KeyPressMsg{Code: tea.KeyEnter}
+	case "esc":
+		return tea.KeyPressMsg{Code: tea.KeyEscape}
+	case "tab":
+		return tea.KeyPressMsg{Code: tea.KeyTab}
+	case "shift+tab":
+		return tea.KeyPressMsg{Code: tea.KeyTab, Mod: tea.ModShift}
+	case "right":
+		return tea.KeyPressMsg{Code: tea.KeyRight}
+	case "backspace":
+		return tea.KeyPressMsg{Code: tea.KeyBackspace}
+	case "ctrl+u":
+		return tea.KeyPressMsg{Code: 'u', Mod: tea.ModCtrl}
+	case "ctrl+c":
+		return tea.KeyPressMsg{Code: 'c', Mod: tea.ModCtrl}
+	case "ctrl+q":
+		return tea.KeyPressMsg{Code: 'q', Mod: tea.ModCtrl}
+	}
+	return tea.KeyPressMsg{Text: k}
+}
+
+// send sends the key and gives its command, which it does not run.
+func (p *panel) send(k string) tea.Cmd {
+	next, cmd := p.m.Update(key(k))
+	p.m = next.(Model)
+	return cmd
+}
+
+// quits sends the key and reports whether its command quits the panel.
+func (p *panel) quits(k string) bool {
+	cmd := p.send(k)
+	if cmd == nil {
+		return false
+	}
+	_, ok := cmd().(tea.QuitMsg)
+	return ok
+}
+
 // press sends keys, and runs each command as the tea runtime does.
 func (p *panel) press(keys ...string) {
 	for _, k := range keys {
-		msg := tea.KeyPressMsg{Text: k}
-		switch k {
-		case "enter":
-			msg = tea.KeyPressMsg{Code: tea.KeyEnter}
-		case "esc":
-			msg = tea.KeyPressMsg{Code: tea.KeyEscape}
-		case "tab":
-			msg = tea.KeyPressMsg{Code: tea.KeyTab}
-		case "right":
-			msg = tea.KeyPressMsg{Code: tea.KeyRight}
-		case "backspace":
-			msg = tea.KeyPressMsg{Code: tea.KeyBackspace}
-		case "ctrl+u":
-			msg = tea.KeyPressMsg{Code: 'u', Mod: tea.ModCtrl}
-		}
-		next, cmd := p.m.Update(msg)
-		p.m = next.(Model)
+		cmd := p.send(k)
 		if cmd == nil {
 			continue
 		}
 		if out, ok := cmd().(restartMsg); ok {
-			next, _ = p.m.Update(out)
+			next, _ := p.m.Update(out)
 			p.m = next.(Model)
 		}
 	}
@@ -201,7 +227,7 @@ func (p *panel) levelChoices(t *testing.T, prompt string) []string {
 func TestTheGlobalTabShowsTheTopKeysAndTheDefaults(t *testing.T) {
 	p := newPanel(t, fixture)
 	v := p.view()
-	for _, want := range []string{"[ Global ]", "Repo: acme/api ▾", "A value in your file beats the built-in value.", "SETTING", "VALUE", "SET IN", "→ or enter open · ← close · / filter · q quit"} {
+	for _, want := range []string{"[ Global ]", "Repo: acme/api ▾", "A value in your file beats the built-in value.", "SETTING", "VALUE", "SET IN", "→ or enter open · ← close · / filter · g/G first/last · tab switch tab · ctrl+q quit · ? all keys"} {
 		if !strings.Contains(v, want) {
 			t.Errorf("the view has no %q:\n%s", want, v)
 		}
@@ -314,7 +340,7 @@ func TestABadValueShowsTheLoaderErrorAndKeepsTheFile(t *testing.T) {
 	if v := p.view(); !strings.Contains(v, `poll_interval "0s" must be a positive duration such as 30s`) || strings.Contains(v, "Saved") {
 		t.Fatalf("no loader error:\n%s", v)
 	}
-	p.press("esc", "q")
+	p.press("esc", "ctrl+q")
 	if len(p.restarts) != 0 {
 		t.Fatalf("restarts %q", p.restarts)
 	}
@@ -592,7 +618,7 @@ func TestThePanelFitsTheTerminal(t *testing.T) {
 					t.Errorf("%dx%d %s: a line is %d wide: %q", size[0], size[1], step, w, ansi.Strip(l))
 				}
 			}
-			if v := p.view(); !strings.Contains(v, "▶") || !strings.Contains(lines[len(lines)-1], "quit") && !strings.Contains(v, "esc") {
+			if v := p.view(); !strings.Contains(v, "▶") || !strings.Contains(lines[len(lines)-1], "? all keys") && !strings.Contains(v, "esc") {
 				t.Errorf("%dx%d %s: no selected row or no footer:\n%s", size[0], size[1], step, v)
 			}
 		}
@@ -744,7 +770,7 @@ func TestARowThatDoesNotApplyShowsWhy(t *testing.T) {
 	p.to(t, "stage.ci_debug")
 	for _, want := range []string{"Workers › Stage CI debug › Model and effort",
 		"CI debug runs in the Worker that Working started, so it keeps the model and the effort of that Worker. Set them under Stage Working or Every Stage.",
-		"← group · / filter · q quit"} {
+		"← group · / filter · g/G first/last · tab switch tab · r pick Repo · ctrl+q quit · ? all keys"} {
 		if !p.has(want) {
 			t.Errorf("the detail of the note has no line %q:\n%s", want, p.view())
 		}
@@ -759,5 +785,172 @@ func TestARowThatDoesNotApplyShowsWhy(t *testing.T) {
 	p.press("tab")
 	if got := p.rowLine(t, "stage.responding"); got != note {
 		t.Errorf("the Global tab: row %q, want %q", got, note)
+	}
+}
+
+// The panel quits on ctrl+q in each mode (PROD-CONFIG-017).
+func TestCtrlQQuitsInEachMode(t *testing.T) {
+	for _, c := range []struct {
+		mode  string
+		setup func(p *panel)
+	}{
+		{"the rows", func(p *panel) {}},
+		{"the filter", func(p *panel) { p.press("/", "poll") }},
+		{"the Repo picker", func(p *panel) { p.press("tab", "r") }},
+		{"the level picker", func(p *panel) { p.to(t, "poll_interval"); p.press("l") }},
+		{"the pick list", func(p *panel) { p.to(t, "landing_bar.checks"); p.press("enter") }},
+		{"the text input", func(p *panel) { p.to(t, "poll_interval"); p.press("enter") }},
+		{"the restart offer", func(p *panel) { p.to(t, "roots"); p.press("enter", "ctrl+u", "~/work", "enter") }},
+		{"the restart", func(p *panel) { p.to(t, "roots"); p.press("enter", "ctrl+u", "~/work", "enter"); p.send("enter") }},
+		{"the help", func(p *panel) { p.press("?") }},
+	} {
+		p := newPanel(t, fixture)
+		c.setup(p)
+		if !p.quits("ctrl+q") {
+			t.Errorf("ctrl+q in %s does not quit:\n%s", c.mode, p.view())
+		}
+	}
+}
+
+// q and ctrl+c do not quit, and in the filter q is filter text
+// (PROD-CONFIG-017).
+func TestQAndCtrlCDoNotQuit(t *testing.T) {
+	p := newPanel(t, fixture)
+	for _, k := range []string{"q", "ctrl+c"} {
+		if p.quits(k) {
+			t.Errorf("%s on the rows quits", k)
+		}
+	}
+	p.press("/")
+	if p.quits("q") {
+		t.Errorf("q in the filter quits")
+	}
+	if !strings.Contains(p.view(), " / q") {
+		t.Errorf("q in the filter is not filter text:\n%s", p.view())
+	}
+}
+
+// esc goes back from each picker, and q does not (PROD-CONFIG-017).
+func TestEscGoesBackInEachPickerAndQDoesNot(t *testing.T) {
+	p := newPanel(t, fixture)
+	p.press("tab")
+	p.to(t, "poll_interval")
+	p.press("l", "q")
+	if !strings.Contains(p.view(), "Set Poll interval at which level?") {
+		t.Errorf("q leaves the level picker:\n%s", p.view())
+	}
+	p.press("esc")
+	if strings.Contains(p.view(), "Set Poll interval at which level?") {
+		t.Errorf("esc does not leave the level picker:\n%s", p.view())
+	}
+
+	p.to(t, "landing_bar.checks")
+	p.press("enter", "q")
+	if !strings.Contains(p.view(), "Set Checks in this Repo: [all]  required") {
+		t.Errorf("q leaves the pick list:\n%s", p.view())
+	}
+	p.press("esc")
+	if strings.Contains(p.view(), "Set Checks in this Repo") || p.file(t) != fixture {
+		t.Errorf("esc does not leave the pick list, or it saved:\n%s", p.view())
+	}
+
+	p.press("r")
+	if !strings.Contains(p.view(), " Repo: ") {
+		t.Fatalf("r does not open the Repo picker:\n%s", p.view())
+	}
+	p.press("esc")
+	if !strings.Contains(p.view(), "SET IN") {
+		t.Errorf("esc does not leave the Repo picker:\n%s", p.view())
+	}
+
+	p.to(t, "poll_interval")
+	p.press("enter", "ctrl+u", "4s", "enter", "q")
+	if !strings.Contains(p.view(), "enter runs it · esc skips") {
+		t.Errorf("q leaves the restart offer:\n%s", p.view())
+	}
+	p.press("esc")
+	if v := p.view(); strings.Contains(v, "enter runs it · esc skips") || !strings.Contains(v, "The change waits for lineup restart scheduler.") || len(p.restarts) != 0 {
+		t.Errorf("esc does not skip the restart:\n%s", v)
+	}
+}
+
+// ? shows every key of the panel, and the next key goes back and does
+// nothing else (PROD-CONFIG-017).
+func TestQuestionMarkShowsAllKeysAndAnyKeyGoesBack(t *testing.T) {
+	p := newPanel(t, fixture)
+	p.to(t, "poll_interval")
+	before := p.view()
+	for _, k := range []string{"j", "tab", "enter", "esc", "q", "?"} {
+		p.press("?")
+		v := p.view()
+		for _, want := range []string{"lineup config panel keys", "ctrl+q", "esc", "press any key to go back"} {
+			if !strings.Contains(v, want) {
+				t.Errorf("the help has no %q:\n%s", want, v)
+			}
+		}
+		p.press(k)
+		if after := p.view(); after != before {
+			t.Errorf("%s after ? does not give back the panel as it was:\n%s", k, after)
+		}
+	}
+	// The help fits the smallest terminal that the panel fits.
+	next, _ := p.m.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
+	p.m = next.(Model)
+	p.press("?")
+	lines := strings.Split(p.m.View().Content, "\n")
+	if len(lines) > 24 || strings.TrimSpace(lines[len(lines)-1]) != "press any key to go back" {
+		t.Errorf("the help has %d lines at 80x24, and its last line is %q", len(lines), lines[len(lines)-1])
+	}
+	for _, l := range lines {
+		if strings.HasSuffix(l, "…") {
+			t.Errorf("the help cuts a line at 80 wide: %q", l)
+		}
+	}
+}
+
+// The footer names the keys of the selected row, then g/G, tab, r where it
+// picks a Repo, and ctrl+q. It ends with ? all keys, and it drops hints from
+// the end to fit (PROD-CONFIG-017).
+func TestTheFooterNamesTheKeysThatApply(t *testing.T) {
+	p := newPanel(t, fixture)
+	p.press("tab")
+	if !p.has("→ or enter open · ← close · / filter · g/G first/last · tab switch tab · r pick Repo · ctrl+q quit · ? all keys") {
+		t.Errorf("the footer of a group on the Repo tab:\n%s", p.view())
+	}
+	p.to(t, "poll_interval")
+	if !p.has("enter edit · l set at level · x remove · ← group · / filter · g/G first/last · tab switch tab · r pick Repo · ctrl+q quit · ? all keys") {
+		t.Errorf("the footer of a setting on the Repo tab:\n%s", p.view())
+	}
+	for _, c := range []struct{ keys, footer string }{
+		{"l", "j/k or tab move · enter pick · esc cancel"},
+		{"enter", "enter save · esc cancel"},
+		{"r", "type to filter · ↑/↓ or tab move · enter pick · esc cancel"},
+	} {
+		p.press(c.keys)
+		if !p.has(c.footer) {
+			t.Errorf("after %s, no footer %q:\n%s", c.keys, c.footer, p.view())
+		}
+		p.press("esc")
+	}
+	p.to(t, "landing_bar.checks")
+	p.press("enter")
+	if !p.has("←/→ or tab choose · enter save · esc cancel") {
+		t.Errorf("the footer of the pick list:\n%s", p.view())
+	}
+
+	none := newPanel(t, fixture)
+	none.m = New(Options{File: none.m.file})
+	none.m.width, none.m.height = 300, 60
+	none.press("tab")
+	if v := none.view(); strings.Contains(v, "r pick Repo") || !strings.Contains(v, "tab switch tab · ctrl+q quit · ? all keys") {
+		t.Errorf("with no Repo, the footer names r:\n%s", v)
+	}
+
+	next, _ := p.m.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
+	p.m = next.(Model)
+	p.press("esc")
+	lines := strings.Split(p.view(), "\n")
+	if foot := lines[len(lines)-1]; !strings.HasPrefix(foot, " enter edit · ") || !strings.HasSuffix(foot, " · ? all keys") {
+		t.Errorf("at 80 wide the footer is %q, want the first hints and ? all keys on one line", foot)
 	}
 }

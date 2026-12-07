@@ -47,6 +47,7 @@ const (
 	modeInput        // typing a value
 	modeSaved        // the offer of the restart that a save needs
 	modeRunning      // the restart runs
+	modeHelp         // the list of all keys (PROD-CONFIG-017)
 )
 
 type restartMsg struct {
@@ -273,10 +274,16 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.PasteMsg:
 		return m.paste(msg), nil
 	case tea.KeyPressMsg:
-		if msg.String() == "ctrl+c" {
+		// ctrl+q quits in every mode (PROD-CONFIG-017).
+		if msg.String() == "ctrl+q" {
 			return m, tea.Quit
 		}
 		switch m.mode {
+		case modeHelp:
+			// Any key goes back to the rows and does nothing else
+			// (PROD-CONFIG-017).
+			m.mode = modeList
+			return m, nil
 		case modeFilter:
 			return m.filterKey(msg)
 		case modeRepos:
@@ -300,8 +307,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 func (m Model) listKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	m.status = ""
 	switch msg.String() {
-	case "q":
-		return m, tea.Quit
+	case "?":
+		m.mode = modeHelp
 	case "tab", "shift+tab":
 		// The other tab keeps the selected key when it has it.
 		m.tab = 1 - m.tab
@@ -339,7 +346,7 @@ func (m Model) listKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		m.filter.SetValue("")
 		m.refresh()
 	case "r":
-		if m.tab == tabRepo && len(m.opts.Repos) > 0 {
+		if m.picksRepo() {
 			m.mode, m.repoSel = modeRepos, max(slices.Index(m.opts.Repos, m.repo), 0)
 			m.repoFilter.SetValue("")
 			return m, m.repoFilter.Focus()
@@ -356,6 +363,10 @@ func (m Model) listKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	}
 	return m, nil
 }
+
+// picksRepo reports whether r opens the Repo picker: on the Repo tab, when
+// there are Repos.
+func (m Model) picksRepo() bool { return m.tab == tabRepo && len(m.opts.Repos) > 0 }
 
 // startEdit opens the edit of the selected row: the level picker first for
 // l and x, else the editor at the row's own level.
@@ -393,7 +404,7 @@ func (m Model) startEdit(pickLevel, remove bool) (tea.Model, tea.Cmd) {
 
 func (m Model) levelKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	switch msg.String() {
-	case "esc", "q":
+	case "esc":
 		m.mode = modeList
 	case "j", "down", "right", "tab":
 		m.levelAt = min(m.levelAt+1, len(m.levels)-1)
@@ -447,7 +458,7 @@ func (m Model) openEditor(at config.Where) (tea.Model, tea.Cmd) {
 
 func (m Model) pickKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	switch msg.String() {
-	case "esc", "q":
+	case "esc":
 		m.mode = modeList
 	case "right", "l", "j", "down", "tab":
 		m.choice = (m.choice + 1) % len(m.choices)
@@ -517,7 +528,7 @@ func (m Model) savedKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			out, err := run(strings.Fields(restart)[1:])
 			return restartMsg{restart, out, err}
 		}
-	case "esc", "q":
+	case "esc":
 		if !slices.Contains(m.waiting, m.restart) {
 			m.waiting = append(m.waiting, m.restart)
 		}
