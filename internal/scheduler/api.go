@@ -46,8 +46,9 @@ type Request struct {
 	URLs []string `json:"urls,omitempty"`
 	// Usage asks ls for each Task's usage.
 	Usage bool `json:"usage,omitempty"`
-	// Stats is what a stats op counts.
+	// Stats is what a stats op counts, and Log is the window of a log op.
 	Stats *StatsQuery `json:"stats,omitempty"`
+	Log   *StatsQuery `json:"log,omitempty"`
 	// Block and Dir are the Rex block and the folder of a statusline call,
 	// or of a close with no Task (PROD-TABS-021).
 	Block string `json:"block,omitempty"`
@@ -200,6 +201,8 @@ func (s *Scheduler) Handle(ctx context.Context, req Request) (any, error) {
 		return s.show(ctx, req.Task)
 	case "stats":
 		return s.stats(ctx, req.Stats)
+	case "log":
+		return s.log(ctx, req.Log)
 	case "add":
 		return s.add(ctx, req, "")
 	case "shape":
