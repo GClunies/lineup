@@ -68,9 +68,9 @@ func startWaiting(t TaskView, _ string) (Request, error) {
 	return Request{}, fmt.Errorf("%s is a %s Task. Start anyway starts only a QA check or the run of a Lead", t.ID, t.Kind)
 }
 
-// ReasonChoices lists the choices for each Needs you reason in the order that
+// reasonChoices lists the choices for each Needs you reason in the order that
 // lineup decide lists them, the default first.
-var ReasonChoices = map[lifecycle.Reason][]Choice{
+var reasonChoices = map[lifecycle.Reason][]Choice{
 	lifecycle.ReasonTabClosed:   {restore, closeTask},
 	lifecycle.ReasonQuestion:    {answer, openTab},
 	lifecycle.ReasonStopped:     {openTab, closeTask},
@@ -83,11 +83,11 @@ var ReasonChoices = map[lifecycle.Reason][]Choice{
 	lifecycle.ReasonDependencyClosed: {openTab},
 }
 
-// StageChoices lists the choices for a Task in Needs you with no flag, by its
+// stageChoices lists the choices for a Task in Needs you with no flag, by its
 // Stage. Such a Task is in a user Stage: Ready to land, Review ready, QA
 // failed, Split ready, or Project done (PROD-PALETTE-001, PROD-QA-010,
 // PROD-PALETTE-009).
-var StageChoices = map[lifecycle.Stage][]Choice{
+var stageChoices = map[lifecycle.Stage][]Choice{
 	lifecycle.ReadyToLand: {merge, openTab},
 	lifecycle.ReviewReady: {openTab, closeTask},
 	lifecycle.QAFailed:    {fix, accept, recheck, openTab},
@@ -99,11 +99,11 @@ var StageChoices = map[lifecycle.Stage][]Choice{
 // A Lead's question about a Worker also opens the Worker's tab
 // (PROD-PALETTE-009).
 func Choices(t TaskView) []Choice {
-	cs, ok := ReasonChoices[lifecycle.Reason(t.Flag)]
+	cs, ok := reasonChoices[lifecycle.Reason(t.Flag)]
 	switch {
 	case t.Flag == "":
 		st, err := lifecycle.ParseStage(t.StageKey)
-		if cs, ok = StageChoices[st]; err != nil || !ok {
+		if cs, ok = stageChoices[st]; err != nil || !ok {
 			cs = []Choice{openTab}
 		}
 	case !ok:

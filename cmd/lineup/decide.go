@@ -12,15 +12,6 @@ import (
 	"github.com/gclunies/lineup/internal/scheduler"
 )
 
-// choicesFor, unflagged, and choicesOf name the choice table of the
-// scheduler, which the Board shares, so that the Board and lineup decide
-// offer the same choices (PROD-PALETTE-001).
-var (
-	choicesFor = scheduler.ReasonChoices
-	unflagged  = scheduler.StageChoices
-	choicesOf  = scheduler.Choices
-)
-
 type decision struct {
 	scheduler.TaskView
 	Choices []scheduler.Choice `json:"choices"`
@@ -31,7 +22,7 @@ func decisions(v scheduler.BoardView) []decision {
 	for _, kind := range []lifecycle.Kind{lifecycle.KindBuild, lifecycle.KindReview, lifecycle.KindQA, lifecycle.KindLead} {
 		for _, t := range v.OfKind(kind).Tasks {
 			if t.Group == lifecycle.GroupNeedsYou.String() {
-				ds = append(ds, decision{t, choicesOf(t)})
+				ds = append(ds, decision{t, scheduler.Choices(t)})
 			}
 		}
 	}
