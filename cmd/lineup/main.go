@@ -146,6 +146,8 @@ func run(args []string) error {
 		return cmdRestart(args[1:], os.Stdout, restartScheduler, openHub)
 	case "hub": // openHub's detached copy runs this, so usage leaves it out
 		return runHub(args[1:])
+	case "preview": // the Board's preview layer runs this, so usage leaves it out
+		return runPreview(args[1:])
 	case "stop":
 		return cmdStop()
 	case "logs":

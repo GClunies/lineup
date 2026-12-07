@@ -306,22 +306,76 @@ func (c *Client) View(ctx context.Context, session string) (SessionView, error) 
 	return sv, nil
 }
 
-// WindowOf returns the window that holds the block. The caller knows no
-// session, so the block ID is also the -s value (ARCH-REX-001).
+// WindowOf returns the window that holds the block.
 func (c *Client) WindowOf(ctx context.Context, block string) (string, error) {
+	_, window, err := c.BlockPlace(ctx, block)
+	return window, err
+}
+
+// BlockPlace returns the session and the window that hold the block. The
+// caller knows no session, so the block ID is also the -s value
+// (ARCH-REX-001).
+func (c *Client) BlockPlace(ctx context.Context, block string) (session, window string, err error) {
 	out, err := c.run(ctx, "block", "inspect", "-s", block, block, "--json")
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 	var v struct {
-		Block struct {
+		SessionID string `json:"session_id"`
+		Block     struct {
 			WindowID string `json:"window_id"`
 		} `json:"block"`
 	}
 	if err := json.Unmarshal(out, &v); err != nil {
+		return "", "", err
+	}
+	return v.SessionID, v.Block.WindowID, nil
+}
+
+// NewLayer opens a floating layer over the window at bounds, as [x, y, w, h]
+// fractions of the window. The layer holds one block with the label, which
+// runs argv with no shell. The focus stays where it is. Rex closes the
+// layer when argv exits, also at once, because no exit counts as quick.
+func (c *Client) NewLayer(ctx context.Context, session, window string, bounds [4]float64, label string, argv []string) (string, error) {
+	in, err := json.Marshal(map[string]any{
+		"session_id": session, "window_id": window, "bounds": bounds, "focus": false,
+		"layout": map[string]any{"block": map[string]any{
+			"flavor": "com.superlogical.terminal.shell", "label": label,
+			"options": map[string]any{"shell": "none", "command": argv,
+				"exit": map[string]any{"on_completion": true, "quick_exit_threshold_ms": 0}},
+		}},
+	})
+	if err != nil {
 		return "", err
 	}
-	return v.Block.WindowID, nil
+	out, err := c.run(ctx, "api", "call", "-s", session, "session.new_layer", string(in))
+	if err != nil {
+		return "", err
+	}
+	var v struct {
+		LayerID string `json:"layer_id"`
+	}
+	if err := json.Unmarshal(out, &v); err != nil {
+		return "", err
+	}
+	if v.LayerID == "" {
+		return "", errors.New("rex session.new_layer returned no layer")
+	}
+	return v.LayerID, nil
+}
+
+// CloseLayer closes a floating layer and its blocks. A layer or a session
+// that is gone is no error.
+func (c *Client) CloseLayer(ctx context.Context, session, layer string) error {
+	in, err := json.Marshal(map[string]string{"session_id": session, "layer_id": layer})
+	if err != nil {
+		return err
+	}
+	_, err = c.run(ctx, "api", "call", "-s", session, "session.close_layer", string(in))
+	if IsNotFound(err) || err != nil && strings.Contains(err.Error(), "code=not_found") {
+		return nil
+	}
+	return err
 }
 
 func (c *Client) ProgramStatus(ctx context.Context, session, block string) ([]StatusRecord, error) {

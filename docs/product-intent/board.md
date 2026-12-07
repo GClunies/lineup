@@ -48,7 +48,7 @@ The rows, the strip, and the menu of a tap show a plain title. It is the first l
 
 ## PROD-BOARD-012: The keys on a Task row
 
-On a Task row, `enter` focuses the Task's tab in Rex. When the Task has no live Worker, `enter` restores the Worker, as `lineup open` does, also on a Done Task with no tab. `shift+enter` runs the next step of a Task in Needs you. `p` shows the Worker's live screen beside the Board. `o` opens the PR, or else the Issue, in the browser. `x` closes the Task after a confirmation. On a Done Task, `x` also removes the worktree, and archives a Task with no tab.
+On a Task row, `enter` focuses the Task's tab in Rex. When the Task has no live Worker, `enter` restores the Worker, as `lineup open` does, also on a Done Task with no tab. `shift+enter` runs the next step of a Task in Needs you. `p` opens or closes the preview of the Worker's live screen. `o` opens the PR, or else the Issue, in the browser. `x` closes the Task after a confirmation. On a Done Task, `x` also removes the worktree, and archives a Task with no tab.
 
 ## PROD-BOARD-013: The keys on every row
 
@@ -124,7 +124,7 @@ In the Task view, a Lead shows its Stage: `shaping`, `split ready`, `running`, o
 
 ## PROD-BOARD-031: `space` marks Issue rows for one start
 
-On an Issue row, `space` marks or unmarks the row, and a marked row shows `✓` after the marker. While rows are marked, `shift+enter` on any row opens the skill picker once, and the footer names the count, for example `shift+enter start 3 marked`. The chosen skill starts every marked Issue, and the marks clear. `esc` clears every mark, after it clears the filter. An Issue of a running Project takes no mark.
+On an Issue row, `space` marks or unmarks the row, and a marked row shows `✓` after the marker. While rows are marked, `shift+enter` on any row opens the skill picker once, and the footer names the count, for example `shift+enter start 3 marked`. The chosen skill starts every marked Issue, and the marks clear. `esc` clears every mark, after it closes the preview and clears the filter. An Issue of a running Project takes no mark.
 
 ## PROD-BOARD-032: A start of marked rows past the threshold asks once
 
@@ -145,3 +145,7 @@ On a Task row in Needs you, `shift+enter` runs the first choice that `lineup dec
 ## PROD-BOARD-037: The help shows every key in four groups
 
 `?` shows every key of the Board in four groups. Move holds `j` and `k`, `g` and `G`, `/`, and `esc`. Act holds `enter`, `shift+enter`, `x`, `o`, `n`, `space`, and `s`. View holds `p`, `d`, and `v`. App holds `?`, `ctrl+q`, and `R`. Then the help names what a tap and the scroll wheel do. Any key other than `ctrl+q` goes back to the rows.
+
+## PROD-BOARD-038: The preview floats over the tab
+
+`p` on a Task row with a live Worker opens one Rex floating layer over the top of the `my-lineup` tab. The layer shows the Worker's live screen under a line that names the Task. `p` or `esc` closes it. While it is open, a move to another Task row shows that row's Worker in the same layer. On a row with no live Worker, `p` opens no layer, and the Board says why. The layer closes when the Board quits.

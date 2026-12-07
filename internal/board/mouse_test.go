@@ -138,17 +138,6 @@ func TestATapBelowTheRowsDoesNothing(t *testing.T) {
 	}
 }
 
-func TestATapOnThePreviewDoesNothing(t *testing.T) {
-	f := &fakeClient{capture: "worker screen"}
-	m := newModel(f, fixture())
-	m, cmd := press(m, "p")
-	m = run(m, cmd)
-	m, _ = tapAt(m, m.width-5, lineWith(t, m, "ENG-592"))
-	if m.sel != "ENG-588" || !shows(m, "ENG-571") {
-		t.Fatalf("a tap on the preview changed the Board: sel %s", m.sel)
-	}
-}
-
 func TestTheWheelMovesTheSelection(t *testing.T) {
 	m := newModel(&fakeClient{}, fixture())
 	m = wheel(m, tea.MouseWheelDown)

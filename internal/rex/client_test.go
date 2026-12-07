@@ -2,10 +2,13 @@ package rex
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -219,5 +222,89 @@ func TestLastExitReadsOnlyAKeptBlockWhoseCommandExited(t *testing.T) {
 	}
 	if _, _, err := lastExit([]byte("not json")); err == nil {
 		t.Error("lastExit read text that is not JSON")
+	}
+}
+
+// rexAnswering is a rex that logs its arguments, one per line, then prints
+// stdout and stderr and exits with code.
+func rexAnswering(t *testing.T, stdout, stderr string, code int) (Client, string) {
+	t.Helper()
+	dir := t.TempDir()
+	log, out, errf := filepath.Join(dir, "args"), filepath.Join(dir, "stdout"), filepath.Join(dir, "stderr")
+	os.WriteFile(out, []byte(stdout), 0o644)
+	os.WriteFile(errf, []byte(stderr), 0o644)
+	script := "#!/bin/sh\nprintf '%s\\n' \"$@\" > '" + log + "'\ncat '" + out + "'\ncat '" + errf + "' >&2\nexit " + strconv.Itoa(code) + "\n"
+	bin := filepath.Join(dir, "rex")
+	os.WriteFile(bin, []byte(script), 0o755)
+	return Client{Bin: bin}, log
+}
+
+// NewLayer asks Rex, in the session, for one floating layer in the window
+// whose one block runs argv with no shell and takes no focus.
+func TestNewLayerAsksForOneBlockThatRunsArgvWithNoShell(t *testing.T) {
+	c, log := rexAnswering(t, `{"layer_id":"layer:7","block_ids":["block:8"],"revision":2}`, "", 0)
+	argv := []string{"/bin/lineup", "preview", "/state/preview", "42"}
+	layer, err := c.NewLayer(context.Background(), "session:1", "window:2", [4]float64{0, 0, 1, 0.7}, "preview", argv)
+	if err != nil || layer != "layer:7" {
+		t.Fatalf("NewLayer = %q, %v, want layer:7", layer, err)
+	}
+	raw, _ := os.ReadFile(log)
+	args := strings.Split(strings.TrimSuffix(string(raw), "\n"), "\n")
+	if len(args) != 6 || !slices.Equal(args[:5], []string{"api", "call", "-s", "session:1", "session.new_layer"}) {
+		t.Fatalf("rex args %q, want api call -s session:1 session.new_layer and the input", args)
+	}
+	var in struct {
+		Session string     `json:"session_id"`
+		Window  string     `json:"window_id"`
+		Bounds  [4]float64 `json:"bounds"`
+		Focus   *bool      `json:"focus"`
+		Layout  struct {
+			Block struct {
+				Flavor, Label string
+				Options       struct {
+					Shell   string
+					Command []string
+					Exit    struct {
+						OnCompletion bool `json:"on_completion"`
+						Quick        *int `json:"quick_exit_threshold_ms"`
+					}
+				}
+			}
+		}
+	}
+	if err := json.Unmarshal([]byte(args[5]), &in); err != nil {
+		t.Fatal(err)
+	}
+	b := in.Layout.Block
+	if in.Session != "session:1" || in.Window != "window:2" || in.Bounds != [4]float64{0, 0, 1, 0.7} || in.Focus == nil || *in.Focus ||
+		b.Flavor != "com.superlogical.terminal.shell" || b.Label != "preview" || b.Options.Shell != "none" || !slices.Equal(b.Options.Command, argv) ||
+		!b.Options.Exit.OnCompletion || b.Options.Exit.Quick == nil || *b.Options.Exit.Quick != 0 {
+		t.Fatalf("new_layer input %s, want one terminal block labeled preview that runs %q with no shell and no focus, and closes on any exit", args[5], argv)
+	}
+}
+
+// CloseLayer reads Rex's answer for a layer or a session that is gone as no
+// error. Any other failure is an error.
+func TestCloseLayerOfAGoneLayerIsNoError(t *testing.T) {
+	for _, c := range []struct {
+		name, stderr string
+		fails        bool
+	}{
+		{"gone layer", `Error: stream response "control-3" failed: layer layer:7 not found (status=404 code=not_found)`, false},
+		{"gone session", `Error: session target "session:1" not found`, false},
+		{"server down", `Error: server socket not found`, true},
+	} {
+		rex, log := rexAnswering(t, "", c.stderr, 1)
+		err := rex.CloseLayer(context.Background(), "session:1", "layer:7")
+		if (err != nil) != c.fails {
+			t.Errorf("%s: CloseLayer = %v, want an error: %v", c.name, err, c.fails)
+		}
+		raw, _ := os.ReadFile(log)
+		args := strings.Split(strings.TrimSuffix(string(raw), "\n"), "\n")
+		var in map[string]string
+		if len(args) != 6 || !slices.Equal(args[:5], []string{"api", "call", "-s", "session:1", "session.close_layer"}) ||
+			json.Unmarshal([]byte(args[5]), &in) != nil || !maps.Equal(in, map[string]string{"session_id": "session:1", "layer_id": "layer:7"}) {
+			t.Errorf("%s: rex args %q, want api call -s session:1 session.close_layer with the layer", c.name, args)
+		}
 	}
 }

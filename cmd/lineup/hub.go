@@ -21,6 +21,7 @@ import (
 	"github.com/gclunies/lineup/internal/linear"
 	"github.com/gclunies/lineup/internal/rex"
 	"github.com/gclunies/lineup/internal/scheduler"
+	"golang.org/x/term"
 )
 
 //go:embed agent/CLAUDE.md
@@ -643,7 +644,48 @@ func runBoard(args []string) error {
 	opts := boardOptions(configPath())
 	opts.Notify = func(text string) { board.Toast(os.Stdout, text) }
 	opts.Status = func(n int) { board.Status(os.Stdout, n) }
+	var err error
+	if opts.Preview, err = boardPreview(); err != nil {
+		return err
+	}
 	return board.Run(socketPath(), filepath.Join(stateDir(), "board.json"), opts)
+}
+
+// boardPreview is the preview layer of the Board in its Rex block, or nil
+// outside Rex. The layer runs lineup preview on a file in the state
+// directory, with the Board's process ID (ARCH-REX-014).
+func boardPreview() (board.Preview, error) {
+	block := os.Getenv("REX_BLOCK")
+	if block == "" {
+		return nil, nil
+	}
+	self, err := os.Executable()
+	if err != nil {
+		return nil, err
+	}
+	file := filepath.Join(stateDir(), "preview")
+	return board.NewPreview(&rex.Client{}, block, file, []string{self, "preview", file, strconv.Itoa(os.Getpid())}), nil
+}
+
+// runPreview is the viewer in the Board's preview layer. It paints the
+// Worker of the Task that the file names until the Board's process is gone
+// (ARCH-REX-014).
+func runPreview(args []string) error {
+	if len(args) != 2 {
+		return fmt.Errorf("%w: lineup preview <file> <board-pid>", errUsage)
+	}
+	pid, err := strconv.Atoi(args[1])
+	if err != nil {
+		return fmt.Errorf("%w: lineup preview <file> <board-pid>: %v", errUsage, err)
+	}
+	size := func() (int, int) {
+		w, h, err := term.GetSize(int(os.Stdout.Fd()))
+		if err != nil {
+			return 80, 24
+		}
+		return w, h
+	}
+	return board.RunPreview(args[0], pid, scheduler.Client{Path: socketPath()}, os.Stdout, size)
 }
 
 // boardOptions reads the config file for the Board. A file that does not load

@@ -77,6 +77,9 @@ type Options struct {
 	// ConfigErr is a problem with the config file. The Board shows it on its
 	// own line until it quits, whatever other status shows.
 	ConfigErr string
+	// Preview is the Rex layer that p opens over the Board's tab. Nil means
+	// that the Board runs outside Rex and has no preview (PROD-BOARD-038).
+	Preview Preview
 }
 
 type mode int
@@ -94,8 +97,6 @@ const (
 	modeFilter // typing the work view's filter
 )
 
-const previewEvery = 500 * time.Millisecond
-
 type (
 	boardMsg  scheduler.BoardView
 	onlineMsg bool
@@ -107,13 +108,8 @@ type (
 		// again.
 		start launch
 	}
-	captureMsg struct {
-		gen  int
-		text string
-		err  error
-	}
-	captureTick int
-	detailMsg   struct {
+	previewMsg struct{ err error }
+	detailMsg  struct {
 		gen  int
 		text string
 		err  error
@@ -146,9 +142,7 @@ type Model struct {
 	menu  menu // the actions that a tap on a row opens; empty when closed
 	mouse bool // the last input was the mouse, so a prompt opens as a menu
 
-	preview    bool
-	previewTxt string
-	previewGen int
+	preview string // the Task whose Worker the preview layer shows, or "" when it is closed
 
 	detail    bool
 	detailGen int
@@ -379,7 +373,13 @@ func (m Model) Init() tea.Cmd {
 	return tea.Batch(m.loadMine(), tickMine())
 }
 
+// Update handles msg, then shows the selected Task row in the open preview.
 func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	next, cmd := m.update(msg)
+	return next.(Model).followPreview(cmd)
+}
+
+func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
@@ -397,18 +397,13 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.online = bool(msg)
 	case opMsg:
 		return m.afterOp(msg)
-	case captureMsg:
-		if msg.gen == m.previewGen && m.preview {
-			if msg.err != nil {
-				m.previewTxt = msg.err.Error()
-			} else {
-				m.previewTxt = msg.text
+	case previewMsg:
+		if msg.err != nil {
+			m.setStatus("preview: "+msg.err.Error(), true)
+			if m.preview != "" {
+				m.preview = ""
+				return m, m.showPreview("")
 			}
-			return m, m.tickCapture()
-		}
-	case captureTick:
-		if int(msg) == m.previewGen && m.preview {
-			return m, m.capture()
 		}
 	case detailMsg:
 		return m.afterDetail(msg)
@@ -565,6 +560,9 @@ func (m Model) boardKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m.startFilter()
 	case "esc":
 		switch {
+		case m.preview != "":
+			m.preview = ""
+			return m, m.showPreview("")
 		case m.query() != "":
 			return m.clearFilter(), nil
 		case len(m.markedRows()) > 0:
@@ -576,12 +574,7 @@ func (m Model) boardKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	case "n":
 		return m.openBox()
 	case "p":
-		m.preview = !m.preview
-		m.previewGen++
-		m.previewTxt = ""
-		if m.preview && ok {
-			return m, m.capture()
-		}
+		return m.togglePreview(t, ok)
 	case "enter":
 		if g, isHeading := headingName(m.sel); isHeading {
 			return m.toggleGroup(g), nil
@@ -749,22 +742,46 @@ func (m Model) openTask(id string) tea.Cmd {
 	}
 }
 
-func (m Model) capture() tea.Cmd {
-	t, ok := m.current()
-	if !ok {
-		return nil
+// togglePreview closes the open preview, or opens it on the Worker of the
+// Task row t. A row with no live Worker, or a Board outside Rex, opens none
+// and says why (PROD-BOARD-038).
+func (m Model) togglePreview(t scheduler.TaskView, isTask bool) (tea.Model, tea.Cmd) {
+	switch {
+	case m.preview != "":
+		m.preview = ""
+	case !isTask:
+		return m, nil
+	case m.opts.Preview == nil:
+		m.setStatus("the preview needs Rex", true)
+		return m, nil
+	case !t.Live:
+		m.setStatus(t.ID+" has no live Worker to preview", true)
+		return m, nil
+	default:
+		m.preview = t.ID
 	}
-	c, gen := m.client, m.previewGen
-	return func() tea.Msg {
-		var out string
-		err := c.Do(scheduler.Request{Op: "capture", Task: t.ID}, &out)
-		return captureMsg{gen: gen, text: out, err: err}
-	}
+	return m, m.showPreview(m.preview)
 }
 
-func (m Model) tickCapture() tea.Cmd {
-	gen := m.previewGen
-	return tea.Tick(previewEvery, func(time.Time) tea.Msg { return captureTick(gen) })
+// followPreview shows the selected Task row in the open preview, however the
+// selection moved. A heading or an Issue row keeps the last Task
+// (PROD-BOARD-038).
+func (m Model) followPreview(cmd tea.Cmd) (tea.Model, tea.Cmd) {
+	if t, ok := m.current(); ok && m.preview != "" && t.ID != m.preview {
+		m.preview = t.ID
+		return m, tea.Batch(cmd, m.showPreview(t.ID))
+	}
+	return m, cmd
+}
+
+// showPreview tells the preview to show the Task's Worker, or no layer for
+// "", and returns the command that converges the layer on it. Want runs
+// here, in key order. Bubbletea runs commands in any order, and each Sync
+// converges on the last Want, so a quick p p leaves no layer open.
+func (m Model) showPreview(task string) tea.Cmd {
+	p := m.opts.Preview
+	p.Want(task)
+	return func() tea.Msg { return previewMsg{p.Sync()} }
 }
 
 func firstNonEmpty(ss ...string) string {

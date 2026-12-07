@@ -51,7 +51,7 @@ func (m Model) mouseMsg(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
 	case ev.Button == tea.MouseWheelDown:
 		return m.move(1), nil
 	case left:
-		return m.tapRow(ev.X, ev.Y)
+		return m.tapRow(ev.Y)
 	}
 	return m, nil
 }
@@ -59,8 +59,8 @@ func (m Model) mouseMsg(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
 // tapRow selects the row under the tap. A heading opens or closes its group,
 // a more line shows every row of its group, and a Task or Issue row opens its
 // menu.
-func (m Model) tapRow(x, y int) (tea.Model, tea.Cmd) {
-	id := m.rowAt(x, y)
+func (m Model) tapRow(y int) (tea.Model, tea.Cmd) {
+	id := m.rowAt(y)
 	if id == "" || !slices.Contains(m.rowIDs(), id) {
 		return m, nil
 	}
@@ -81,20 +81,14 @@ func (m Model) tapRow(x, y int) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-// rowAt is the ID of the heading or row on screen line y at column x, or
-// empty when none is there.
-func (m Model) rowAt(x, y int) string {
-	top, h, w := 2, m.bodyHeight(), m.width
+// rowAt is the ID of the heading or row on screen line y, or empty when
+// none is there.
+func (m Model) rowAt(y int) string {
+	top, h := 2, m.bodyHeight()
 	if m.filterLine() != "" {
 		top, h = 3, max(h-1, 1)
 	}
-	if m.preview {
-		w = m.width * 55 / 100
-	}
-	if x >= w {
-		return ""
-	}
-	rows := m.rowLines(w, h)
+	rows := m.rowLines(m.width, h)
 	texts := make([]string, len(rows))
 	for i, r := range rows {
 		texts[i] = r.text

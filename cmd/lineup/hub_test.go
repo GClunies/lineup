@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -1003,5 +1004,58 @@ func TestTheOrchestratorRunsMakeTicketAndTicketItself(t *testing.T) {
 		if !strings.Contains(role, row) {
 			t.Errorf("the Jobs table has no row %q", row)
 		}
+	}
+}
+
+// In Rex, the Board's preview opens a layer in the Board's own tab that runs
+// lineup preview on the preview file of the state folder, with the Board's
+// process ID. Outside Rex the Board has no preview (ARCH-REX-014).
+func TestTheBoardsPreviewRunsLineupPreviewInItsOwnTab(t *testing.T) {
+	bin, state := t.TempDir(), t.TempDir()
+	log := filepath.Join(bin, "args")
+	rexScript := "#!/bin/sh\nprintf '%s\\n' \"$@\" >> '" + log + "'\n" + `case "$1 $2" in
+"block inspect") echo '{"session_id":"session:1","block":{"window_id":"window:2"}}';;
+"api call") echo '{"layer_id":"layer:3","block_ids":["block:4"],"revision":1}';;
+esac
+`
+	os.WriteFile(filepath.Join(bin, "rex"), []byte(rexScript), 0o755)
+	t.Setenv("PATH", bin+":/usr/bin:/bin")
+	t.Setenv("LINEUP_STATE_DIR", state)
+
+	t.Setenv("REX_BLOCK", "")
+	if p, err := boardPreview(); err != nil || p != nil {
+		t.Fatalf("boardPreview outside Rex = %v, %v, want none", p, err)
+	}
+	t.Setenv("REX_BLOCK", "block:board")
+	p, err := boardPreview()
+	if err != nil || p == nil {
+		t.Fatalf("boardPreview in Rex = %v, %v, want a preview", p, err)
+	}
+	p.Want("ENG-1")
+	if err := p.Sync(); err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := os.ReadFile(log)
+	args := strings.Split(strings.TrimSuffix(string(raw), "\n"), "\n")
+	var in struct {
+		Window string `json:"window_id"`
+		Layout struct {
+			Block struct {
+				Options struct {
+					Command []string
+				}
+			}
+		}
+	}
+	if len(args) == 0 || json.Unmarshal([]byte(args[len(args)-1]), &in) != nil {
+		t.Fatalf("rex args %q, want a new_layer call last", args)
+	}
+	self, _ := os.Executable()
+	file := filepath.Join(state, "preview")
+	if want := []string{self, "preview", file, strconv.Itoa(os.Getpid())}; in.Window != "window:2" || !slices.Equal(in.Layout.Block.Options.Command, want) {
+		t.Fatalf("the layer opens in %s and runs %q, want window:2 and %q", in.Window, in.Layout.Block.Options.Command, want)
+	}
+	if got, _ := os.ReadFile(file); string(got) != "ENG-1" {
+		t.Fatalf("the preview file names %q, want ENG-1", got)
 	}
 }
