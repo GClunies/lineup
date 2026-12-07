@@ -72,3 +72,10 @@ Not: the merge-base computed once in the pane's shell, which freezes the base.
 ## ARCH-REX-013: One step on the Lead's lane converges the tabs of its Project
 
 One step on the Lead's lane converges the tabs of the Project's session on the tree of its Records. The loop queues the step each time that tree changes. The step reads the session's tabs from Rex, moves each tab of the tree that is out of place, and renames each tab whose label differs. The Lead's tab goes first, and each other tab right after the tab before it in the tree. A tab that lineup does not own stays where Rex leaves it. A failed Rex call logs a warning, and the next poll queues the step again.
+
+## ARCH-REX-014: The Board owns one preview layer in its own tab
+
+The Board opens the preview with `session.new_layer` in its own window, and closes it with `session.close_layer`. The layer holds one block that runs `lineup preview`. That command reads the Task ID from a file in the state directory, and paints the Worker's screen from the Scheduler's `capture` op. A move to another Task rewrites the file, so the layer and its block stay. The command exits when the Board's process is gone, and Rex then drops the empty layer.
+
+Because: a Worker's screen is wide, the Board's pane is narrow, and Rex owns windows.
+Not: the Board draws the screen in a split of its own pane; `session.float_block` of the Worker's block, which takes it out of the Task's tab; a new block for each move.
