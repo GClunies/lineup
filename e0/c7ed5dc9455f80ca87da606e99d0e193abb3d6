@@ -1,0 +1,27 @@
+internal/scheduler/choices.go
+  s_1b4aafee64e8c9::t_76edd4b253b289 71,73,86,90,102,106
+cmd/lineup/decide.go
+  s_1b4aafee64e8c9::t_c66b3b649e19a6 25
+cmd/lineup/decide_test.go
+  s_1b4aafee64e8c9::t_3859643be34d5f 176
+internal/scheduler/choices_test.go
+  s_1b4aafee64e8c9::t_8c49760ce6e39a 1-37
+cmd/lineup/answer_test.go
+  s_1b4aafee64e8c9::t_8f4973a27aae82 68
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "e0c7ed5dc9455f80ca87da606e99d0e193abb3d6",
+  "prompts": {},
+  "sessions": {
+    "s_1b4aafee64e8c9": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2c11e1f0-070c-4daa-8888-16ce001db3f5",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
