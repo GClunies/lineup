@@ -38,7 +38,7 @@ func TestTheSkillPickerListsJustGoFirstAndJustGoSetsNoSkill(t *testing.T) {
 	if e.m.mode != modeSkill || len(e.sched.calls) != 0 {
 		t.Fatalf("mode %d, ops %v, want the skill picker and no op", e.m.mode, e.sched.ops())
 	}
-	v := e.m.View()
+	v := e.m.View().Content
 	i, j, k := strings.Index(v, "just go"), strings.Index(v, "kit:test-first"), strings.Index(v, "diagnosing-bugs")
 	if i < 0 || i > j || j > k {
 		t.Fatalf("picker rows out of order:\n%s", v)
@@ -95,7 +95,7 @@ func TestThePickerOpensWithNoListedSkills(t *testing.T) {
 func TestTypedTextFiltersTheListedSkills(t *testing.T) {
 	e := startEnv(t, "kit:test-first", "diagnosing-bugs")
 	e.press("s", "test")
-	v := e.m.View()
+	v := e.m.View().Content
 	if strings.Contains(v, "just go") || strings.Contains(v, "diagnosing-bugs") {
 		t.Fatalf("typing must hide just go and the rows that do not match:\n%s", v)
 	}
@@ -108,7 +108,7 @@ func TestTypedTextFiltersTheListedSkills(t *testing.T) {
 func TestASkillThatIsNotListedStartsFromTheTypedText(t *testing.T) {
 	e := startEnv(t, "kit:test-first")
 	e.press("s", "/kit:plan")
-	if v := e.m.View(); !strings.Contains(v, "kit:plan") {
+	if v := e.m.View().Content; !strings.Contains(v, "kit:plan") {
 		t.Fatalf("the typed skill is not a row:\n%s", v)
 	}
 	e.press("enter")
@@ -147,7 +147,7 @@ func TestTheRepoPickerFiltersAndRemembersTheRepoOfTheProject(t *testing.T) {
 	if e.m.mode != modeRepo {
 		t.Fatalf("mode %d, status %q, want the Repo picker", e.m.mode, e.m.status)
 	}
-	if v := e.m.View(); !strings.Contains(v, "Which Repo for ENG-9?") || !strings.Contains(v, "acme/data") || !strings.Contains(v, "acme/web") {
+	if v := e.m.View().Content; !strings.Contains(v, "Which Repo for ENG-9?") || !strings.Contains(v, "acme/data") || !strings.Contains(v, "acme/web") {
 		t.Fatalf("picker:\n%s", v)
 	}
 	e.press("w", "e")
@@ -178,7 +178,7 @@ func TestTheRepoPickerOffersOnlyTheReposThatTheAskNames(t *testing.T) {
 	if len(e.reposKinds) != 0 {
 		t.Fatalf("the picker asked for every Repo of %q", e.reposKinds)
 	}
-	v := e.m.View()
+	v := e.m.View().Content
 	if !strings.Contains(v, "crexi/backend") || !strings.Contains(v, "crexi/data") || strings.Contains(v, "acme/web") {
 		t.Fatalf("picker:\n%s", v)
 	}

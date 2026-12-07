@@ -3,8 +3,9 @@ package board
 import (
 	"slices"
 	"strings"
+	"unicode/utf8"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/gclunies/lineup/internal/scheduler"
@@ -22,13 +23,15 @@ type menu struct {
 
 func (m Model) mouseMsg(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
 	m.mouse = true
-	if msg.Action != tea.MouseActionPress {
+	_, click := msg.(tea.MouseClickMsg)
+	if _, wheel := msg.(tea.MouseWheelMsg); !click && !wheel {
 		return m, nil
 	}
-	left := msg.Button == tea.MouseButtonLeft
+	ev := msg.Mouse()
+	left := click && ev.Button == tea.MouseLeft
 	switch {
 	case len(m.menu.items) > 0:
-		if i := bodyIndex(strings.Split(m.menuView(), "\n"), msg.Y, 2, m.bodyHeight()) - 1; left && i >= 0 {
+		if i := bodyIndex(strings.Split(m.menuView(), "\n"), ev.Y, 2, m.bodyHeight()) - 1; left && i >= 0 {
 			return m.choose(i)
 		}
 	case m.mode == modeHelp:
@@ -43,12 +46,12 @@ func (m Model) mouseMsg(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
 		var cmd tea.Cmd
 		m.vp, cmd = m.vp.Update(msg)
 		return m, cmd
-	case msg.Button == tea.MouseButtonWheelUp:
+	case ev.Button == tea.MouseWheelUp:
 		return m.move(-1), nil
-	case msg.Button == tea.MouseButtonWheelDown:
+	case ev.Button == tea.MouseWheelDown:
 		return m.move(1), nil
 	case left:
-		return m.tapRow(msg.X, msg.Y)
+		return m.tapRow(ev.X, ev.Y)
 	}
 	return m, nil
 }
@@ -126,7 +129,7 @@ func (m Model) menuView() string {
 	return strings.Join(lines, "\n")
 }
 
-func (m Model) menuKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (m Model) menuKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	k := msg.String()
 	switch k {
 	case "ctrl+c":
@@ -177,14 +180,15 @@ func (m Model) withPromptMenu() Model {
 }
 
 // keyMsg is the key press that k names, as boardKey spells it.
-func keyMsg(k string) tea.KeyMsg {
+func keyMsg(k string) tea.KeyPressMsg {
 	switch k {
 	case "enter":
-		return tea.KeyMsg{Type: tea.KeyEnter}
+		return tea.KeyPressMsg{Code: tea.KeyEnter}
 	case "esc":
-		return tea.KeyMsg{Type: tea.KeyEsc}
+		return tea.KeyPressMsg{Code: tea.KeyEscape}
 	case "space":
-		return tea.KeyMsg{Type: tea.KeySpace, Runes: []rune{' '}}
+		return tea.KeyPressMsg{Code: tea.KeySpace, Text: " "}
 	}
-	return tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(k)}
+	r, _ := utf8.DecodeRuneInString(k)
+	return tea.KeyPressMsg{Code: r, Text: k}
 }

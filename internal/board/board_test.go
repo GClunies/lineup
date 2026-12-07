@@ -12,10 +12,9 @@ import (
 	"testing"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
-	"github.com/muesli/termenv"
 
 	"github.com/gclunies/lineup/internal/lifecycle"
 	"github.com/gclunies/lineup/internal/linear"
@@ -133,24 +132,24 @@ func press(m Model, keys ...string) (Model, tea.Cmd) {
 	var cmd tea.Cmd
 	for _, k := range keys {
 		var t tea.Model
-		msg := tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(k)}
+		msg := tea.KeyPressMsg{Text: k}
 		switch k {
 		case "enter":
-			msg = tea.KeyMsg{Type: tea.KeyEnter}
+			msg = tea.KeyPressMsg{Code: tea.KeyEnter}
 		case "esc":
-			msg = tea.KeyMsg{Type: tea.KeyEsc}
+			msg = tea.KeyPressMsg{Code: tea.KeyEscape}
 		case "tab":
-			msg = tea.KeyMsg{Type: tea.KeyTab}
+			msg = tea.KeyPressMsg{Code: tea.KeyTab}
 		case "shift+tab":
-			msg = tea.KeyMsg{Type: tea.KeyShiftTab}
+			msg = tea.KeyPressMsg{Code: tea.KeyTab, Mod: tea.ModShift}
 		case "down":
-			msg = tea.KeyMsg{Type: tea.KeyDown}
+			msg = tea.KeyPressMsg{Code: tea.KeyDown}
 		case "left":
-			msg = tea.KeyMsg{Type: tea.KeyLeft}
+			msg = tea.KeyPressMsg{Code: tea.KeyLeft}
 		case "right":
-			msg = tea.KeyMsg{Type: tea.KeyRight}
+			msg = tea.KeyPressMsg{Code: tea.KeyRight}
 		case "space":
-			msg = tea.KeyMsg{Type: tea.KeySpace, Runes: []rune{' '}}
+			msg = tea.KeyPressMsg{Code: tea.KeySpace, Text: " "}
 		}
 		t, cmd = m.Update(msg)
 		m = t.(Model)
@@ -280,11 +279,11 @@ func TestXArchivesADoneTask(t *testing.T) {
 	f := &fakeClient{}
 	m := newModel(f, fixture())
 	m.sel = "ENG-560"
-	if !strings.Contains(m.footer(), "archive") {
+	if !strings.Contains(ansi.Strip(m.footer()), "archive") {
 		t.Fatalf("footer = %q, want the archive hint", m.footer())
 	}
 	m, _ = press(m, "x")
-	if !strings.Contains(m.footer(), "archive ENG-560? (y/n)") {
+	if !strings.Contains(ansi.Strip(m.footer()), "archive ENG-560? (y/n)") {
 		t.Fatalf("footer = %q", m.footer())
 	}
 	_, cmd := press(m, "y")
@@ -304,11 +303,11 @@ func TestXClosesTheTabOfADoneTask(t *testing.T) {
 	}
 	m := newModel(f, v)
 	m.sel = "ENG-560"
-	if !strings.Contains(m.footer(), "x close") {
+	if !strings.Contains(ansi.Strip(m.footer()), "x close") {
 		t.Fatalf("footer = %q, want the close hint", m.footer())
 	}
 	m, _ = press(m, "x")
-	if !strings.Contains(m.footer(), "close ENG-560's tab and worktree? (y/n)") {
+	if !strings.Contains(ansi.Strip(m.footer()), "close ENG-560's tab and worktree? (y/n)") {
 		t.Fatalf("footer = %q", m.footer())
 	}
 	_, cmd := press(m, "y")
@@ -328,7 +327,7 @@ func TestNOnTheCloseOfADoneTaskKeepsTheTab(t *testing.T) {
 	m.sel = "ENG-560"
 	m, _ = press(m, "x")
 	m, cmd := press(m, "n")
-	if cmd != nil || len(f.calls) != 0 || !strings.Contains(m.footer(), "close cancelled") {
+	if cmd != nil || len(f.calls) != 0 || !strings.Contains(ansi.Strip(m.footer()), "close cancelled") {
 		t.Fatalf("n sent %+v, footer %q, want nothing sent", f.calls, m.footer())
 	}
 }
@@ -336,9 +335,6 @@ func TestNOnTheCloseOfADoneTaskKeepsTheTab(t *testing.T) {
 // A count past its threshold is pink, and a count at its threshold is not
 // (PROD-BOARD-009).
 func TestACountPastItsThresholdIsPinkAndOffline(t *testing.T) {
-	before := lipgloss.ColorProfile()
-	t.Cleanup(func() { lipgloss.SetColorProfile(before) })
-	lipgloss.SetColorProfile(termenv.TrueColor)
 	v := fixture()
 	v.Thresholds = builds(6, 5)
 	m := newModel(&fakeClient{}, v)
@@ -378,7 +374,7 @@ func TestTheWorkViewHoldsOnlyBuildTasks(t *testing.T) {
 	v.Tasks = append(v.Tasks, rtv("R-3", lifecycle.Reviewing, "data#7 Fix the tooltip", urlBase, time.Hour))
 	m := New(v, Options{Client: &fakeClient{}, Notify: func(s string) { toasts = append(toasts, s) }, Status: log.record})
 	m.width, m.height = 160, 30
-	if out := m.View(); strings.Contains(out, "R-3") || headingCount(ansi.Strip(out), "Working") != 3 {
+	if out := m.View().Content; strings.Contains(out, "R-3") || headingCount(ansi.Strip(out), "Working") != 3 {
 		t.Fatalf("the work board shows the review Task:\n%s", out)
 	}
 	m, _ = press(m, "j", "j", "j", "j", "j", "j", "j")
@@ -399,7 +395,7 @@ func TestTheWorkViewHoldsOnlyBuildTasks(t *testing.T) {
 
 func TestAgeAndRows(t *testing.T) {
 	m := openAll(newModel(&fakeClient{}, fixture()))
-	out := m.View()
+	out := ansi.Strip(m.View().Content)
 	for _, w := range []string{"Needs you 2", "Working 3", "Waiting 1", "Done 1", "12m", "1d", "today", "done"} {
 		if !strings.Contains(out, w) {
 			t.Errorf("view lacks %q", w)
@@ -413,11 +409,11 @@ func TestTheHeaderNamesTheViewAndADigitDoesNothing(t *testing.T) {
 		t.Fatalf("header %q, want lineup and the view, then the live state that ends with the build count", h)
 	}
 	for _, k := range []string{"1", "2", "3"} {
-		before := m.View()
+		before := m.View().Content
 		var cmd tea.Cmd
 		m, cmd = press(m, k)
-		if cmd != nil || m.View() != before {
-			t.Fatalf("%s changed the screen or ran a command:\n%s", k, m.View())
+		if cmd != nil || m.View().Content != before {
+			t.Fatalf("%s changed the screen or ran a command:\n%s", k, m.View().Content)
 		}
 	}
 }
@@ -427,7 +423,7 @@ func TestPreviewRefreshes(t *testing.T) {
 	m := newModel(f, fixture())
 	m, cmd := press(m, "p")
 	m = run(m, cmd)
-	if !strings.Contains(m.View(), "worker screen") {
+	if !strings.Contains(m.View().Content, "worker screen") {
 		t.Fatal("preview missing")
 	}
 	if _, cmd := m.Update(captureTick(m.previewGen)); cmd == nil {
@@ -448,12 +444,30 @@ func TestEventsDetailForOtherTasks(t *testing.T) {
 	m.sel = "WEB-12"
 	m, cmd := press(m, "f")
 	m = run(m, cmd)
-	if got := f.ops(); !slices.Equal(got, []string{"show"}) || !strings.Contains(m.View(), "WEB-12") {
+	if got := f.ops(); !slices.Equal(got, []string{"show"}) || !strings.Contains(m.View().Content, "WEB-12") {
 		t.Fatalf("ops = %v", got)
 	}
 	m, _ = press(m, "f")
 	if m.detail {
 		t.Fatal("f toggles back")
+	}
+}
+
+// The detail pane cuts a line wider than the screen at its edge, and the
+// keys that move sideways do nothing there.
+func TestTheDetailPaneCutsALongLineAndDoesNotScrollSideways(t *testing.T) {
+	m := newModel(&fakeClient{}, fixture())
+	m.sel = "WEB-12"
+	m, _ = press(m, "f")
+	m = feed(m, detailMsg{gen: m.detailGen, text: "start " + strings.Repeat("x", 200) + " end"})
+	before := ansi.Strip(m.View().Content)
+	if !strings.Contains(before, "start x") || strings.Contains(before, "end") {
+		t.Fatalf("the detail pane does not cut the long line:\n%s", before)
+	}
+	for _, k := range []string{"l", "right", "h", "left"} {
+		if m, _ = press(m, k); ansi.Strip(m.View().Content) != before {
+			t.Fatalf("%s moved the detail pane:\n%s", k, ansi.Strip(m.View().Content))
+		}
 	}
 }
 
@@ -535,7 +549,7 @@ func BenchmarkKeypress(b *testing.B) {
 	m.width, m.height = 120, 40
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
-		t, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("j")})
+		t, _ := m.Update(tea.KeyPressMsg{Text: "j"})
 		m = t.(Model)
 		_ = m.View()
 		if i%10 == 9 {
@@ -569,7 +583,7 @@ func TestSpeedBudget(t *testing.T) {
 	}
 	m := feed(newModel(&fakeClient{}, cacheFixture(50)), mine...)
 	m.width, m.height = 120, 40
-	key := tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("j")}
+	key := tea.KeyPressMsg{Text: "j"}
 	if got := fastest(101, func() {
 		t2, _ := m.Update(key)
 		m = t2.(Model)
@@ -584,13 +598,13 @@ func TestSpeedBudget(t *testing.T) {
 // footerAt is every line under the rows at the width, as the user sees it.
 func footerAt(m Model, width int) string {
 	m.width = width
-	lines := strings.Split(ansi.Strip(m.View()), "\n")
+	lines := strings.Split(ansi.Strip(m.View().Content), "\n")
 	return strings.Join(lines[2+m.bodyHeight():], "\n")
 }
 
 // bodyOf is the screen above the footer: the header and the rows.
 func bodyOf(m Model) string {
-	lines := strings.Split(ansi.Strip(m.View()), "\n")
+	lines := strings.Split(ansi.Strip(m.View().Content), "\n")
 	return strings.Join(lines[:2+m.bodyHeight()], "\n")
 }
 
@@ -654,7 +668,7 @@ func TestTheMessageShowsWithTheHintsUntilTheNextKey(t *testing.T) {
 func viewAt(m Model, w int) string {
 	m.width = w
 	m.layout()
-	return ansi.Strip(openAll(m).View())
+	return ansi.Strip(openAll(m).View().Content)
 }
 
 func lineOf(t *testing.T, out, s string) string {
@@ -1112,7 +1126,7 @@ func TestEnterRestoresAClosedWorker(t *testing.T) {
 	v.Tasks = append(v.Tasks, closed)
 	m := newModel(f, v)
 	m.sel = "ENG-700"
-	if !strings.Contains(m.footer(), "enter restore the Worker") || strings.Contains(m.footer(), "go to the Worker") {
+	if !strings.Contains(ansi.Strip(m.footer()), "enter restore the Worker") || strings.Contains(ansi.Strip(m.footer()), "go to the Worker") {
 		t.Fatalf("footer = %q, want the restore hint", m.footer())
 	}
 	m2, cmd := press(m, "enter")
@@ -1140,11 +1154,11 @@ func TestEnterRestoresTheWorkerOfADoneBuildTaskWithNoTab(t *testing.T) {
 	v.Tasks = append(v.Tasks, kept, review)
 	m := newModel(f, v)
 	m.sel = "pr-7"
-	if strings.Contains(m.footer(), "restore the Worker") {
+	if strings.Contains(ansi.Strip(m.footer()), "restore the Worker") {
 		t.Fatalf("footer = %q, want no restore for a Done review", m.footer())
 	}
 	m.sel = "ENG-702"
-	if !strings.Contains(m.footer(), "enter restore the Worker") || !strings.Contains(m.footer(), "x archive") {
+	if !strings.Contains(ansi.Strip(m.footer()), "enter restore the Worker") || !strings.Contains(ansi.Strip(m.footer()), "x archive") {
 		t.Fatalf("footer = %q, want the restore and archive hints", m.footer())
 	}
 	m2, cmd := press(m, "enter")
@@ -1161,7 +1175,7 @@ func TestEnterOnALiveWorkerOffersTheWorker(t *testing.T) {
 	f := &fakeClient{}
 	m := newModel(f, fixture())
 	m.sel = "ENG-590"
-	if !strings.Contains(m.footer(), "enter go to the Worker") || strings.Contains(m.footer(), "restore the Worker") {
+	if !strings.Contains(ansi.Strip(m.footer()), "enter go to the Worker") || strings.Contains(ansi.Strip(m.footer()), "restore the Worker") {
 		t.Fatalf("footer = %q, want the go-to hint", m.footer())
 	}
 }

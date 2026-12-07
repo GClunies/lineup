@@ -10,9 +10,9 @@ import (
 	"slices"
 	"time"
 
-	"github.com/charmbracelet/bubbles/textinput"
-	"github.com/charmbracelet/bubbles/viewport"
-	tea "github.com/charmbracelet/bubbletea"
+	"charm.land/bubbles/v2/textinput"
+	"charm.land/bubbles/v2/viewport"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/gclunies/lineup/internal/config"
 	"github.com/gclunies/lineup/internal/lifecycle"
@@ -190,7 +190,7 @@ func New(v scheduler.BoardView, opts Options) Model {
 	if opts.Repos == nil {
 		opts.Repos = func(string) []string { return nil }
 	}
-	m := Model{opts: opts, client: opts.Client, width: 100, height: 30, vp: viewport.New(100, 28), md: markdown.New(true), marked: map[string]bool{}}
+	m := Model{opts: opts, client: opts.Client, width: 100, height: 30, vp: newDetailPane(), md: markdown.New(true), marked: map[string]bool{}}
 	m.lin = newLinearClients(opts.Linear)
 	m.st = newStarter()
 	m.filter = newFilter()
@@ -427,11 +427,13 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if msg.err != nil {
 			m.setStatus("Board view: "+msg.err.Error(), true)
 		}
-	case tea.KeyMsg:
+	case tea.KeyPressMsg:
 		m.mouse = false
 		return m.key(msg)
 	case tea.MouseMsg:
 		return m.mouseMsg(msg)
+	case tea.PasteMsg:
+		return m.paste(msg), nil
 	default:
 		if m2, cmd, ok := m.startMsg(msg); ok {
 			return m2, cmd
@@ -446,11 +448,40 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-func (m *Model) layout() {
-	m.vp.Width, m.vp.Height = m.width, max(m.height-3, 1)
+// newDetailPane cuts each long line at its edge and does not scroll sideways.
+func newDetailPane() viewport.Model {
+	vp := viewport.New(viewport.WithWidth(100), viewport.WithHeight(28))
+	vp.SetHorizontalStep(0)
+	return vp
 }
 
-func (m Model) key(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+// paste gives pasted text to the text input that has the focus.
+func (m Model) paste(msg tea.PasteMsg) Model {
+	switch m.mode {
+	case modeBox:
+		m.box.title, _ = m.box.title.Update(msg)
+	case modeDests, modePromote:
+		m.box.filter, _ = m.box.filter.Update(msg)
+		m.box.cur = 0
+	case modeSkill:
+		m.st.skillIn, _ = m.st.skillIn.Update(msg)
+		m.st.skCur = 0
+	case modeRepo:
+		m.st.repoIn, _ = m.st.repoIn.Update(msg)
+		m.st.repoCur = 0
+	case modeFilter:
+		m.filter, _ = m.filter.Update(msg)
+		m.setBoard(m.board)
+	}
+	return m
+}
+
+func (m *Model) layout() {
+	m.vp.SetWidth(m.width)
+	m.vp.SetHeight(max(m.height-3, 1))
+}
+
+func (m Model) key(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	k := msg.String()
 	if len(m.menu.items) > 0 {
 		return m.menuKey(msg)
@@ -496,7 +527,7 @@ func (m Model) key(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 
 // boardKey handles the keys of the Task and Issue rows. The space bar is the
 // key space.
-func (m Model) boardKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (m Model) boardKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	k := msg.String()
 	if k == " " {
 		k = "space"

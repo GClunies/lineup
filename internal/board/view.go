@@ -9,7 +9,8 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/charmbracelet/lipgloss"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/gclunies/lineup/internal/github"
@@ -29,7 +30,16 @@ var (
 	headRow = lipgloss.NewStyle().Foreground(teal).Bold(true)
 )
 
-func (m Model) View() string {
+// View draws the Board on the alternate screen, with mouse clicks and the
+// scroll wheel on (PROD-BOARD-014).
+func (m Model) View() tea.View {
+	v := tea.NewView(m.screen())
+	v.AltScreen = true
+	v.MouseMode = tea.MouseModeCellMotion
+	return v
+}
+
+func (m Model) screen() string {
 	if m.mode == modeHelp {
 		return boardHelp
 	}

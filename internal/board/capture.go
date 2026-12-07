@@ -11,10 +11,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/charmbracelet/bubbles/cursor"
-	"github.com/charmbracelet/bubbles/textinput"
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/bubbles/v2/textinput"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 
 	"github.com/gclunies/lineup/internal/config"
 	"github.com/gclunies/lineup/internal/linear"
@@ -135,7 +134,7 @@ func newCaptureBox() captureBox {
 	filter := textinput.New()
 	filter.Prompt = "> "
 	for _, x := range []*textinput.Model{&title, &filter} {
-		x.Cursor.SetMode(cursor.CursorStatic)
+		x.SetStyles(textinput.Styles{})
 	}
 	return captureBox{title: title, filter: filter}
 }
@@ -175,7 +174,7 @@ func (m Model) openBox() (tea.Model, tea.Cmd) {
 	return m, tea.Batch(m.box.title.Focus(), m.readRecent())
 }
 
-func (m Model) boxKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (m Model) boxKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	switch msg.String() {
 	case "ctrl+c":
 		return m, tea.Quit
@@ -235,7 +234,7 @@ func (m Model) visibleDests() []destRow {
 
 // destKey handles the keys of the Destination list. The list goes back to
 // the capture box, or for a Promote to the work view.
-func (m Model) destKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (m Model) destKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	vis := m.visibleDests()
 	back := modeBox
 	if m.mode == modePromote {

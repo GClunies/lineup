@@ -4,9 +4,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/charmbracelet/bubbles/cursor"
-	"github.com/charmbracelet/bubbles/textinput"
-	tea "github.com/charmbracelet/bubbletea"
+	"charm.land/bubbles/v2/textinput"
+	tea "charm.land/bubbletea/v2"
 )
 
 // This file holds the work view's filter, which / opens. While it holds
@@ -17,7 +16,7 @@ import (
 func newFilter() textinput.Model {
 	f := textinput.New()
 	f.Prompt = "/ "
-	f.Cursor.SetMode(cursor.CursorStatic)
+	f.SetStyles(textinput.Styles{})
 	return f
 }
 
@@ -62,8 +61,8 @@ func (m Model) clearFilter() Model {
 	return m
 }
 
-func (m Model) filterKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
-	if msg.Type == tea.KeyRunes {
+func (m Model) filterKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
+	if msg.Text != "" {
 		return m.typeRunes(msg)
 	}
 	switch msg.String() {
@@ -92,11 +91,11 @@ func (m Model) filterKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 // typeRunes adds typed text to the filter. A terminal can send fast input as
 // one run of runes, and the text input reads a run that spells a key name,
 // such as "up", as that key. So the input gets one rune at a time.
-func (m Model) typeRunes(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (m Model) typeRunes(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	var cmds []tea.Cmd
-	for _, r := range msg.Runes {
+	for _, r := range msg.Text {
 		var cmd tea.Cmd
-		m.filter, cmd = m.filter.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}, Alt: msg.Alt, Paste: msg.Paste})
+		m.filter, cmd = m.filter.Update(tea.KeyPressMsg{Code: r, Text: string(r), Mod: msg.Mod})
 		cmds = append(cmds, cmd)
 	}
 	m.setBoard(m.board)

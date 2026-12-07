@@ -5,13 +5,13 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 	"pgregory.net/rapid"
 )
 
 // typeText sends s as one run of runes, as a terminal sends fast input.
 func (e *workEnv) typeText(s string) {
-	t, cmd := e.m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(s)})
+	t, cmd := e.m.Update(tea.KeyPressMsg{Text: s})
 	e.m = drain(t.(Model), cmd)
 }
 

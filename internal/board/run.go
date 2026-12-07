@@ -8,7 +8,7 @@ import (
 	"os"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/gclunies/lineup/internal/scheduler"
 	"github.com/gclunies/lineup/internal/termsafe"
@@ -30,7 +30,7 @@ func Run(socketPath, cachePath string, opts Options) error {
 	if opts.Client == nil {
 		opts.Client = scheduler.Client{Path: socketPath}
 	}
-	p := tea.NewProgram(New(cached, opts), tea.WithAltScreen(), tea.WithMouseCellMotion())
+	p := tea.NewProgram(New(cached, opts))
 	done := make(chan struct{})
 	defer close(done)
 	go func() {

@@ -7,9 +7,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/charmbracelet/lipgloss"
-	"github.com/muesli/termenv"
-
 	"github.com/gclunies/lineup/internal/lifecycle"
 	"github.com/gclunies/lineup/internal/scheduler"
 )
@@ -73,9 +70,6 @@ func TestATaskThatAskedItsLeadShowsAskedLead(t *testing.T) {
 // A flagged Lead shows its flag in pink, also a flag that the Board has no
 // word for, such as threshold or dependency closed (PROD-BOARD-030).
 func TestAFlaggedLeadShowsItsFlagInPink(t *testing.T) {
-	before := lipgloss.ColorProfile()
-	t.Cleanup(func() { lipgloss.SetColorProfile(before) })
-	lipgloss.SetColorProfile(termenv.TrueColor)
 	const pink = "38;2;243;163;181"
 	sgr := regexp.MustCompile(`\x1b\[([0-9;]*)m`)
 	for _, flag := range []string{"threshold", "dependency closed"} {
@@ -83,7 +77,7 @@ func TestAFlaggedLeadShowsItsFlagInPink(t *testing.T) {
 		task.Flag, task.Group, task.Note = flag, "Needs you", flag+": what happened"
 		m := newModel(&fakeClient{}, scheduler.BoardView{Thresholds: builds(0, 5), Tasks: []scheduler.TaskView{task, tv("ENG-1", lifecycle.Working, "api", "Job", "", 0)}})
 		m.sel = "ENG-1"
-		l := lineOf(t, m.View(), "LEAD-1")
+		l := lineOf(t, m.View().Content, "LEAD-1")
 		at := strings.Index(l, flag)
 		if at < 0 {
 			t.Fatalf("the Lead's row lacks %q: %q", flag, l)

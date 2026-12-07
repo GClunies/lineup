@@ -40,7 +40,7 @@ func TestFOnALinearIssueRowShowsItsDescriptionAndFGoesBack(t *testing.T) {
 	e, _ := mineEnv(t)
 	e.m.sel = "ENG-9"
 	e.press("f")
-	v := ansi.Strip(e.m.View())
+	v := ansi.Strip(e.m.View().Content)
 	for _, want := range []string{"ENG-9  Title of ENG-9", "Goal", "Build the billing model."} {
 		if !strings.Contains(v, want) {
 			t.Fatalf("the detail pane lacks %q:\n%s", want, v)
@@ -56,7 +56,7 @@ func TestFOnALinearIssueRowShowsItsDescriptionAndFGoesBack(t *testing.T) {
 		t.Fatalf("footer %q, want f back", f)
 	}
 	e.press("f")
-	v = ansi.Strip(e.m.View())
+	v = ansi.Strip(e.m.View().Content)
 	if strings.Contains(v, "Goal") || !strings.Contains(v, "▸ ENG-9") {
 		t.Fatalf("f did not go back to the rows:\n%s", v)
 	}
@@ -67,7 +67,7 @@ func TestFOnALocalIssueRowShowsTheFileBody(t *testing.T) {
 	withLocal2(t, e, store)
 	e.m.sel = "LOCAL-2"
 	e.press("f")
-	v := ansi.Strip(e.m.View())
+	v := ansi.Strip(e.m.View().Content)
 	for _, want := range []string{"LOCAL-2  Split the log writer", "todo", "The writer holds two jobs.", "rotate", "flush"} {
 		if !strings.Contains(v, want) {
 			t.Fatalf("the detail pane lacks %q:\n%s", want, v)
@@ -77,7 +77,7 @@ func TestFOnALocalIssueRowShowsTheFileBody(t *testing.T) {
 		t.Fatalf("a local row read Linear: %v", e.api.described)
 	}
 	e.press("esc")
-	if v := ansi.Strip(e.m.View()); strings.Contains(v, "rotate") || !strings.Contains(v, "▸ LOCAL-2") {
+	if v := ansi.Strip(e.m.View().Content); strings.Contains(v, "rotate") || !strings.Contains(v, "▸ LOCAL-2") {
 		t.Fatalf("esc did not go back to the rows:\n%s", v)
 	}
 }
@@ -87,7 +87,7 @@ func TestAFailedDescriptionReadShowsTheErrorInThePane(t *testing.T) {
 	e.api.issueErr = errors.New("Linear is down")
 	e.m.sel = "ENG-9"
 	e.press("f")
-	if v := ansi.Strip(e.m.View()); !strings.Contains(v, "ENG-9  Title of ENG-9") || !strings.Contains(v, "Linear is down") {
+	if v := ansi.Strip(e.m.View().Content); !strings.Contains(v, "ENG-9  Title of ENG-9") || !strings.Contains(v, "Linear is down") {
 		t.Fatalf("the pane does not name the error:\n%s", v)
 	}
 }
@@ -116,7 +116,7 @@ func TestCOnALocalRowWritesTheNewStatusAndTheRowMovesGroup(t *testing.T) {
 	e, store := mineEnv(t)
 	e.m.sel = "LOCAL-1"
 	e.press("c")
-	v := ansi.Strip(e.m.View())
+	v := ansi.Strip(e.m.View().Content)
 	if e.m.mode != modeStatus {
 		t.Fatalf("mode %d, want the status list:\n%s", e.m.mode, v)
 	}
@@ -172,7 +172,7 @@ func TestCOnALinearRowSetsTheChosenTeamStateAndReadsTheRowsAgain(t *testing.T) {
 	e, _ := mineEnv(t)
 	e.m.sel = "ENG-9"
 	e.press("c")
-	inOrder(t, ansi.Strip(e.m.View()), "Status of ENG-9", "Todo", "In Progress")
+	inOrder(t, ansi.Strip(e.m.View().Content), "Status of ENG-9", "Todo", "In Progress")
 	delete(e.wrote, "w1/my")
 	e.press("j", "enter")
 	if !slices.Equal(e.api.statuses, []string{"ENG-9=In Progress"}) {

@@ -108,7 +108,7 @@ func TestTheFooterAndTheHelpNameTheMarkKeys(t *testing.T) {
 		t.Errorf("hints %q, want no esc with no mark", h)
 	}
 	e.press("?")
-	if v := e.m.View(); !strings.Contains(v, "   space    mark or unmark an Issue row") {
+	if v := e.m.View().Content; !strings.Contains(v, "   space    mark or unmark an Issue row") {
 		t.Fatalf("the help does not list space:\n%s", v)
 	}
 }

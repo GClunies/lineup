@@ -5,8 +5,9 @@ import (
 	"slices"
 	"strings"
 
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 	"github.com/BurntSushi/toml"
-	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/gclunies/lineup/internal/config"
@@ -24,7 +25,14 @@ var (
 	selRow = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("#e3f1ef")).Background(lipgloss.Color("#23403d"))
 )
 
-func (m Model) View() string {
+// View draws the panel on the alternate screen.
+func (m Model) View() tea.View {
+	v := tea.NewView(m.screen())
+	v.AltScreen = true
+	return v
+}
+
+func (m Model) screen() string {
 	rule := dim.Render(strings.Repeat("─", max(m.width, 1)))
 	top := stack(bold.Render(" lineup config")+dim.Render("  "+m.file.Path), m.tabLine(), m.legend())
 	if m.readOnly() {

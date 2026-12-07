@@ -10,9 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
-	"github.com/muesli/termenv"
 	"pgregory.net/rapid"
 
 	"github.com/gclunies/lineup/internal/config"
@@ -218,9 +216,6 @@ func TestTheProjectViewSortsTheRowsByTheirWord(t *testing.T) {
 // A row that needs the user and a blocked row show their word in pink, and a
 // done row and a Backlog row fade (PROD-BOARD-029).
 func TestTheProjectViewColorsTheWords(t *testing.T) {
-	before := lipgloss.ColorProfile()
-	t.Cleanup(func() { lipgloss.SetColorProfile(before) })
-	lipgloss.SetColorProfile(termenv.TrueColor)
 	const pink, gray = "38;2;243;163;181", "38;2;154;163;173"
 	sgr := regexp.MustCompile(`\x1b\[([0-9;]*)m`)
 	m := projectBoard(t)

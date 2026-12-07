@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/gclunies/lineup/internal/lifecycle"
@@ -16,17 +16,17 @@ import (
 // lineWith is the screen line that shows text, as the user sees it.
 func lineWith(t *testing.T, m Model, text string) int {
 	t.Helper()
-	for i, l := range strings.Split(ansi.Strip(m.View()), "\n") {
+	for i, l := range strings.Split(ansi.Strip(m.View().Content), "\n") {
 		if strings.Contains(l, text) {
 			return i
 		}
 	}
-	t.Fatalf("no line shows %q:\n%s", text, ansi.Strip(m.View()))
+	t.Fatalf("no line shows %q:\n%s", text, ansi.Strip(m.View().Content))
 	return -1
 }
 
 func tapAt(m Model, x, y int) (Model, tea.Cmd) {
-	t, cmd := m.Update(tea.MouseMsg{X: x, Y: y, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
+	t, cmd := m.Update(tea.MouseClickMsg{X: x, Y: y, Button: tea.MouseLeft})
 	return t.(Model), cmd
 }
 
@@ -37,11 +37,11 @@ func tap(t *testing.T, m Model, text string) (Model, tea.Cmd) {
 }
 
 func wheel(m Model, b tea.MouseButton) Model {
-	t, _ := m.Update(tea.MouseMsg{X: 4, Y: 5, Action: tea.MouseActionPress, Button: b})
+	t, _ := m.Update(tea.MouseWheelMsg{X: 4, Y: 5, Button: b})
 	return t.(Model)
 }
 
-func shows(m Model, text string) bool { return strings.Contains(ansi.Strip(m.View()), text) }
+func shows(m Model, text string) bool { return strings.Contains(ansi.Strip(m.View().Content), text) }
 
 func TestATapOnATaskRowOpensItsActionsAndATapRunsOne(t *testing.T) {
 	f := &fakeClient{}
@@ -52,11 +52,11 @@ func TestATapOnATaskRowOpensItsActionsAndATapRunsOne(t *testing.T) {
 	}
 	for _, s := range []string{"go to the Worker", "preview", "details", "close", "back"} {
 		if !shows(m, s) {
-			t.Errorf("the menu has no %q:\n%s", s, ansi.Strip(m.View()))
+			t.Errorf("the menu has no %q:\n%s", s, ansi.Strip(m.View().Content))
 		}
 	}
 	if shows(m, "merge") || shows(m, "Rate limit login") {
-		t.Errorf("the menu shows an action or a row that is not ENG-592's:\n%s", ansi.Strip(m.View()))
+		t.Errorf("the menu shows an action or a row that is not ENG-592's:\n%s", ansi.Strip(m.View().Content))
 	}
 	m, cmd := tap(t, m, "go to the Worker")
 	m = run(m, cmd)
@@ -64,7 +64,7 @@ func TestATapOnATaskRowOpensItsActionsAndATapRunsOne(t *testing.T) {
 		t.Fatalf("ops = %v %+v, want open ENG-592", got, f.calls)
 	}
 	if !shows(m, "Rate limit login") {
-		t.Fatalf("the rows did not come back after the pick:\n%s", ansi.Strip(m.View()))
+		t.Fatalf("the rows did not come back after the pick:\n%s", ansi.Strip(m.View().Content))
 	}
 }
 
@@ -75,7 +75,7 @@ func TestBackClosesTheMenuAndRunsNothing(t *testing.T) {
 	m, cmd := tap(t, m, "back")
 	m = run(m, cmd)
 	if len(f.calls) != 0 || !shows(m, "Rate limit login") {
-		t.Fatalf("back ran %v or left the menu open:\n%s", f.ops(), ansi.Strip(m.View()))
+		t.Fatalf("back ran %v or left the menu open:\n%s", f.ops(), ansi.Strip(m.View().Content))
 	}
 	m, _ = tap(t, m, "ENG-592")
 	m, _ = press(m, "esc")
@@ -91,7 +91,7 @@ func TestATapOnAHeadingOpensOrClosesTheGroup(t *testing.T) {
 	}
 	m, _ = tap(t, m, "Done 1")
 	if !shows(m, "ENG-560") {
-		t.Fatalf("a tap on Done did not open it:\n%s", ansi.Strip(m.View()))
+		t.Fatalf("a tap on Done did not open it:\n%s", ansi.Strip(m.View().Content))
 	}
 	m, _ = tap(t, m, "Done 1")
 	if shows(m, "ENG-560") {
@@ -103,7 +103,7 @@ func TestATapFindsTheRowUnderTheFilterLine(t *testing.T) {
 	m := newModel(&fakeClient{}, fixture())
 	m, _ = press(m, "/", "F", "i", "x", "enter")
 	if !shows(m, "Fix flaky test") || shows(m, "Rate limit login") {
-		t.Fatalf("the filter did not apply:\n%s", ansi.Strip(m.View()))
+		t.Fatalf("the filter did not apply:\n%s", ansi.Strip(m.View().Content))
 	}
 	m, _ = tap(t, m, "Fix flaky test")
 	if m.sel != "ENG-592" || !shows(m, "go to the Worker") {
@@ -151,11 +151,11 @@ func TestATapOnThePreviewDoesNothing(t *testing.T) {
 
 func TestTheWheelMovesTheSelection(t *testing.T) {
 	m := newModel(&fakeClient{}, fixture())
-	m = wheel(m, tea.MouseButtonWheelDown)
+	m = wheel(m, tea.MouseWheelDown)
 	if m.sel != "ENG-590" {
 		t.Fatalf("wheel down: selection = %s, want ENG-590", m.sel)
 	}
-	m = wheel(m, tea.MouseButtonWheelUp)
+	m = wheel(m, tea.MouseWheelUp)
 	if m.sel != "ENG-588" {
 		t.Fatalf("wheel up: selection = %s, want ENG-588", m.sel)
 	}
@@ -167,7 +167,7 @@ func TestATappedCloseAsksYesOrNoByTap(t *testing.T) {
 	m, _ = tap(t, m, "ENG-592")
 	m, _ = tap(t, m, "close")
 	if !shows(m, "yes, close ENG-592") || !shows(m, "no, keep it") {
-		t.Fatalf("no yes and no to tap:\n%s", ansi.Strip(m.View()))
+		t.Fatalf("no yes and no to tap:\n%s", ansi.Strip(m.View().Content))
 	}
 	m, cmd := tap(t, m, "no, keep it")
 	m = run(m, cmd)
@@ -195,9 +195,9 @@ func TestAStartPastAThresholdAsksByTapAfterTheMouse(t *testing.T) {
 		e.sched.errs["add"] = &lifecycle.OverThresholdError{Kind: lifecycle.ThresholdBuild, Count: 5, Threshold: 5}
 		e.press("s")
 		m, cmd := press(e.m, "enter")
-		m = run(wheel(m, tea.MouseButtonWheelDown), cmd)
+		m = run(wheel(m, tea.MouseWheelDown), cmd)
 		if !shows(m, "6 build Tasks, threshold 5. Start anyway?") || !shows(m, "start anyway") || !shows(m, "do not start") {
-			t.Fatalf("no threshold question to tap:\n%s", ansi.Strip(m.View()))
+			t.Fatalf("no threshold question to tap:\n%s", ansi.Strip(m.View().Content))
 		}
 		m, cmd = tap(t, m, c.tap)
 		m = run(m, cmd)
