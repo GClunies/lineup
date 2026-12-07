@@ -21,6 +21,7 @@ import (
 	"github.com/gclunies/lineup/internal/linear"
 	"github.com/gclunies/lineup/internal/rex"
 	"github.com/gclunies/lineup/internal/scheduler"
+	"golang.org/x/term"
 )
 
 //go:embed agent/CLAUDE.md
@@ -644,6 +645,27 @@ func runBoard(args []string) error {
 	opts.Notify = func(text string) { board.Toast(os.Stdout, text) }
 	opts.Status = func(n int) { board.Status(os.Stdout, n) }
 	return board.Run(socketPath(), filepath.Join(stateDir(), "board.json"), opts)
+}
+
+// runPreview is the viewer in the Board's preview layer. It paints the
+// Worker of the Task that the file names until the Board's process is gone
+// (ARCH-REX-014).
+func runPreview(args []string) error {
+	if len(args) != 2 {
+		return fmt.Errorf("%w: lineup preview <file> <board-pid>", errUsage)
+	}
+	pid, err := strconv.Atoi(args[1])
+	if err != nil {
+		return fmt.Errorf("%w: lineup preview <file> <board-pid>: %v", errUsage, err)
+	}
+	size := func() (int, int) {
+		w, h, err := term.GetSize(int(os.Stdout.Fd()))
+		if err != nil {
+			return 80, 24
+		}
+		return w, h
+	}
+	return board.RunPreview(args[0], pid, scheduler.Client{Path: socketPath()}, os.Stdout, size)
 }
 
 // boardOptions reads the config file for the Board. A file that does not load
