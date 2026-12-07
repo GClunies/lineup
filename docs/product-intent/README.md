@@ -31,12 +31,12 @@ A statement can describe behavior that the code does not meet yet. Code and plan
 Each entry is a bullet `- [<Domain name>](<domain file>.md): <what the domain covers>.`, in alphabetical order.
 
 - [Board](board.md): what the Board shows and how the user moves on it.
+- [Choices](palette.md): the choices for each Task that needs the user.
 - [Configuration](configuration.md): the one config file, its layers, and how lineup treats a bad file.
 - [Issues](issues.md): which Issues the Board shows, in which order, and how the user captures and promotes them.
 - [Landing bar](landing-bar.md): what a PR must meet before its build Task is Ready to land.
 - [Lifecycle](lifecycle.md): how a build Task moves from its start to Done.
 - [Orchestrator](orchestrator.md): the one agent that the user talks to in the Hub.
-- [Palette](palette.md): the choices for each Task that needs the user, and the actions in the Rex command palette.
 - [Projects](projects.md): how the user shapes a Project, how lineup runs its Issues, and how its Lead answers for it.
 - [QA](qa.md): how QA Tasks start after a merge, check the merged change, and end.
 - [Repos](repos.md): how lineup finds Repos, sets them up, and picks the Repo of each Task.

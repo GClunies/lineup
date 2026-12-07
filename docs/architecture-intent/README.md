@@ -37,7 +37,7 @@ Each entry is a bullet `- [<Domain name>](<domain file>.md): <what the domain co
 - [Orchestrator](orchestrator.md): how the Orchestrator connects to lineup.
 - [QA](qa.md): how QA Tasks are built.
 - [Reviews](reviews.md): how review queues and review Tasks are built.
-- [Rex](rex.md): how lineup uses Rex sessions, tabs, status records, and the palette.
+- [Rex](rex.md): how lineup uses Rex sessions, tabs, and status records.
 - [Signals](signals.md): how lineup reads Rex and GitHub, and turns what it reads into Signals.
 - [Store](store.md): how lineup records Tasks and their history.
 - [Structure](structure.md): how lineup divides its processes and who owns each decision.
