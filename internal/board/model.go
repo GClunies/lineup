@@ -474,7 +474,7 @@ func (m *Model) layout() {
 
 func (m Model) key(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	k := msg.String()
-	// ctrl+q quits in every mode, and no other key quits (PROD-BOARD-013).
+	// ctrl+q quits in every mode, and no other key quits (PROD-BOARD-036).
 	if k == "ctrl+q" {
 		return m, tea.Quit
 	}
@@ -629,7 +629,7 @@ func (m Model) move(d int) Model {
 }
 
 // nextStep runs the next step of the Task t. A step that changes something
-// asks yes or no first, and any other step opens the tab (PROD-BOARD-012).
+// asks yes or no first, and any other step opens the tab (PROD-BOARD-035).
 func (m Model) nextStep(t scheduler.TaskView) (tea.Model, tea.Cmd) {
 	ch, ok := scheduler.NextStep(t)
 	if !ok {

@@ -31,6 +31,7 @@ A Repo with a prefix names its Issues `<PREFIX>-<n>`, so the file `hod-3.md` hol
 | Criteria | "write acceptance criteria for LOCAL-7" | Edit the description below the closing `---` |
 | Order | "LOCAL-8 needs LOCAL-7 first" | Add `LOCAL-7` to `blocked_by` in `local-8.md` |
 | Drop | "drop LOCAL-7" | Set `status: canceled` |
+| Promote | "move LOCAL-7 to Linear" | Do the steps in the Promote list below |
 
 - To name a new file, run `lineup next-id <repo>`. It prints the next free ID of the Repo, for example `HOD-4`, or `LOCAL-8` for a Repo with no prefix. Name the file after the ID in lower case, for example `hod-4.md`. Never write over a file that exists.
 - Keep each field on one line. Write `title` as plain text. If it contains a colon or a `#`, put it in double quotes.
@@ -41,3 +42,13 @@ A Repo with a prefix names its Issues `<PREFIX>-<n>`, so the file `hod-3.md` hol
   - `blocked_by` names only local Issue IDs. For a Linear or GitHub Issue, a PR, or a Task, name its ID, PR URL, or Task ID in the reason line.
 - The Local Tracker records no related Issue. Write no `Related:` line.
 - Set `status` only to `backlog`, `todo`, or `canceled`.
+
+Promote a local Issue to Linear only when the user asks:
+
+1. Name the Destination to the user: a Linear team, and a Project if the user names one.
+2. Run `linear issue create` in that team and Project, with `--assignee self`. Give it the title and the description of the local Issue.
+3. If the create fails, tell the user and do not change the local file.
+4. Set `status: canceled` in the local file.
+5. Add the line `Promoted to <ID>.` to the description of the local file, for example `Promoted to ENG-612.`.
+
+After the promote, do not change one Issue to match the other.

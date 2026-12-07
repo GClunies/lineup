@@ -15,7 +15,8 @@ import (
 
 // This file checks the keymap of the Board: each key of each group, on each
 // row type, and the keys that the keymap removed (PROD-BOARD-012,
-// PROD-BOARD-013, PROD-BOARD-016).
+// PROD-BOARD-013, PROD-BOARD-016, PROD-BOARD-035, PROD-BOARD-036,
+// PROD-BOARD-037).
 
 // keymapKeys are the keys that the footer hints and the menu of a tap can
 // name.
@@ -64,7 +65,7 @@ func allRows(t *testing.T) *workEnv {
 
 // ctrl+q quits in each mode: on the rows, in the help, the filter, each
 // picker, the capture box, a question, a menu, and the detail pane
-// (PROD-BOARD-013).
+// (PROD-BOARD-036).
 func TestCtrlQQuitsInEachMode(t *testing.T) {
 	for _, md := range []mode{modeNormal, modeConfirm, modeThreshold, modeHelp, modeBox, modeDests, modeSkill, modeRepo, modeStatus, modeFilter} {
 		m := newModel(&fakeClient{}, fixture())
@@ -85,7 +86,7 @@ func TestCtrlQQuitsInEachMode(t *testing.T) {
 	}
 }
 
-// q and ctrl+c quit in no mode (PROD-BOARD-013).
+// q and ctrl+c quit in no mode (PROD-BOARD-036).
 func TestQAndCtrlCDoNotQuit(t *testing.T) {
 	for _, md := range []mode{modeNormal, modeHelp, modeSkill, modeRepo, modeStatus, modeFilter} {
 		for _, k := range []string{"q", "ctrl+c"} {
@@ -138,7 +139,7 @@ func TestTheMoveKeysMoveTheSelection(t *testing.T) {
 }
 
 // enter on an Issue row opens its description at full screen, and esc goes
-// back. It changes nothing (PROD-BOARD-012).
+// back. It changes nothing (PROD-ISSUE-010).
 func TestEnterOnAnIssueRowShowsItsDescriptionAndEscGoesBack(t *testing.T) {
 	e, _ := mineEnv(t)
 	e.m.sel = "ENG-9"
@@ -228,7 +229,7 @@ func TestShiftEnterWithMarkedRowsStartsTheMarkedIssues(t *testing.T) {
 // shift+enter on a Task in Needs you runs the first choice of lineup decide.
 // A choice that changes something asks yes or no first, and a choice that
 // needs typed words, or the findings of a failed QA check, opens the tab.
-// The footer names the next step (PROD-BOARD-012).
+// The footer names the next step (PROD-BOARD-035).
 func TestShiftEnterRunsTheNextStepOfATask(t *testing.T) {
 	lead := func(t scheduler.TaskView) scheduler.TaskView { return kind(t, lifecycle.KindLead) }
 	qa := func(t scheduler.TaskView) scheduler.TaskView { return kind(t, lifecycle.KindQA) }
@@ -279,7 +280,7 @@ func TestShiftEnterRunsTheNextStepOfATask(t *testing.T) {
 	}
 }
 
-// A no to the question of a next step sends nothing (PROD-BOARD-012).
+// A no to the question of a next step sends nothing (PROD-BOARD-035).
 func TestANoToTheNextStepSendsNothing(t *testing.T) {
 	f := &fakeClient{}
 	m := newModel(f, scheduler.BoardView{Thresholds: builds(1, 5), Tasks: []scheduler.TaskView{tv("ENG-700", lifecycle.ReadyToLand, "data", "Ship", "#1", time.Minute)}})
@@ -291,7 +292,7 @@ func TestANoToTheNextStepSendsNothing(t *testing.T) {
 }
 
 // shift+enter on a Task that does not need the user does nothing, and the
-// footer names no next step (PROD-BOARD-012).
+// footer names no next step (PROD-BOARD-035).
 func TestShiftEnterOnATaskThatDoesNotNeedTheUserDoesNothing(t *testing.T) {
 	for _, st := range []lifecycle.Stage{lifecycle.Working, lifecycle.InReview, lifecycle.Done} {
 		f := &fakeClient{}
@@ -309,7 +310,7 @@ func TestShiftEnterOnATaskThatDoesNotNeedTheUserDoesNothing(t *testing.T) {
 }
 
 // s on an Issue row opens the status picker and starts no Task. s on a
-// GitHub Issue row and on a Task row does nothing (PROD-BOARD-012).
+// GitHub Issue row and on a Task row does nothing (PROD-ISSUE-010).
 func TestSOpensTheStatusPickerAndStartsNothing(t *testing.T) {
 	for _, id := range []string{"ENG-9", "LOCAL-1"} {
 		e, _ := mineEnv(t)
@@ -357,7 +358,7 @@ func TestTheFooterNamesOnlyTheKeysOfTheKeymap(t *testing.T) {
 }
 
 // The help groups the keys as Move, Act, View, and App, and names no removed
-// key (PROD-BOARD-013).
+// key (PROD-BOARD-037).
 func TestTheHelpListsTheKeymap(t *testing.T) {
 	m, _ := press(newModel(&fakeClient{}, fixture()), "?")
 	v := screen(m)

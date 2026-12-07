@@ -24,7 +24,7 @@ Each Task works in exactly one Repo. Work across Repos splits into one Issue for
 
 ## PROD-REPO-006: The first build Task in a Repo asks the user to set it up
 
-A build Task needs a Repo that is set up. A Repo is set up when the config file has its own `[repos."<owner>/<repo>"]` table, also an empty one. An owner table and a past Task do not count. For a Repo that is not set up, `lineup add` adds nothing and fails with `repo not set up: <owner>/<repo>`. `s` on a Board Issue row then shows `<owner>/<repo> is not set up. Ask the Orchestrator to set it up` and starts nothing. A review Task needs no setup.
+A build Task needs a Repo that is set up. A Repo is set up when the config file has its own `[repos."<owner>/<repo>"]` table, also an empty one. An owner table and a past Task do not count. For a Repo that is not set up, `lineup add` adds nothing and fails with `repo not set up: <owner>/<repo>`. `shift+enter` on a Board Issue row then shows `<owner>/<repo> is not set up. Ask the Orchestrator to set it up` and starts nothing. A review Task needs no setup.
 
 ## PROD-REPO-007: The setup questions start from detected values
 

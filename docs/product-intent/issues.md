@@ -12,7 +12,7 @@ The Tracker state of an Issue puts it in Up next or Backlog. A Linear Issue is i
 
 ## PROD-ISSUE-003: Team holds the unassigned Issues of the user's teams
 
-Team holds the open Linear Issues of the user's teams that have no assignee, in a `triage`, `backlog`, or `unstarted` state type. The teams are the keys of every `teams` list in the config. The Board reads each team in each signed-in workspace, at most the 100 Issues that changed last. With no `teams` list, Team is empty. An Issue that a Task holds, or that is the user's own, has no Team row. `s` on a Team row starts a Task as on an Up next row, and the start assigns the Issue to the user.
+Team holds the open Linear Issues of the user's teams that have no assignee, in a `triage`, `backlog`, or `unstarted` state type. The teams are the keys of every `teams` list in the config. The Board reads each team in each signed-in workspace, at most the 100 Issues that changed last. With no `teams` list, Team is empty. An Issue that a Task holds, or that is the user's own, has no Team row. `shift+enter` on a Team row starts a Task as on an Up next row, and the start assigns the Issue to the user.
 
 ## PROD-ISSUE-004: The Board shows the user's own GitHub Issues of repositories with a checkout
 
@@ -32,7 +32,7 @@ Up next, Backlog, and Team each sort their rows by four keys, in this order. Fir
 
 ## PROD-ISSUE-008: Issue rows paint from the cache and refresh every minute
 
-The Board paints the Linear Issue rows from the cache of each workspace's lists, then fetches them live. It fetches again every 60 s, and right after a capture, a promote, a start, a status change, or an edit in `$EDITOR`. A failed fetch keeps the rows of the last fetch, and the footer names the list and the workspace, for example `team Issues in acme: timeout`. GitHub Issues have no cache. A failed GitHub read keeps the last GitHub rows, and the footer shows `GitHub Issues:` and the error. The Board reads the Local Tracker whatever `local_tracker` says.
+The Board paints the Linear Issue rows from the cache of each workspace's lists, then fetches them live. It fetches again every 60 s, and right after a capture, a start, a status change, or an edit in `$EDITOR`. A failed fetch keeps the rows of the last fetch, and the footer names the list and the workspace, for example `team Issues in acme: timeout`. GitHub Issues have no cache. A failed GitHub read keeps the last GitHub rows, and the footer shows `GitHub Issues:` and the error. The Board reads the Local Tracker whatever `local_tracker` says.
 
 ## PROD-ISSUE-009: Follow-up holds the merged Tasks whose Issues are still open
 
@@ -40,12 +40,12 @@ Follow-up holds the Done build Tasks whose Issues are open. A Linear Issue is op
 
 ## PROD-ISSUE-010: The user reads, opens, and changes an Issue from its row
 
-On an Issue row, `f` shows the Issue's description rendered from Markdown, and `f` or `esc` goes back. `o` opens a Linear or GitHub Issue in the browser, and a local Issue's file in `$EDITOR`. `c` opens the status list at the Issue's status: the workflow states of its Linear team, or `backlog`, `todo`, `started`, `in review`, `done`, and `canceled` for a local Issue. A GitHub row has no `c`. `enter` sets the picked status, and `esc` cancels. The row then moves to its new group or leaves the Board. A failed read or write names the error and changes nothing.
+On an Issue row, `enter` shows the Issue's description rendered from Markdown, and `esc` goes back. `o` opens a Linear or GitHub Issue in the browser, and a local Issue's file in `$EDITOR`. On a Linear or local Issue row, `s` opens the status list at the Issue's status: the workflow states of its Linear team, or `backlog`, `todo`, `started`, `in review`, `done`, and `canceled` for a local Issue. `enter` sets the picked status, and `esc` cancels. The row then moves to its new group or leaves the Board. A failed read or write names the error and changes nothing.
 
 ## PROD-ISSUE-011: A capture goes to the Local Tracker by default
 
 `n` opens the capture box at the Destination `local`. `enter` creates the Issue there, and an empty title creates nothing. `tab` opens one fuzzy list of Destinations: `local`, then the last 5 picks, then each Linear workspace, team, and open Project. The default stays `local` after every pick. A local capture creates a local Issue with `status: backlog`. A Linear capture creates the Issue in the team and Project, assigned to the user, in the team's default status. The footer names the new Issue, for example `added LOCAL-9`, and its row shows after the next fetch.
 
-## PROD-ISSUE-012: A promote moves a local Issue to Linear once
+## PROD-ISSUE-012: The Orchestrator promotes a local Issue to Linear once
 
-`P` on a local Issue row opens the Destination list without `local`. When the user picks a Destination, lineup creates a Linear Issue there with the local Issue's title and body, assigned to the user. Then lineup sets the local Issue to `canceled`, adds the line `Promoted to ENG-612.` to its body, and the footer names the new Issue. If the create fails, the local Issue does not change. If the local write fails, the footer names both Issues, so the user can cancel the local Issue by hand. lineup never syncs the two Issues after the promote.
+When the user asks, the Orchestrator promotes a local Issue to a Linear team and an optional Project. It creates a Linear Issue there with the local Issue's title and body, assigned to the user. Then it sets the local Issue to `canceled` and adds the line `Promoted to ENG-612.` to its body. If the create fails, the local Issue does not change. Nothing syncs the two Issues after the promote.

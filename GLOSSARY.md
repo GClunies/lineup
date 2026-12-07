@@ -83,7 +83,7 @@ The Board group of the Done build Tasks whose Issues their Trackers still hold o
 _Avoid_: Post-merge, awaiting QA
 
 **Team**:
-The Board group of the open Linear Issues of the user's teams that have no assignee, in a triage, backlog, or unstarted state. The teams are the keys of every `teams` list. `s` on a Team row assigns the Issue to the user and starts its Task.
+The Board group of the open Linear Issues of the user's teams that have no assignee, in a triage, backlog, or unstarted state. The teams are the keys of every `teams` list. `shift+enter` on a Team row assigns the Issue to the user and starts its Task.
 _Avoid_: Pool, unassigned
 
 **Destination**:
@@ -91,7 +91,7 @@ Where a new Issue goes: the Local Tracker, or one Linear workspace, team, and op
 _Avoid_: Target, location
 
 **Promote**:
-To move a local Issue to Linear once: lineup creates the Linear Issue and cancels the local one.
+To move a local Issue to Linear once: when the user asks, the Orchestrator creates the Linear Issue and cancels the local one.
 _Avoid_: Sync, export, upgrade
 
 **Intake**:

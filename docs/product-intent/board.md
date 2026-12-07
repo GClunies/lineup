@@ -48,23 +48,23 @@ The rows, the strip, and the menu of a tap show a plain title. It is the first l
 
 ## PROD-BOARD-012: The keys on a Task row
 
-On a Task row, `enter` focuses the Task's tab in Rex. When the Task has no live Worker, `enter` restores the Worker, as `lineup open` does, also on a Done Task with no tab. `p` shows the Worker's live screen beside the Board. `f` shows the detail pane at full screen, and `f` or `esc` goes back. `m` merges the PR in Ready to land. `o` opens the PR, or else the Issue, in the browser. `x` closes the Task after a confirmation. On a Done Task, `x` also removes the worktree, and archives a Task with no tab.
+On a Task row, `enter` focuses the Task's tab in Rex. When the Task has no live Worker, `enter` restores the Worker, as `lineup open` does, also on a Done Task with no tab. `shift+enter` runs the next step of a Task in Needs you. `p` shows the Worker's live screen beside the Board. `o` opens the PR, or else the Issue, in the browser. `x` closes the Task after a confirmation. On a Done Task, `x` also removes the worktree, and archives a Task with no tab.
 
 ## PROD-BOARD-013: The keys on every row
 
-On every row, `j` and `k` move the selection through the headings, the rows that show, and the `+ N more rows` line. `d` shows or hides Done, `/` opens the filter, and `n` captures a new Issue. `R` makes the Scheduler poll GitHub for every started Task at once. `z` zooms the Orchestrator pane to full height, and back. `?` shows all keys, and `q` quits. A key that does not apply to the selected row does nothing. The footer hints name the keys of the selected row, drop hints from the end to fit, and always keep `? all keys`.
+On every row, `j` and `k` move the selection through the headings, the rows that show, and the `+ N more rows` line. `g` moves it to the first of them, and `G` to the last. `d` shows or hides Done, `/` opens the filter, and `n` captures a new Issue. `R` makes the Scheduler poll GitHub for every started Task at once. `?` shows all keys. A key that does not apply to the selected row does nothing. The footer hints name the keys of the selected row, drop hints from the end to fit, and always keep `? all keys`.
 
 ## PROD-BOARD-014: Mouse and touch work as the keys do
 
-The Board works by mouse and touch, for example from Rex on a phone. A tap on a heading opens or closes its group. A tap on a row selects it and opens a menu of the actions that its footer hints name. A tap on an action runs it as its key does, and `back` closes the menu. When an action asks yes or no, or passes a threshold, the question is a menu too. A tap on the detail pane goes back. The scroll wheel moves the selection as `j` and `k` do.
+The Board works by mouse and touch, for example from Rex on a phone. A tap on a heading opens or closes its group. A tap on a row selects it and opens a menu of the actions that its footer hints name. A tap on an action runs it as its key does, and `back` closes the menu. When an action asks yes or no, or passes a threshold, the question is a menu too. A tap on the description of an Issue goes back, as `esc` does. The scroll wheel moves the selection as `j` and `k` do.
 
 ## PROD-BOARD-015: The filter narrows the rows
 
-`/` opens a filter line above the rows. The filter fuzzy-matches the ID and the title of each Task row and Issue row. While it holds text, only the matching rows show, and every group with a match shows open, also a closed or hidden group. Each heading counts its matches, and `j` and `k` skip the headings. Letters and digits are filter text, so `q` does not quit. `enter` keeps the filter and gives the keys back. `esc` clears it and gives back the rows and the selection from before. lineup does not save the filter.
+`/` opens a filter line above the rows. The filter fuzzy-matches the ID and the title of each Task row and Issue row. While it holds text, only the matching rows show, and every group with a match shows open, also a closed or hidden group. Each heading counts its matches, and `j` and `k` skip the headings. Letters and digits are filter text. `enter` keeps the filter and gives the keys back. `esc` clears it and gives back the rows and the selection from before. lineup does not save the filter.
 
 ## PROD-BOARD-016: The skill picker opens before a start
 
-`s` opens the skill picker for the selected Issue row, or for the marked rows. Its first row, `just go`, starts with no skill, and the other rows are the skills in `start_skills`. Typed text filters the rows, and a typed name that is not listed becomes its own row. The picker drops a leading `/`. The chosen skill becomes the Task override `skill`. Then the Board adds each Issue as a Task, which starts it.
+`shift+enter` opens the skill picker for the selected Issue row, or for the marked rows. Its first row, `just go`, starts with no skill, and the other rows are the skills in `start_skills`. Typed text filters the rows, and a typed name that is not listed becomes its own row. The picker drops a leading `/`. The chosen skill becomes the Task override `skill`. Then the Board adds each Issue as a Task, which starts it.
 
 ## PROD-BOARD-017: The Board stays inside its speed budget
 
@@ -80,7 +80,7 @@ The Board sends a desktop toast when a build Task reaches Ready to land or Done,
 
 ## PROD-BOARD-020: A free slot names the next Issue
 
-When a build Task reaches Done and the started build Tasks are fewer than the `build` threshold, the Board sends one more toast that names the first Up next row, for example `1 slot free, next ENG-611: Move the retry job`. One Board update sends at most one such toast. The toast skips each Issue of a running Project. With no Up next row, the Board sends none. The Board does not start the Issue, so the user presses `s` to start it.
+When a build Task reaches Done and the started build Tasks are fewer than the `build` threshold, the Board sends one more toast that names the first Up next row, for example `1 slot free, next ENG-611: Move the retry job`. One Board update sends at most one such toast. The toast skips each Issue of a running Project. With no Up next row, the Board sends none. The Board does not start the Issue, so the user presses `shift+enter` on its row to start it.
 
 ## PROD-BOARD-021: The Board shows its cache when the Scheduler is offline
 
@@ -124,7 +124,7 @@ In the Task view, a Lead shows its Stage: `shaping`, `split ready`, `running`, o
 
 ## PROD-BOARD-031: `space` marks Issue rows for one start
 
-On an Issue row, `space` marks or unmarks the row, and a marked row shows `✓` after the marker. While rows are marked, `s` on any row opens the skill picker once, and the footer names the count, for example `s start 3 marked`. The chosen skill starts every marked Issue, and the marks clear. `esc` clears every mark, after it clears the filter. An Issue of a running Project takes no mark.
+On an Issue row, `space` marks or unmarks the row, and a marked row shows `✓` after the marker. While rows are marked, `shift+enter` on any row opens the skill picker once, and the footer names the count, for example `shift+enter start 3 marked`. The chosen skill starts every marked Issue, and the marks clear. `esc` clears every mark, after it clears the filter. An Issue of a running Project takes no mark.
 
 ## PROD-BOARD-032: A start of marked rows past the threshold asks once
 
@@ -134,6 +134,14 @@ If the marked Issues take the `build` count past its threshold, the Board asks o
 
 After the skill picker, an Issue with no Repo mapping opens the Repo picker for that Issue only, before its add. It lists each Repo of the row's Tracker, or only the Repos that the Issue fits when it fits more than one. With several such marked Issues, the Repo picker opens for each in turn, and `esc` skips only that Issue.
 
-## PROD-BOARD-034: The arrow keys step the Board through one Repo or Project
+## PROD-BOARD-035: `shift+enter` runs the next step of a Task in Needs you
 
-The right and left arrow keys step the Board scope forward and back: all, then each Repo with a row on the Board, in name order. In the Project view, they step through each Project with a row. While the scope names a Repo or a Project, only its Task rows and Issue rows show, and each heading counts only those rows. The header names the scope, as in `scope: lineup`. The filter works inside the scope. A capture of a local Issue sets the scope to all. Otherwise each view keeps its scope until the user changes it or quits.
+On a Task row in Needs you, `shift+enter` runs the first choice that `lineup decide` lists for the Task. A choice that changes something asks yes or no first, for example `merge the PR for ENG-571? (y/n)`, and only `y` runs it. Restore the Worker and Open the tab run at once. When the user makes the first choice in the tab, as Answer here or Start a fix Task, `shift+enter` opens the tab. The footer names the next step first, for example `shift+enter merge the PR`. On any other Task row, `shift+enter` does nothing.
+
+## PROD-BOARD-036: Only `ctrl+q` quits the Board
+
+`ctrl+q` quits the Board from every mode. The modes are the rows, the help, the description of an Issue, the filter, the capture box, each picker, a menu, and a question. No other key quits the Board.
+
+## PROD-BOARD-037: The help shows every key in four groups
+
+`?` shows every key of the Board in four groups. Move holds `j` and `k`, `g` and `G`, `/`, and `esc`. Act holds `enter`, `shift+enter`, `x`, `o`, `n`, `space`, and `s`. View holds `p`, `d`, and `v`. App holds `?`, `ctrl+q`, and `R`. Then the help names what a tap and the scroll wheel do. Any key other than `ctrl+q` goes back to the rows.

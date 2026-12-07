@@ -119,7 +119,7 @@ func Choices(t TaskView) []Choice {
 
 // NextStep is the choice that the Board runs as the next step of t: its first
 // choice, or Open the tab when the user makes the first choice in the tab. A
-// Task that is not in Needs you has no next step (PROD-BOARD-012).
+// Task that is not in Needs you has no next step (PROD-BOARD-035).
 func NextStep(t TaskView) (Choice, bool) {
 	if t.Group != lifecycle.GroupNeedsYou.String() {
 		return Choice{}, false
