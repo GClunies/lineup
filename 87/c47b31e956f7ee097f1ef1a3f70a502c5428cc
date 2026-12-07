@@ -1,0 +1,31 @@
+internal/scheduler/api.go
+  s_56cc258610434a::t_d0c3298d19478d 52
+cmd/lineup/agent/CLAUDE.md
+  s_56cc258610434a::t_4b7354291fad75 214
+  s_56cc258610434a::t_1def6a6f34b567 111
+  s_56cc258610434a::t_0ff69992b73032 210
+cmd/lineup/cli.go
+  s_56cc258610434a::t_d6f49d7ef00f7e 705-708
+cmd/lineup/hub_test.go
+  s_56cc258610434a::t_d3ecae10c68b23 109
+  s_56cc258610434a::t_194c0cd37e078c 88
+cmd/lineup/decide.go
+  s_56cc258610434a::t_3af9888d78f033 150-151
+  s_56cc258610434a::t_028bef33a27be4 84-85
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "87c47b31e956f7ee097f1ef1a3f70a502c5428cc",
+  "prompts": {},
+  "sessions": {
+    "s_56cc258610434a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "406bb1d4-6ae1-4ba9-aab8-8529fe8702ad",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
