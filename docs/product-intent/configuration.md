@@ -65,3 +65,7 @@ The config panel shows a setting that does not apply as a dim row that says why,
 ## PROD-CONFIG-016: The migrate command moves the old limits to the thresholds
 
 `lineup config migrate` moves the old limits to the `[thresholds]` table. The `wip_cap` of `[defaults]` becomes `build`, the `slots` of `[review]` becomes `review`, and the `slots` of `[qa]` becomes `qa`. The command removes each `wip_cap` of a Repo table and the `slots` of each review queue, and it prints each key that it removed. A file with an old limit stops the load with an error that names the command.
+
+## PROD-CONFIG-017: The config panel keys follow the Board
+
+In the config panel, `j` and `k` move the selection, and `g` and `G` go to the first and last row. `right`, `left`, and `enter` open and close a group, and `enter` edits a setting. `l` sets and `x` removes a value at a picked level. `/` filters the rows. `tab` switches the tab, and `r` picks the Repo on the Repo tab. `esc` goes back one level. `?` shows all keys, and any key goes back. Only `ctrl+q` quits, in each mode. The footer names the keys that apply, drops hints from the end to fit, and keeps `? all keys`.
