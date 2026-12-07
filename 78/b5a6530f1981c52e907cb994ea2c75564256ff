@@ -1,0 +1,26 @@
+internal/rex/integration_test.go
+  s_988a4e5feffa01::t_a6863d10e26f13 5,424-549
+internal/rex/client.go
+  s_988a4e5feffa01::t_f27b9eeb08a5ec 309,311-318,321,324-325,329-339,347-356,360-377
+  s_988a4e5feffa01::t_f598740e191532 340-346
+internal/rex/client_test.go
+  s_988a4e5feffa01::t_13d53fcec70c32 5,11,227-299,301,303-306
+  s_988a4e5feffa01::t_bbe870fced3b7d 300,302
+  s_988a4e5feffa01::t_1f95cb6c258bb2 7
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "78b5a6530f1981c52e907cb994ea2c75564256ff",
+  "prompts": {},
+  "sessions": {
+    "s_988a4e5feffa01": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f9d9b733-c111-4abe-948e-54ad5cd87354",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
