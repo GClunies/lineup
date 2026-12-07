@@ -2,6 +2,7 @@ package rex
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
@@ -418,5 +419,131 @@ func TestIdleShellTellsAPlainTabFromAProgram(t *testing.T) {
 	}
 	if idle, err := c.IdleShell(ctx, sess, program.BlockID); err != nil || idle {
 		t.Fatalf("the program's tab: IdleShell = %v, %v, want false", idle, err)
+	}
+}
+
+// floating is a floating layer of a window, as session.view shows it.
+type floating struct {
+	ID     string
+	Bounds [4]float64
+	Labels []string // the label of each block
+}
+
+// floatingLayers lists the floating layers of the window, and names the
+// window's focused block.
+func floatingLayers(t *testing.T, c *Client, sess, window string) ([]floating, string) {
+	t.Helper()
+	out, err := c.run(context.Background(), "api", "call", "-s", sess, "session.view")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var v struct {
+		Windows []struct {
+			ID      string `json:"window_id"`
+			Focused string `json:"focused_block_id"`
+			Layers  []struct {
+				ID     string     `json:"layer_id"`
+				Kind   string     `json:"kind"`
+				Bounds [4]float64 `json:"bounds"`
+				Blocks []struct {
+					Label string `json:"label"`
+				} `json:"blocks"`
+			} `json:"layers"`
+		} `json:"windows"`
+	}
+	if err := json.Unmarshal(out, &v); err != nil {
+		t.Fatal(err)
+	}
+	for _, w := range v.Windows {
+		if w.ID != window {
+			continue
+		}
+		var ls []floating
+		for _, l := range w.Layers {
+			if l.Kind != "floating" {
+				continue
+			}
+			f := floating{ID: l.ID, Bounds: l.Bounds}
+			for _, b := range l.Blocks {
+				f.Labels = append(f.Labels, b.Label)
+			}
+			ls = append(ls, f)
+		}
+		return ls, w.Focused
+	}
+	t.Fatalf("session.view has no window %s:\n%s", window, out)
+	return nil, ""
+}
+
+// A layer opens over the tab without the focus, and its block runs the
+// command with each argument as given. A close removes it, and a close of
+// the gone layer is no error.
+func TestALayerOpensOverTheTabAndCloses(t *testing.T) {
+	c, sess := newTestSession(t)
+	ctx := context.Background()
+	w, err := c.NewWindow(ctx, sess, "anchor", "", nil, []string{"sleep", "30"}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s, win, err := c.BlockPlace(ctx, w.BlockID); err != nil || s != sess || win != w.WindowID {
+		t.Fatalf("BlockPlace = %q, %q, %v, want %s and %s", s, win, err, sess, w.WindowID)
+	}
+	mark := filepath.Join(t.TempDir(), "arg")
+	bounds := [4]float64{0, 0, 1, 0.7}
+	layer, err := c.NewLayer(ctx, sess, w.WindowID, bounds, "preview", []string{"sh", "-c", `printf %s "$1" > "$2"; sleep 30`, "sh", "two words; $HOME", mark})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ls, focused := floatingLayers(t, c, sess, w.WindowID)
+	if len(ls) != 1 || ls[0].ID != layer || ls[0].Bounds != bounds || !slices.Equal(ls[0].Labels, []string{"preview"}) {
+		t.Fatalf("floating layers %+v, want one layer %s at %v with one block labeled preview", ls, layer, bounds)
+	}
+	if focused != w.BlockID {
+		t.Errorf("the layer took the focus: the window focuses %s, want %s", focused, w.BlockID)
+	}
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		got, _ := os.ReadFile(mark)
+		if string(got) == "two words; $HOME" {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("the layer's command wrote %q, want the argument as given", got)
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	if err := c.CloseLayer(ctx, sess, layer); err != nil {
+		t.Fatal(err)
+	}
+	if ls, _ := floatingLayers(t, c, sess, w.WindowID); len(ls) != 0 {
+		t.Fatalf("floating layers %+v after the close, want none", ls)
+	}
+	if err := c.CloseLayer(ctx, sess, layer); err != nil {
+		t.Fatalf("a close of the gone layer: %v, want no error", err)
+	}
+}
+
+// Rex drops a layer whose only block's command exits with code 0. The
+// preview relies on it to go away when the Board is gone.
+func TestALayerClosesWhenItsCommandExits(t *testing.T) {
+	c, sess := newTestSession(t)
+	ctx := context.Background()
+	w, err := c.NewWindow(ctx, sess, "anchor", "", nil, []string{"sleep", "30"}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.NewLayer(ctx, sess, w.WindowID, [4]float64{0, 0, 1, 0.7}, "preview", []string{"sh", "-c", "sleep 1; exit 0"}); err != nil {
+		t.Fatal(err)
+	}
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		ls, _ := floatingLayers(t, c, sess, w.WindowID)
+		if len(ls) == 0 {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("floating layers %+v after the command exited, want none", ls)
+		}
+		time.Sleep(100 * time.Millisecond)
 	}
 }
