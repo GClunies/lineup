@@ -85,3 +85,15 @@ A Task whose usage is unknown counts in the Task columns of `lineup stats` and a
 ## PROD-WORKER-021: `lineup stats` gives the share of merged PRs that landed in one pass
 
 Each row of `lineup stats` and its total give the first-pass rate as a whole percent. The rate is the share of the PRs merged in that period whose build Task got no steer and had no CI debug, Responding, or second Working round. A row with no merged PR shows `-`. `--json` gives the count as `prs_first_pass` and the rate as `first_pass_rate`, from 0 to 1, or null with no merged PR.
+
+## PROD-WORKER-022: `lineup log` recaps the work of each day
+
+`lineup log` prints a block for each day of its window. Each block lists the build Tasks and the Leads that reached Done, the reviews that the user submitted, and each QA verdict. Each item names its Task ID and its outcome or verdict, and links its PR, else its Issue or its Project. Then the block counts the PRs merged and sums the tokens and the agent time, as `lineup stats` does. Done and archived Tasks count too.
+
+## PROD-WORKER-023: `lineup log` ends with the Tasks that need the user now
+
+After the last block, `lineup log` lists each Task that is in Needs you now, of every Kind. Each item names its Task ID, its flag and the flag's detail or else its Stage, its title, and its link. With no such Task, `lineup log` prints `Needs you: nothing.`
+
+## PROD-WORKER-024: `lineup log` takes the window and the periods of `lineup stats`
+
+With no flag, the window of `lineup log` is yesterday and today. `--since` and `--by` work as they do for `lineup stats`: `--by week` gives a block for each week from Monday, and `--by month` a block for each month. `--json` prints the same data. `lineup log` names how many Tasks it skipped because their usage is unknown, and `--json` gives the count as `usage_unknown`.

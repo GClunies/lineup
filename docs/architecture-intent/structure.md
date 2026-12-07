@@ -45,6 +45,6 @@ The Board reads its Issue rows from the Trackers itself. It reads Linear for the
 
 ## ARCH-CORE-008: Slow reads stay off the Scheduler loop
 
-One loop goroutine owns every Record and applies every Signal. The Effects of each Task run in their own lane, on a copy of the Record, and they hand each change back to the loop. GitHub polls, usage reads, and other slow reads run outside the loop and give their results to it. Only `lineup show`, `lineup ls --json`, and `lineup stats` read usage, and the Scheduler stores no usage.
+One loop goroutine owns every Record and applies every Signal. The Effects of each Task run in their own lane, on a copy of the Record, and they hand each change back to the loop. GitHub polls, usage reads, and other slow reads run outside the loop and give their results to it. Only `lineup show`, `lineup ls --json`, `lineup stats`, and `lineup log` read usage, and the Scheduler stores no usage.
 
 Because: A slow read inside the loop delays the Board and the hooks that run on each Orchestrator turn.
