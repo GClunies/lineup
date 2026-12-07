@@ -93,22 +93,6 @@ func TestNIntoAHiddenBacklogShowsItAndSelectsTheNewRow(t *testing.T) {
 	}
 }
 
-func TestNUnderAScopeShowsAllAndSelectsTheNewRow(t *testing.T) {
-	e, _ := captureEnv(t)
-	e.m = feed(e.m, boardMsg(fixture()))
-	e.press("right")
-	if h := ansi.Strip(e.m.header()); !strings.Contains(h, "scope: ") {
-		t.Fatalf("header %q, want a scope", h)
-	}
-	e.press("n", "Retry failed loads", "enter")
-	if h := ansi.Strip(e.m.header()); strings.Contains(h, "scope:") {
-		t.Fatalf("header %q, want the scope back at all", h)
-	}
-	if e.m.sel != "LOCAL-2" {
-		t.Fatalf("selection %q, want the new row LOCAL-2", e.m.sel)
-	}
-}
-
 func TestAFailedAddLeavesABacklogClosed(t *testing.T) {
 	e, _ := captureEnv(t)
 	e.m.opts.LocalIssues = ""

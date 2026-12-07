@@ -168,40 +168,12 @@ func TestDecidePrintsAFailedQACheck(t *testing.T) {
 	}
 }
 
-func TestEveryReasonHasAChoice(t *testing.T) {
-	v := scheduler.BoardView{}
-	for r := range choicesFor {
-		v.Tasks = append(v.Tasks, needing("T-"+string(r), r))
-	}
-	v.Tasks = append(v.Tasks, needing("T-unknown", "a reason added later"))
-	for _, task := range listDecisions(t, v).Tasks {
-		if len(task.Choices) == 0 {
-			t.Errorf("%s has no choice", task.ID)
-		}
-	}
-}
-
-// unflagged gives each user Stage its own list of choices, so each Stage in
-// Needs you with no flag must have one.
-func TestEachStageInNeedsYouWithNoFlagHasChoices(t *testing.T) {
-	for _, s := range lifecycle.Stages() {
-		in := false
-		for _, kind := range []lifecycle.Kind{lifecycle.KindBuild, lifecycle.KindReview, lifecycle.KindQA, lifecycle.KindLead} {
-			task := lifecycle.Task{Kind: kind, Stage: s}
-			in = in || kind.Has(s) && task.Group() == lifecycle.GroupNeedsYou
-		}
-		if _, ok := unflagged[s]; in != ok {
-			t.Errorf("%s: in Needs you with no flag %v, has choices %v", s, in, ok)
-		}
-	}
-}
-
 // PROD-PALETTE-009: a Lead in Project done offers Close the Lead, then Open
 // the tab.
 func TestALeadInProjectDoneOffersItsClose(t *testing.T) {
 	task := scheduler.TaskView{ID: "LEAD-1", Kind: lifecycle.KindLead, Stage: lifecycle.ProjectDone.String(), StageKey: lifecycle.ProjectDone.Key(), Live: true}
 	var got []string
-	for _, ch := range choicesOf(task) {
+	for _, ch := range scheduler.Choices(task) {
 		got = append(got, ch.ID+" "+ch.Title)
 	}
 	if want := []string{"close Close the Lead", "open Open the tab"}; !slices.Equal(got, want) {

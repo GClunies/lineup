@@ -65,7 +65,7 @@ func TestALeadsQuestionAboutAWorkerOffersTheWorkersTab(t *testing.T) {
 	lead.Kind, lead.Stage, lead.StageKey, lead.Live, lead.About = lifecycle.KindLead, "Running", "running", true, "ENG-7"
 	ids := func(t scheduler.TaskView) []string {
 		var out []string
-		for _, ch := range choicesOf(t) {
+		for _, ch := range scheduler.Choices(t) {
 			out = append(out, ch.ID+" "+ch.Title)
 		}
 		return out

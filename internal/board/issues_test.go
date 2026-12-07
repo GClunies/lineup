@@ -303,13 +303,13 @@ func TestJAndKMoveAcrossTaskAndIssueRows(t *testing.T) {
 	}
 }
 
-func TestSOnALinearIssueRowStartsItWithOneAdd(t *testing.T) {
+func TestShiftEnterOnALinearIssueRowStartsItWithOneAdd(t *testing.T) {
 	e, _ := mineEnv(t)
 	e.m.sel = "ENG-9"
-	if f := footerAt(e.m, 100); !strings.Contains(f, "s start") || !strings.Contains(f, "o open the Issue") {
+	if f := footerAt(e.m, 100); !strings.Contains(f, "shift+enter start") || !strings.Contains(f, "o open the Issue") {
 		t.Fatalf("footer %q, want the Issue row's keys", f)
 	}
-	e.press("s")
+	e.press("shift+enter")
 	if v := e.m.View().Content; !strings.Contains(v, "Which skill for ENG-9?") {
 		t.Fatalf("no skill picker on the work view:\n%s", v)
 	}
@@ -326,11 +326,11 @@ func TestSOnALinearIssueRowStartsItWithOneAdd(t *testing.T) {
 	}
 }
 
-func TestSOnALocalIssueRowWithNoRepoAsksAndWritesTheRepoBack(t *testing.T) {
+func TestShiftEnterOnALocalIssueRowWithNoRepoAsksAndWritesTheRepoBack(t *testing.T) {
 	e, store := mineEnv(t)
 	e.sched.errs["add"] = errors.New(noMapping + " for LOCAL-1: pass a repo")
 	e.m.sel = "LOCAL-1"
-	e.press("s", "enter")
+	e.press("shift+enter", "enter")
 	if v := e.m.View().Content; !strings.Contains(v, "Which Repo for LOCAL-1?") {
 		t.Fatalf("no Repo picker on the work view:\n%s", v)
 	}

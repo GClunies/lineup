@@ -34,15 +34,15 @@ type issueKind struct {
 // issueKinds is the one table of the Issue row Kinds.
 var issueKinds = map[string]issueKind{
 	scheduler.KindLinear: {
-		keys:    []hint{{"s", "start"}, {"space", "mark"}, {"f", "details"}, {"c", "status"}, {"o", "open the Issue"}},
+		keys:    []hint{{"shift+enter", "start"}, {"enter", "details"}, {"space", "mark"}, {"s", "status"}, {"o", "open the Issue"}},
 		tracker: Model.linearRow,
 	},
 	scheduler.KindLocal: {
-		keys:    []hint{{"s", "start"}, {"space", "mark"}, {"f", "details"}, {"c", "status"}, {"o", "edit the Issue"}, {"P", "promote to Linear"}},
+		keys:    []hint{{"shift+enter", "start"}, {"enter", "details"}, {"space", "mark"}, {"s", "status"}, {"o", "edit the Issue"}},
 		tracker: Model.localRow,
 	},
 	scheduler.KindGitHub: {
-		keys:    []hint{{"s", "start"}, {"space", "mark"}, {"f", "details"}, {"o", "open the Issue"}},
+		keys:    []hint{{"shift+enter", "start"}, {"enter", "details"}, {"space", "mark"}, {"o", "open the Issue"}},
 		tracker: Model.githubRow,
 	},
 }
@@ -231,7 +231,7 @@ func (m Model) showIssue(r issueRow) (tea.Model, tea.Cmd) {
 		head += " " + bad.Render(note) + "\n"
 	}
 	head += "\n"
-	m.detail, m.detailTask = true, ""
+	m.detail = true
 	m.detailGen++
 	m.vp.SetContent(head + dim.Render(" loading…"))
 	m.vp.GotoTop()
@@ -251,7 +251,7 @@ func (m Model) showIssue(r issueRow) (tea.Model, tea.Cmd) {
 	}
 }
 
-// statusList is the list that c opens on the Model's pick.
+// statusList is the list that s opens on the Model's pick.
 type statusList struct {
 	names []string
 	cur   int
@@ -294,8 +294,6 @@ func (m Model) openStatuses(msg statusesMsg) Model {
 func (m Model) statusKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	sl := &m.sl
 	switch msg.String() {
-	case "ctrl+c":
-		return m, tea.Quit
 	case "esc":
 		m.mode = modeNormal
 	case "j", "down", "ctrl+n":

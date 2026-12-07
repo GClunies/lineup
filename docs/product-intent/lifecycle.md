@@ -4,7 +4,7 @@ This document states the current intended experience for how a build Task moves 
 
 ## PROD-LIFE-001: One add starts a Task
 
-`lineup add <ISSUE>` adds a Task for an Issue and starts it in Working. `lineup add --repo <repo> "<text>"` does the same for an ad hoc Task, and `s` on an Issue row of the Board runs the same add. `--set key=value` sets a Task override before the Worker's first prompt. A Task exists only once its Worker starts, so lineup has no command that starts a Task later. An Issue that has not started is an Issue row, not a Task. The add runs in the background, and the Board shows the Task each time it changes Stage.
+`lineup add <ISSUE>` adds a Task for an Issue and starts it in Working. `lineup add --repo <repo> "<text>"` does the same for an ad hoc Task, and `shift+enter` on an Issue row of the Board runs the same add. `--set key=value` sets a Task override before the Worker's first prompt. A Task exists only once its Worker starts, so lineup has no command that starts a Task later. An Issue that has not started is an Issue row, not a Task. The add runs in the background, and the Board shows the Task each time it changes Stage.
 
 ## PROD-LIFE-002: The build Stages and their owners
 
@@ -32,7 +32,7 @@ The Task override `pr=false` is for work that ends without a pull request, for e
 
 ## PROD-LIFE-008: The user merges each PR
 
-lineup merges a PR only when the user asks, with `m` on the Board or with `lineup merge <task>`. The merge is open only to a Task in Ready to land. To merge each PR when its checks pass, the user turns on auto-merge in the forge, for example with `gh pr merge --auto` on GitHub.
+lineup merges a PR only when the user asks, with `shift+enter` and a yes on the Board, or with `lineup merge <task>`. The merge is open only to a Task in Ready to land. To merge each PR when its checks pass, the user turns on auto-merge in the forge, for example with `gh pr merge --auto` on GitHub.
 
 ## PROD-LIFE-009: lineup never changes the draft state of a PR
 
@@ -40,7 +40,7 @@ lineup never marks a PR as a draft or as ready for review. The Worker opens each
 
 ## PROD-LIFE-010: A build Task ends at a merge or at the user's close
 
-A build Task goes to Done in two ways. A merge marks it merged. The merge can be the user's `m` in Ready to land, or a merge outside lineup in any Stage, for example by GitHub auto-merge. The user's close marks it closed: `x` with a confirm, or `lineup close`, in any Stage. A close before Done also closes the tab of the Task and removes its worktree. No other event ends a build Task.
+A build Task goes to Done in two ways. A merge marks it merged. The merge can be the user's merge in Ready to land, or a merge outside lineup in any Stage, for example by GitHub auto-merge. The user's close marks it closed: `x` with a confirm, or `lineup close`, in any Stage. A close before Done also closes the tab of the Task and removes its worktree. No other event ends a build Task.
 
 ## PROD-LIFE-011: A closed PR flags the Task and keeps its work
 

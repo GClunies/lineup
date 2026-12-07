@@ -426,7 +426,7 @@ func TestTheFilterFindsARowInAHiddenSection(t *testing.T) {
 func TestTheHelpListsD(t *testing.T) {
 	e := groupEnv(t)
 	e.press("?")
-	if out := screen(e.m); !strings.Contains(out, "d        show or hide Done") {
+	if out := screen(e.m); !strings.Contains(out, "   d            show or hide Done") {
 		t.Fatalf("help lacks d:\n%s", out)
 	}
 }

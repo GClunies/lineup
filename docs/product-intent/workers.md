@@ -52,7 +52,7 @@ Each Worker tab holds a side pane to the right of the Worker, in the Task's own 
 
 ## PROD-WORKER-013: lineup shows what each Worker spent
 
-lineup shows what the Worker of each Task spent: input, output, cache write, and cache read tokens, with its subagents, and agent time. Agent time counts only the turns in which the Worker worked, so a wait for the user, CI, or a reviewer adds nothing. The detail pane (`f`) and `lineup show` print a `tokens` line and an `agent time` line, with large counts in three digits and `k` or `M`. `lineup ls --json` and `lineup show --json` give each Task a `usage` object. lineup shows usage that it cannot read as unknown, never as zero.
+lineup shows what the Worker of each Task spent: input, output, cache write, and cache read tokens, with its subagents, and agent time. Agent time counts only the turns in which the Worker worked, so a wait for the user, CI, or a reviewer adds nothing. `lineup show` prints a `tokens` line and an `agent time` line, with large counts in three digits and `k` or `M`. `lineup ls --json` and `lineup show --json` give each Task a `usage` object. lineup shows usage that it cannot read as unknown, never as zero.
 
 ## PROD-WORKER-014: The name of each Worker names its Task
 

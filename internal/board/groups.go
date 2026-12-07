@@ -200,7 +200,7 @@ func (m Model) projectPlacement(tasks placement) placement {
 		w           word
 		lead        bool
 	}
-	projects := m.scopeKeys(viewProject)
+	projects := m.rowProjects()
 	of := map[string]row{}
 	for _, t := range m.tasks {
 		of[t.ID] = row{t.ID, projects[t.ID], taskWord(t), t.Kind == lifecycle.KindLead}
@@ -233,6 +233,29 @@ func (m Model) projectPlacement(tasks placement) placement {
 		return cmp.Or(cmp.Compare(last(a == noProject), last(b == noProject)), cmp.Compare(needs[b], needs[a]), byName(a, b))
 	})
 	return p
+}
+
+// rowProjects maps the ID of each Task row and Issue row to the name of its
+// Project. A Task with no Project of its own takes the Project of its Linear
+// Issue, and a QA Task the Project of its build Task. A row with no Project
+// maps to "" (PROD-BOARD-029).
+func (m Model) rowProjects() map[string]string {
+	projects := map[string]string{}
+	names := m.mine.projectNames()
+	for _, t := range m.tasks {
+		project := cmp.Or(t.Project, names[t.ID])
+		// A QA Task's ID is QA- and its build Task's ID.
+		if build, ok := strings.CutPrefix(t.ID, "QA-"); ok && t.Kind == lifecycle.KindQA {
+			project = cmp.Or(project, names[build])
+		}
+		projects[t.ID] = project
+	}
+	for _, r := range m.issues {
+		if r.lin != nil && r.lin.Project != nil {
+			projects[r.ID] = r.lin.Project.Name
+		}
+	}
+	return projects
 }
 
 // last is 1 for true and 0 for false, so that a sort on it puts true last.

@@ -102,17 +102,16 @@ func TestAQATaskNeverToasts(t *testing.T) {
 	}
 }
 
-// On a QA row, m does nothing, o opens the PR, and enter, p, f, and x work
-// as on any Task (PROD-BOARD-012).
+// On a failed QA row, shift+enter opens the tab, o opens the PR, and enter,
+// p, and x work as on any Task (PROD-BOARD-012).
 func TestTheKeysOnAQARow(t *testing.T) {
 	for _, c := range []struct {
 		keys []string
 		op   string
 	}{
-		{[]string{"m"}, ""},
+		{[]string{"shift+enter"}, "open"},
 		{[]string{"enter"}, "open"},
 		{[]string{"p"}, "capture"},
-		{[]string{"f"}, "show"},
 		{[]string{"x", "y"}, "close"},
 	} {
 		f := &fakeClient{}
@@ -136,7 +135,7 @@ func TestTheKeysOnAQARow(t *testing.T) {
 	if !slices.Equal(opened, []string{qaPR}) {
 		t.Errorf("o opened %q, want the PR", opened)
 	}
-	if hints := footerAt(m, 200); strings.Contains(hints, "m merge") || !strings.Contains(hints, "o open the PR") {
-		t.Errorf("the hints must offer o and not m:\n%s", hints)
+	if hints := footerAt(m, 200); strings.Contains(hints, "merge") || !strings.Contains(hints, "o open the PR") {
+		t.Errorf("the hints must offer o and no merge:\n%s", hints)
 	}
 }

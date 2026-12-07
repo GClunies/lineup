@@ -41,7 +41,7 @@ func (m Model) mouseMsg(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
 	case m.mode != modeNormal:
 	case m.detail:
 		if left {
-			return m.boardKey(keyMsg("f"))
+			return m.boardKey(keyMsg("esc"))
 		}
 		var cmd tea.Cmd
 		m.vp, cmd = m.vp.Update(msg)
@@ -132,8 +132,6 @@ func (m Model) menuView() string {
 func (m Model) menuKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	k := msg.String()
 	switch k {
-	case "ctrl+c":
-		return m, tea.Quit
 	case "j", "down":
 		m.menu.cur = min(m.menu.cur+1, len(m.menu.items)-1)
 	case "k", "up":
@@ -164,7 +162,7 @@ func (m Model) choose(i int) (tea.Model, tea.Cmd) {
 	return t.(Model).withPromptMenu(), cmd
 }
 
-// withPromptMenu opens the y/n of a close, or the question of a start past a
+// withPromptMenu opens the y/n question, or the question of a start past a
 // threshold, as a menu when the user works by mouse (PROD-BOARD-014).
 func (m Model) withPromptMenu() Model {
 	if !m.mouse {
@@ -184,6 +182,8 @@ func keyMsg(k string) tea.KeyPressMsg {
 	switch k {
 	case "enter":
 		return tea.KeyPressMsg{Code: tea.KeyEnter}
+	case "shift+enter":
+		return tea.KeyPressMsg{Code: tea.KeyEnter, Mod: tea.ModShift}
 	case "esc":
 		return tea.KeyPressMsg{Code: tea.KeyEscape}
 	case "space":

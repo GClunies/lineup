@@ -66,8 +66,6 @@ func (m Model) filterKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m.typeRunes(msg)
 	}
 	switch msg.String() {
-	case "ctrl+c":
-		return m, tea.Quit
 	case "esc":
 		return m.clearFilter(), nil
 	case "enter":

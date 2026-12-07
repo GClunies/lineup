@@ -50,7 +50,7 @@ func (m Model) screen() string {
 	switch {
 	case len(m.menu.items) > 0:
 		body = m.menuView()
-	case m.mode == modeDests || m.mode == modePromote:
+	case m.mode == modeDests:
 		body = m.destList()
 	case m.mode == modeSkill:
 		body = m.skillPicker()
@@ -102,16 +102,12 @@ func windowStart(lines []string, h int) int {
 func windowAt(sel, n, h int) int { return max(min(sel-h/2, n-h), 0) }
 
 // header shows lineup, the name of the view, and the alerts at the left, and
-// the live state at the right (PROD-BOARD-001). While the view has a scope,
-// the scope follows the name of the view (PROD-BOARD-034). The live state
-// ends with the count of each kind that has a threshold, pink past the
-// threshold. A narrow header drops the other live items from the start, and
-// it always keeps the counts (PROD-BOARD-009).
+// the live state at the right (PROD-BOARD-001). The live state ends with the
+// count of each kind that has a threshold, pink past the threshold. A narrow
+// header drops the other live items from the start, and it always keeps the
+// counts (PROD-BOARD-009).
 func (m Model) header() string {
 	left := " " + bold.Render("lineup") + "   " + dim.Render(m.view.String())
-	if s := m.scope[m.view]; s != "" {
-		left += "   " + dim.Render("scope:") + " " + s
-	}
 	if m.board.ReviewsPaused {
 		left += "   " + bad.Render("reviews paused")
 	}
@@ -210,8 +206,6 @@ func (m Model) modeFooter() string {
 		s = dim.Render(" j/k move  enter set the status  esc cancel")
 	case modeFilter:
 		s = dim.Render(" type to filter by ID and title  up/down move  enter keep  esc clear")
-	case modePromote:
-		s = " promote " + bold.Render(m.box.promote) + " to Linear" + dim.Render("   type to filter  up/down move  enter promote  esc cancel")
 	case modeConfirm:
 		s = bad.Render(" " + m.pendingAsk + "? (y/n)")
 	case modeThreshold:
@@ -339,7 +333,7 @@ func hintBar(width int, hints []hint) string {
 
 // boardHints lists the keys for the selected Task, most useful first.
 func (m Model) boardHints() []hint {
-	tail := []hint{{"v", m.view.other().String()}, {"←/→", "scope"}, {"z", "agent"}, {"R", "refresh now"}, {"q", "quit"}, {"?", "all keys"}}
+	tail := []hint{{"v", m.view.other().String()}, {"R", "refresh now"}, {"ctrl+q", "quit"}, {"?", "all keys"}}
 	if m.query() != "" {
 		tail = append([]hint{{"esc", "clear the filter"}, {"n", "new Issue"}}, tail...)
 	} else {
@@ -349,7 +343,7 @@ func (m Model) boardHints() []hint {
 		}
 	}
 	if m.detail {
-		return []hint{{"f", "back"}, {"j/k", "scroll"}, {"?", "all keys"}}
+		return []hint{{"esc", "back"}, {"j/k", "scroll"}, {"?", "all keys"}}
 	}
 	hs := m.rowActions()
 	if len(hs) == 0 {
@@ -360,16 +354,20 @@ func (m Model) boardHints() []hint {
 
 // rowActions lists the keys that act on the selected row, most useful first.
 // The footer hints and the menu that a tap opens both show them. While Issue
-// rows are marked, s starts them from every row, and its hint comes first
-// (PROD-BOARD-031).
+// rows are marked, shift+enter starts them from every row, and its hint
+// comes first (PROD-BOARD-031).
 func (m Model) rowActions() []hint {
 	hs := m.ownActions()
 	if n := len(m.markedRows()); n > 0 {
-		hs = slices.DeleteFunc(hs, func(h hint) bool { return h.key == "s" })
-		hs = append([]hint{{"s", fmt.Sprintf("start %d marked", n)}}, hs...)
+		hs = slices.DeleteFunc(hs, func(h hint) bool { return h.key == "shift+enter" })
+		hs = append([]hint{{"shift+enter", fmt.Sprintf("start %d marked", n)}}, hs...)
 	}
 	return hs
 }
+
+// stepName is the Title of the choice as the footer and the y/n question
+// name it, as in merge the PR.
+func stepName(c scheduler.Choice) string { return strings.ToLower(c.Title[:1]) + c.Title[1:] }
 
 // ownActions lists the keys that act on the selected row itself.
 func (m Model) ownActions() []hint {
@@ -397,8 +395,8 @@ func (m Model) ownActions() []hint {
 		return nil
 	}
 	var hs []hint
-	if t.StageKey == lifecycle.ReadyToLand.Key() {
-		hs = append(hs, hint{"m", "merge"})
+	if ch, ok := scheduler.NextStep(t); ok {
+		hs = append(hs, hint{"shift+enter", stepName(ch)})
 	}
 	switch {
 	case t.Live:
@@ -412,7 +410,6 @@ func (m Model) ownActions() []hint {
 	case t.IssueURL != "":
 		hs = append(hs, hint{"o", "open the Issue"})
 	}
-	hs = append(hs, hint{"f", "details"})
 	if t.StageKey == lifecycle.Done.Key() && !t.Tab {
 		return append(hs, hint{"x", "archive"})
 	}
@@ -836,36 +833,35 @@ func ago(d time.Duration) string {
 const boardHelp = `
  lineup board keys
 
-   j k      move the selection
-   enter    focus the Task's tab in Rex, or restore its closed Worker
-            on a group heading: open or close the group
-            on "+ N more rows": show every row of the group
-   d        show or hide Done
-   v        switch between the Task view and the Project view
-   ← →      step the scope: all, then each Repo, or each Project in
-            the Project view
-   p        live preview of the Worker's screen
-   f        detail pane at full screen, and back; on an Issue row,
-            the Issue's description
-   m        merge the PR            (Ready to land)
-   x        close the Task, or its tab and worktree when it is Done,
-            or archive a Done Task with no tab, after y/n
-   s        start a Task from an Up next, Backlog, or Team Issue; pick
-            or type a skill, or just go
-   space    mark or unmark an Issue row; s then starts every marked
-            Issue with one skill pick; esc clears the marks
-   c        change the status of an Issue row: pick a Linear state of
-            its team, or a local status
-   o        open the PR or the Issue; a local Issue opens in $EDITOR
-   P        promote a local Issue: pick a Linear team or Project; lineup
-            creates the Issue there and cancels the local one
-   n        capture a new Issue in the Local Tracker; tab picks a
-            Linear team or Project instead
-   /        filter the rows by ID and title; enter keeps the filter,
-            esc clears it
-   R        refresh now: poll GitHub for every started Task
-   z        zoom the agent pane
-   ?        this help      q  quit
+ Move
+   j k          move the selection; down and up do the same
+   g G          go to the first row, or to the last row
+   /            filter the rows by ID and title; enter keeps the filter
+   esc          go back: clear the filter, then the marks, or leave the
+                description of an Issue
+
+ Act
+   enter        look: open the description of an Issue, focus the Task's
+                tab or restore its Worker, open or close a group
+   shift+enter  run the next step: start an Issue after the skill pick, or
+                the first choice of a Task that needs you; a choice that
+                changes something asks y/n first
+   x            close the Task, or archive a Done Task, after y/n
+   o            open the PR or the Issue; a local Issue opens in $EDITOR
+   n            capture a new Issue; tab picks a Linear team or Project
+   space        mark or unmark an Issue row; shift+enter then starts every
+                marked Issue with one skill pick
+   s            change the status of a Linear or local Issue
+
+ View
+   p            live preview of the Worker's screen
+   d            show or hide Done
+   v            switch between the Task view and the Project view
+
+ App
+   ?            this help
+   ctrl+q       quit
+   R            refresh now: poll GitHub for every started Task
 
    tap a row       a menu of its actions; tap one to run it
    tap a heading   open or close the group

@@ -185,10 +185,10 @@ func TestAnEmptyBacklogLabelPutsEveryGitHubIssueInUpNext(t *testing.T) {
 	}
 }
 
-func TestSOnAGitHubRowAddsAndStartsTheIssue(t *testing.T) {
+func TestShiftEnterOnAGitHubRowAddsAndStartsTheIssue(t *testing.T) {
 	e, _, _ := githubEnv(t)
 	e.m.sel = "octo/sandbox#12"
-	e.press("s", "enter")
+	e.press("shift+enter", "enter")
 	if got := e.sched.ops(); !slices.Equal(got, []string{"add"}) {
 		t.Fatalf("ops %v, want one add", got)
 	}
@@ -197,10 +197,10 @@ func TestSOnAGitHubRowAddsAndStartsTheIssue(t *testing.T) {
 	}
 }
 
-func TestFOnAGitHubRowShowsTheRenderedBody(t *testing.T) {
+func TestEnterOnAGitHubRowShowsTheRenderedBody(t *testing.T) {
 	e, _, _ := githubEnv(t)
 	e.m.sel = "octo/sandbox#11"
-	e.press("f")
+	e.press("enter")
 	out := ansi.Strip(e.m.vp.View())
 	for _, want := range []string{"octo/sandbox#11", "Drop old API keys", "octo/sandbox · no labels · octo, hubot", "blocked by #12", "Goal", "Drop the old API keys."} {
 		if !strings.Contains(out, want) {
@@ -212,12 +212,12 @@ func TestFOnAGitHubRowShowsTheRenderedBody(t *testing.T) {
 	}
 }
 
-func TestOOnAGitHubRowOpensTheIssueAndCDoesNothing(t *testing.T) {
+func TestOOnAGitHubRowOpensTheIssueAndSDoesNothing(t *testing.T) {
 	e, _, _ := githubEnv(t)
 	e.m.sel = "octo/sandbox#14"
-	e.press("c")
+	e.press("s")
 	if e.m.mode != modeNormal {
-		t.Fatalf("c opened mode %d", e.m.mode)
+		t.Fatalf("s opened mode %d", e.m.mode)
 	}
 	e.press("o")
 	if !slices.Equal(e.opened, []string{"https://github.com/octo/sandbox/issues/14"}) {

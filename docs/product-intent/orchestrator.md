@@ -27,7 +27,7 @@ The Orchestrator shapes the backlog in each Tracker that is on. It reads Issues,
 
 ## PROD-ORCH-007: Only the user's start or run starts a Task
 
-A plan starts no Task, in any Tracker. Only the user's start of an Issue, or the user's `lineup run` of a Project, starts one. The Orchestrator starts a Task or runs a Project only when the user asks for it. lineup moves each Issue through its lifecycle, and the Orchestrator never sets those statuses or labels. Its settings deny `linear issue start` and `linear issue pull-request`. To start work, the user presses `s` on an Issue row of the Board, runs a Project, or asks the Orchestrator.
+A plan starts no Task, in any Tracker. Only the user's start of an Issue, or the user's `lineup run` of a Project, starts one. The Orchestrator starts a Task or runs a Project only when the user asks for it. lineup moves each Issue through its lifecycle, and the Orchestrator never sets those statuses or labels. Its settings deny `linear issue start` and `linear issue pull-request`. To start work, the user presses `shift+enter` on an Issue row of the Board, runs a Project, or asks the Orchestrator.
 
 ## PROD-ORCH-008: The Orchestrator names the Destination before it writes an Issue
 

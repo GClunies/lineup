@@ -50,7 +50,7 @@ func TestATapOnATaskRowOpensItsActionsAndATapRunsOne(t *testing.T) {
 	if m.sel != "ENG-592" {
 		t.Fatalf("selection = %s, want the tapped row", m.sel)
 	}
-	for _, s := range []string{"go to the Worker", "preview", "details", "close", "back"} {
+	for _, s := range []string{"go to the Worker", "preview", "close", "back"} {
 		if !shows(m, s) {
 			t.Errorf("the menu has no %q:\n%s", s, ansi.Strip(m.View().Content))
 		}
@@ -193,7 +193,7 @@ func TestAStartPastAThresholdAsksByTapAfterTheMouse(t *testing.T) {
 	}{{"start anyway", true}, {"do not start", false}} {
 		e := startEnv(t)
 		e.sched.errs["add"] = &lifecycle.OverThresholdError{Kind: lifecycle.ThresholdBuild, Count: 5, Threshold: 5}
-		e.press("s")
+		e.press("shift+enter")
 		m, cmd := press(e.m, "enter")
 		m = run(wheel(m, tea.MouseWheelDown), cmd)
 		if !shows(m, "6 build Tasks, threshold 5. Start anyway?") || !shows(m, "start anyway") || !shows(m, "do not start") {
@@ -212,8 +212,8 @@ func TestAStartPastAThresholdAsksByTapAfterTheMouse(t *testing.T) {
 }
 
 func TestATapOnTheDetailPaneGoesBack(t *testing.T) {
-	m := newModel(&fakeClient{}, fixture())
-	m, _ = tap(t, m, "ENG-592")
+	e, _ := mineEnv(t)
+	m, _ := tap(t, e.m, "ENG-9")
 	m, cmd := tap(t, m, "details")
 	m = run(m, cmd)
 	if !m.detail {

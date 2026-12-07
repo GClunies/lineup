@@ -16,7 +16,7 @@ With `checks = "required"`, the default, the gating checks are the checks that t
 
 ## PROD-LAND-004: A failed optional check never starts CI debug
 
-A check that does not gate is optional. An optional check that failed is no gap, and it never starts CI debug. The Board note, the detail pane, and the `optional` field of `lineup ls --json` name it. The CI debug prompt names the gating checks that failed and the optional checks that failed. It tells the Worker to leave the optional checks.
+A check that does not gate is optional. An optional check that failed is no gap, and it never starts CI debug. The Board note, `lineup show`, and the `optional` field of `lineup ls --json` name it. The CI debug prompt names the gating checks that failed and the optional checks that failed. It tells the Worker to leave the optional checks.
 
 ## PROD-LAND-005: A PR with no checks waits only when its base branch has checks
 
@@ -64,4 +64,4 @@ A Task keeps the Landing bar and the review bot gate that it had at Intake. A ch
 
 ## PROD-LAND-016: The bar of a Task prints as a checklist
 
-After a poll measures the PR, the detail pane and `lineup show` print the Landing bar of the Task as a checklist. Each line is one item: `✓` for an item that the PR meets, and `✗` for a gap, for example `✗ 1 open thread (1 bot)`. A last line with `!` names the optional checks that failed. The list shows only what the bar holds, so it has no score line without a gate. A conflict and a draft show only when the PR has them.
+After a poll measures the PR, `lineup show` prints the Landing bar of the Task as a checklist. Each line is one item: `✓` for an item that the PR meets, and `✗` for a gap, for example `✗ 1 open thread (1 bot)`. A last line with `!` names the optional checks that failed. The list shows only what the bar holds, so it has no score line without a gate. A conflict and a draft show only when the PR has them.

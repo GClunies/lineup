@@ -100,17 +100,17 @@ func TestATaskThatHoldsATeamIssueLeavesNoTeamRow(t *testing.T) {
 }
 
 // lineup add starts the Task, and the start assigns the Issue to the user.
-func TestSOnATeamRowAddsItAsLinear(t *testing.T) {
+func TestShiftEnterOnATeamRowAddsItAsLinear(t *testing.T) {
 	e := teamEnv(t, teamIssue("PD-1", "backlog", 0))
 	e.m.sel = headingKey(groupTeam)
 	e.press("enter", "j")
 	if e.m.sel != "PD-1" {
 		t.Fatalf("selection %s, want PD-1", e.m.sel)
 	}
-	if f := footerAt(e.m, 100); !strings.Contains(f, "s start") {
+	if f := footerAt(e.m, 100); !strings.Contains(f, "shift+enter start") {
 		t.Fatalf("footer %q, want the Linear row's keys", f)
 	}
-	e.press("s")
+	e.press("shift+enter")
 	if v := e.m.View().Content; !strings.Contains(v, "Which skill for PD-1?") {
 		t.Fatalf("no skill picker:\n%s", v)
 	}
@@ -123,11 +123,11 @@ func TestSOnATeamRowAddsItAsLinear(t *testing.T) {
 	}
 }
 
-func TestCOnATeamRowAsksTheRowsWorkspace(t *testing.T) {
+func TestSOnATeamRowAsksTheRowsWorkspace(t *testing.T) {
 	e := teamEnv(t, teamIssue("PD-1", "backlog", 0))
 	e.m = openAll(e.m)
 	e.m.sel = "PD-1"
-	e.press("c")
+	e.press("s")
 	if got := e.api.statesFrom; !slices.Equal(got, []string{acme.ID}) {
 		t.Fatalf("TeamStates ran in the workspaces %q, want acme's", got)
 	}

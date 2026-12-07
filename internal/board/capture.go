@@ -19,9 +19,8 @@ import (
 	"github.com/gclunies/lineup/internal/linear"
 )
 
-// This file holds the capture box that n opens on the work view, the
-// Destination list that tab opens from it, and the Promote that P starts
-// from the same list.
+// This file holds the capture box that n opens on the work view, and the
+// Destination list that tab opens from it.
 
 const (
 	maxRecent = 5
@@ -82,13 +81,10 @@ type destRow struct {
 	tag string
 }
 
-// rows lists local when withLocal is set, then the recent Destinations, then
-// every other Linear Destination by workspace, team, and Project.
-func (ds destinations) rows(withLocal bool) []destRow {
-	var rows []destRow
-	if withLocal {
-		rows = append(rows, destRow{tag: "just me"})
-	}
+// rows lists local, then the recent Destinations, then every other Linear
+// Destination by workspace, team, and Project.
+func (ds destinations) rows() []destRow {
+	rows := []destRow{{tag: "just me"}}
 	seen := map[string]bool{}
 	for _, d := range ds.recent {
 		rows = append(rows, destRow{to: d, tag: "recent"})
@@ -120,11 +116,10 @@ func (ds destinations) failures() []string {
 
 // captureBox is the capture box and the filter of its Destination list.
 type captureBox struct {
-	title   textinput.Model
-	to      destination
-	filter  textinput.Model
-	cur     int
-	promote string // the local Issue that P promotes
+	title  textinput.Model
+	to     destination
+	filter textinput.Model
+	cur    int
 }
 
 func newCaptureBox() captureBox {
@@ -158,12 +153,6 @@ type (
 		to  destination
 		err error
 	}
-	promotedMsg struct {
-		local, id string
-		to        destination
-		createErr error // the Linear Issue does not exist
-		writeErr  error // the Linear Issue exists, and the local file did not change
-	}
 )
 
 // openBox opens the capture box. The Destination is local each time.
@@ -176,14 +165,12 @@ func (m Model) openBox() (tea.Model, tea.Cmd) {
 
 func (m Model) boxKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	switch msg.String() {
-	case "ctrl+c":
-		return m, tea.Quit
 	case "esc":
 		m.mode = modeNormal
 		m.box.title.Blur()
 		return m, nil
 	case "tab":
-		return m.openDests(modeDests)
+		return m.openDests()
 	case "enter":
 		title := strings.TrimSpace(m.box.title.Value())
 		m.mode = modeNormal
@@ -198,16 +185,9 @@ func (m Model) boxKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	return m, cmd
 }
 
-// openPromote opens the Destination list for the local Issue id.
-func (m Model) openPromote(id string) (tea.Model, tea.Cmd) {
-	m.box.promote = id
-	m2, cmd := m.openDests(modePromote)
-	return m2, tea.Batch(cmd, m.readRecent())
-}
-
-// openDests opens the Destination list in mode, modeDests or modePromote.
-func (m Model) openDests(mode mode) (Model, tea.Cmd) {
-	m.mode = mode
+// openDests opens the Destination list.
+func (m Model) openDests() (Model, tea.Cmd) {
+	m.mode = modeDests
 	m.box.filter.SetValue("")
 	m.box.cur = 0
 	cmd := m.box.filter.Focus()
@@ -220,7 +200,7 @@ func (m Model) openDests(mode mode) (Model, tea.Cmd) {
 
 // visibleDests lists the Destination rows that match the filter, best match first.
 func (m Model) visibleDests() []destRow {
-	rows := m.dests.rows(m.mode == modeDests)
+	rows := m.dests.rows()
 	labels := make([]string, len(rows))
 	for i, r := range rows {
 		labels[i] = r.to.label()
@@ -233,18 +213,12 @@ func (m Model) visibleDests() []destRow {
 }
 
 // destKey handles the keys of the Destination list. The list goes back to
-// the capture box, or for a Promote to the work view.
+// the capture box.
 func (m Model) destKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	vis := m.visibleDests()
-	back := modeBox
-	if m.mode == modePromote {
-		back = modeNormal
-	}
 	switch msg.String() {
-	case "ctrl+c":
-		return m, tea.Quit
 	case "esc":
-		m.mode = back
+		m.mode = modeBox
 		m.box.filter.Blur()
 	case "down", "ctrl+n":
 		m.box.cur = max(min(m.box.cur+1, len(vis)-1), 0)
@@ -254,14 +228,9 @@ func (m Model) destKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		if m.box.cur >= len(vis) {
 			return m, nil
 		}
-		to := vis[m.box.cur].to
-		promoting := m.mode == modePromote
-		m.mode = back
+		m.mode = modeBox
 		m.box.filter.Blur()
-		if promoting {
-			return m, m.promote(m.box.promote, to)
-		}
-		m.box.to = to
+		m.box.to = vis[m.box.cur].to
 	default:
 		var cmd tea.Cmd
 		m.box.filter, cmd = m.box.filter.Update(msg)
@@ -371,28 +340,6 @@ func (m Model) addIssue(title string, to destination) tea.Cmd {
 	}
 }
 
-// promote creates a Linear Issue at the Destination from the local Issue id,
-// then cancels the local Issue. It reads the file again, so an edit since
-// the last list goes to Linear.
-func (m Model) promote(id string, to destination) tea.Cmd {
-	store := m.localStore()
-	api := m.lin.api(linear.Workspace{ID: to.Workspace, Name: to.WorkspaceName})
-	return func() tea.Msg {
-		is, err := store.Get(id)
-		if err != nil {
-			return promotedMsg{local: id, to: to, createErr: err}
-		}
-		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-		defer cancel()
-		n := linear.NewIssue{TeamID: to.TeamID, ProjectID: to.ProjectID, Title: is.Title, Description: is.Body, AssignToMe: true}
-		created, err := api.Create(ctx, n)
-		if err != nil {
-			return promotedMsg{local: id, to: to, createErr: err}
-		}
-		return promotedMsg{local: id, id: created.Identifier, to: to, writeErr: store.Promote(id, created.Identifier)}
-	}
-}
-
 // boxMsg handles the messages of the capture box. ok is false for any other message.
 func (m Model) boxMsg(msg tea.Msg) (Model, tea.Cmd, bool) {
 	ds := &m.dests
@@ -429,25 +376,12 @@ func (m Model) boxMsg(msg tea.Msg) (Model, tea.Cmd, bool) {
 		}
 		m.setStatus("added "+msg.id, false)
 		if msg.to.local() {
-			// A new local Issue is in the backlog, and it has no Repo and no
-			// Project, so no scope holds it (PROD-BOARD-034).
+			// A new local Issue is in the backlog, and it has no Project
+			// (PROD-BOARD-005).
 			m.lay = m.lay.withClosed(groupBacklog, false).withHidden(groupBacklog, false)
 			m.proj = m.proj.withClosed(noProject, false)
-			m.scope[m.view] = ""
 			m.want = msg.id
 			return m, m.loadMine(), true
-		}
-		ds.recent = pushRecent(ds.recent, msg.to)
-		return m, tea.Batch(m.loadMine(), m.saveRecent(msg.to)), true
-	case promotedMsg:
-		switch {
-		case msg.createErr != nil:
-			m.setStatus("promote "+msg.local+" to "+msg.to.label()+": "+msg.createErr.Error(), true)
-			return m, nil, true
-		case msg.writeErr != nil:
-			m.setStatus("created "+msg.id+", but "+msg.local+" did not change: "+msg.writeErr.Error(), true)
-		default:
-			m.setStatus("promoted "+msg.local+" to "+msg.id, false)
 		}
 		ds.recent = pushRecent(ds.recent, msg.to)
 		return m, tea.Batch(m.loadMine(), m.saveRecent(msg.to)), true
