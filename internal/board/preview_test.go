@@ -14,14 +14,196 @@ import (
 	"testing"
 	"time"
 
+	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/gclunies/lineup/internal/lifecycle"
 	"github.com/gclunies/lineup/internal/scheduler"
 )
 
 // This file checks the preview: the keys that open, move, and close it, the
 // Rex layer that shows it, and the viewer that paints the Worker's screen in
 // the layer (PROD-BOARD-038).
+
+// fakePreview records each Want and counts the Syncs. Sync fails with err.
+type fakePreview struct {
+	wants []string
+	syncs int
+	err   error
+}
+
+func (f *fakePreview) Want(task string) { f.wants = append(f.wants, task) }
+func (f *fakePreview) Sync() error      { f.syncs++; return f.err }
+
+// previewModel is the fixture Board in Rex, on ENG-588 in Needs you.
+func previewModel() (Model, *fakePreview) {
+	fp := &fakePreview{}
+	m := newModel(&fakeClient{}, fixture())
+	m.opts.Preview = fp
+	return m, fp
+}
+
+// pressRun presses the keys, and runs each command that a key returns.
+func pressRun(m Model, keys ...string) Model {
+	for _, k := range keys {
+		var cmd tea.Cmd
+		m, cmd = press(m, k)
+		m = run(m, cmd)
+	}
+	return m
+}
+
+// p on a Task row with a live Worker opens the preview of that Worker, and
+// the footer then offers to close it (PROD-BOARD-038).
+func TestPOpensThePreviewOfTheRowsWorker(t *testing.T) {
+	m, fp := previewModel()
+	if f := footerAt(m, 200); !strings.Contains(f, "p preview") {
+		t.Fatalf("footer %q, want p preview", f)
+	}
+	m = pressRun(m, "p")
+	if !slices.Equal(fp.wants, []string{"ENG-588"}) || fp.syncs != 1 {
+		t.Fatalf("wants %q and %d syncs, want ENG-588 and one sync", fp.wants, fp.syncs)
+	}
+	if f := footerAt(m, 200); !strings.Contains(f, "p close the preview") || !strings.Contains(f, "esc close the preview") {
+		t.Fatalf("footer %q, want p and esc close the preview", f)
+	}
+	if m.status != "" {
+		t.Fatalf("status %q, want none", m.status)
+	}
+}
+
+// While the preview is open, each move to another Task row shows that row's
+// Worker in the same layer: no close comes between. A heading keeps the last
+// Task (PROD-BOARD-038).
+func TestAMoveShowsTheNextTaskInTheSamePreview(t *testing.T) {
+	m, fp := previewModel()
+	m = pressRun(m, "p", "j")
+	if !slices.Equal(fp.wants, []string{"ENG-588", "ENG-590"}) {
+		t.Fatalf("p then j: wants %q, want ENG-588 then ENG-590", fp.wants)
+	}
+	m = pressRun(m, "j")
+	if _, onHeading := headingName(m.sel); !onHeading || len(fp.wants) != 2 {
+		t.Fatalf("j onto %s: wants %q, want the heading and no new want", m.sel, fp.wants)
+	}
+	m = pressRun(m, "j")
+	if m.sel != "ENG-601" || fp.wants[len(fp.wants)-1] != "ENG-601" {
+		t.Fatalf("j onto %s: wants %q, want ENG-601 last", m.sel, fp.wants)
+	}
+	m, cmd := tap(t, m, "ENG-571")
+	m = run(m, cmd)
+	if fp.wants[len(fp.wants)-1] != "ENG-571" {
+		t.Fatalf("a tap on ENG-571: wants %q, want ENG-571 last", fp.wants)
+	}
+	if slices.Contains(fp.wants, "") {
+		t.Fatalf("wants %q, want no close while the preview follows the selection", fp.wants)
+	}
+}
+
+// The rows keep the whole width while the preview is open, so a tap at the
+// right end of a row selects it, and the preview follows (PROD-BOARD-038).
+func TestATapAtTheRightEndOfARowSelectsItWhileThePreviewIsOpen(t *testing.T) {
+	m, fp := previewModel()
+	m = pressRun(m, "p")
+	m, cmd := tapAt(m, m.width-2, lineWith(t, m, "ENG-592"))
+	m = run(m, cmd)
+	if m.sel != "ENG-592" || fp.wants[len(fp.wants)-1] != "ENG-592" {
+		t.Fatalf("selection %s and wants %q, want ENG-592 for both", m.sel, fp.wants)
+	}
+}
+
+// p again, or esc, closes the preview. esc closes it before it clears the
+// filter, and the next esc clears the filter (PROD-BOARD-038, PROD-BOARD-031).
+func TestPOrEscClosesThePreview(t *testing.T) {
+	m, fp := previewModel()
+	m = pressRun(m, "p", "p")
+	if !slices.Equal(fp.wants, []string{"ENG-588", ""}) {
+		t.Fatalf("p p: wants %q, want ENG-588 then none", fp.wants)
+	}
+	if f := footerAt(m, 200); !strings.Contains(f, "p preview") || strings.Contains(f, "close the preview") {
+		t.Fatalf("footer %q after the close, want p preview", f)
+	}
+
+	m, fp = previewModel()
+	m = pressRun(m, "/", "F", "i", "x", "enter", "p", "esc")
+	if fp.wants[len(fp.wants)-1] != "" {
+		t.Fatalf("esc: wants %q, want the close last", fp.wants)
+	}
+	if m.query() != "Fix" || !shows(m, "/ Fix") {
+		t.Fatalf("esc cleared the filter %q with the preview open, want it kept:\n%s", m.query(), screen(m))
+	}
+	n := len(fp.wants)
+	m = pressRun(m, "esc")
+	if m.query() != "" || len(fp.wants) != n {
+		t.Fatalf("the second esc: filter %q, wants %q, want the filter cleared and no want", m.query(), fp.wants)
+	}
+}
+
+// p on a Task row with no live Worker opens no preview, and the status line
+// says why. Outside Rex, p opens none and says that the preview needs Rex
+// (PROD-BOARD-038).
+func TestPWithNoWorkerOrNoRexOpensNoPreview(t *testing.T) {
+	gone := tv("ENG-701", lifecycle.Working, "data", "Gone Worker", "", time.Minute)
+	gone.Live = false
+	fp := &fakePreview{}
+	m := newModel(&fakeClient{}, scheduler.BoardView{Thresholds: builds(1, 5), Tasks: []scheduler.TaskView{gone}})
+	m.opts.Preview = fp
+	m.sel = "ENG-701"
+	if f := footerAt(m, 200); strings.Contains(f, "preview") {
+		t.Fatalf("footer %q, want no preview on a row with no live Worker", f)
+	}
+	m = pressRun(m, "p")
+	if len(fp.wants) != 0 || !strings.Contains(screen(m), "ENG-701 has no live Worker to preview") {
+		t.Fatalf("wants %q, screen:\n%s\nwant no want and the reason", fp.wants, screen(m))
+	}
+
+	m = newModel(&fakeClient{}, fixture())
+	m = pressRun(m, "p")
+	if !strings.Contains(screen(m), "the preview needs Rex") {
+		t.Fatalf("p outside Rex:\n%s\nwant the preview needs Rex", screen(m))
+	}
+}
+
+// A move onto a Task row with no live Worker shows that row in the open
+// preview, and the footer still offers to close it (PROD-BOARD-038).
+func TestTheOpenPreviewFollowsOntoARowWithNoWorker(t *testing.T) {
+	gone := tv("ENG-701", lifecycle.Working, "data", "Gone Worker", "", time.Minute)
+	gone.Live = false
+	fp := &fakePreview{}
+	m := newModel(&fakeClient{}, scheduler.BoardView{Thresholds: builds(2, 5), Tasks: []scheduler.TaskView{tv("ENG-601", lifecycle.Working, "data", "Drop legacy views", "", 0), gone}})
+	m.opts.Preview = fp
+	m.sel = "ENG-601"
+	m = pressRun(m, "p", "j")
+	if m.sel != "ENG-701" || !slices.Equal(fp.wants, []string{"ENG-601", "ENG-701"}) {
+		t.Fatalf("selection %s, wants %q, want ENG-701 shown in the preview", m.sel, fp.wants)
+	}
+	if f := footerAt(m, 200); !strings.Contains(f, "p close the preview") {
+		t.Fatalf("footer %q, want p close the preview", f)
+	}
+}
+
+// A preview that fails to open or move closes, and the status line names
+// the error (PROD-BOARD-038).
+func TestAFailedPreviewClosesAndSaysWhy(t *testing.T) {
+	m, fp := previewModel()
+	fp.err = errors.New("rex is down")
+	m = pressRun(m, "p")
+	if !strings.Contains(screen(m), "preview: rex is down") || !slices.Equal(fp.wants, []string{"ENG-588", ""}) {
+		t.Fatalf("wants %q, screen:\n%s\nwant the close and the error", fp.wants, screen(m))
+	}
+	if f := footerAt(m, 200); strings.Contains(f, "close the preview") {
+		t.Fatalf("footer %q, want the preview closed", f)
+	}
+}
+
+// The help names what p and esc do with the preview (PROD-BOARD-037).
+func TestTheHelpNamesThePreview(t *testing.T) {
+	m, _ := previewModel()
+	m, _ = press(m, "?")
+	v := screen(m)
+	if !strings.Contains(v, "p            open or close the live preview of the Worker's screen") || !strings.Contains(v, "esc          go back: close the preview") {
+		t.Fatalf("the help does not name the preview:\n%s", v)
+	}
+}
 
 // fakeLayers is a Rex that records each call that changed a layer. The
 // Board's block is in session:1 and window:2. While gate is set, NewLayer

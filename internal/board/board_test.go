@@ -29,10 +29,9 @@ type fakeClient struct {
 	calls []scheduler.Request
 	// errs is the error of the next call of an op, by the op, or by the op
 	// and the Issue, as in "add ENG-9".
-	errs    map[string]error
-	capture string
-	review  scheduler.ReviewResult // the answer to each review op
-	open    scheduler.OpenResult   // the answer to each open op
+	errs   map[string]error
+	review scheduler.ReviewResult // the answer to each review op
+	open   scheduler.OpenResult   // the answer to each open op
 }
 
 func (f *fakeClient) Do(req scheduler.Request, out any) error {
@@ -46,8 +45,6 @@ func (f *fakeClient) Do(req scheduler.Request, out any) error {
 		}
 	}
 	switch req.Op {
-	case "capture":
-		*(out.(*string)) = f.capture
 	case "review":
 		*(out.(*scheduler.ReviewResult)) = f.review
 	case "open":
@@ -421,26 +418,6 @@ func TestTheHeaderNamesTheViewAndADigitDoesNothing(t *testing.T) {
 		if cmd != nil || m.View().Content != before {
 			t.Fatalf("%s changed the screen or ran a command:\n%s", k, m.View().Content)
 		}
-	}
-}
-
-func TestPreviewRefreshes(t *testing.T) {
-	f := &fakeClient{capture: "worker screen"}
-	m := newModel(f, fixture())
-	m, cmd := press(m, "p")
-	m = run(m, cmd)
-	if !strings.Contains(m.View().Content, "worker screen") {
-		t.Fatal("preview missing")
-	}
-	if _, cmd := m.Update(captureTick(m.previewGen)); cmd == nil {
-		t.Fatal("tick must refetch")
-	}
-	if _, cmd := m.Update(captureTick(m.previewGen - 1)); cmd != nil {
-		t.Fatal("stale tick must stop")
-	}
-	m, _ = press(m, "p")
-	if _, cmd := m.Update(captureTick(m.previewGen)); cmd != nil {
-		t.Fatal("tick after close must stop")
 	}
 }
 

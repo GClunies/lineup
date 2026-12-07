@@ -644,7 +644,27 @@ func runBoard(args []string) error {
 	opts := boardOptions(configPath())
 	opts.Notify = func(text string) { board.Toast(os.Stdout, text) }
 	opts.Status = func(n int) { board.Status(os.Stdout, n) }
+	var err error
+	if opts.Preview, err = boardPreview(); err != nil {
+		return err
+	}
 	return board.Run(socketPath(), filepath.Join(stateDir(), "board.json"), opts)
+}
+
+// boardPreview is the preview layer of the Board in its Rex block, or nil
+// outside Rex. The layer runs lineup preview on a file in the state
+// directory, with the Board's process ID (ARCH-REX-014).
+func boardPreview() (board.Preview, error) {
+	block := os.Getenv("REX_BLOCK")
+	if block == "" {
+		return nil, nil
+	}
+	self, err := os.Executable()
+	if err != nil {
+		return nil, err
+	}
+	file := filepath.Join(stateDir(), "preview")
+	return board.NewPreview(&rex.Client{}, block, file, []string{self, "preview", file, strconv.Itoa(os.Getpid())}), nil
 }
 
 // runPreview is the viewer in the Board's preview layer. It paints the

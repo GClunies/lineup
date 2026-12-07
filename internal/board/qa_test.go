@@ -111,7 +111,7 @@ func TestTheKeysOnAQARow(t *testing.T) {
 	}{
 		{[]string{"shift+enter"}, "open"},
 		{[]string{"enter"}, "open"},
-		{[]string{"p"}, "capture"},
+		{[]string{"p"}, ""},
 		{[]string{"x", "y"}, "close"},
 	} {
 		f := &fakeClient{}
@@ -125,8 +125,14 @@ func TestTheKeysOnAQARow(t *testing.T) {
 			t.Errorf("%q on a QA row: ops %v, want %q", c.keys, got, c.op)
 		}
 	}
+	fp := &fakePreview{}
+	m := newModel(&fakeClient{}, scheduler.BoardView{Thresholds: builds(0, 5), Tasks: []scheduler.TaskView{qtv(lifecycle.QAFailed, "")}})
+	m.opts.Preview, m.sel = fp, "QA-ENG-12"
+	if press(m, "p"); !slices.Equal(fp.wants, []string{"QA-ENG-12"}) {
+		t.Errorf("p on a QA row wants %q, want its preview", fp.wants)
+	}
 	var opened []string
-	m := New(scheduler.BoardView{Thresholds: builds(0, 5), Tasks: []scheduler.TaskView{qtv(lifecycle.QAFailed, "")}},
+	m = New(scheduler.BoardView{Thresholds: builds(0, 5), Tasks: []scheduler.TaskView{qtv(lifecycle.QAFailed, "")}},
 		Options{Client: &fakeClient{}, Open: func(u string) error { opened = append(opened, u); return nil }})
 	m.sel = "QA-ENG-12"
 	if _, cmd := press(m, "o"); cmd != nil {

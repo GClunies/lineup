@@ -64,7 +64,7 @@ func (m Model) screen() string {
 		if l := m.filterLine(); l != "" {
 			top, h = []string{l}, max(h-1, 1)
 		}
-		body = m.taskBody(h)
+		body = m.rows(m.width, h)
 	}
 	lines := strings.Split(body, "\n")
 	if len(lines) > h && !m.detail {
@@ -335,12 +335,17 @@ func hintBar(width int, hints []hint) string {
 func (m Model) boardHints() []hint {
 	tail := []hint{{"v", m.view.other().String()}, {"R", "refresh now"}, {"ctrl+q", "quit"}, {"?", "all keys"}}
 	if m.query() != "" {
-		tail = append([]hint{{"esc", "clear the filter"}, {"n", "new Issue"}}, tail...)
+		tail = append([]hint{{"n", "new Issue"}}, tail...)
 	} else {
 		tail = append([]hint{{"n", "new Issue"}, {"/", "filter"}}, tail...)
-		if len(m.markedRows()) > 0 {
-			tail = append([]hint{{"esc", "clear marks"}}, tail...)
-		}
+	}
+	switch {
+	case m.preview != "":
+		tail = append([]hint{{"esc", "close the preview"}}, tail...)
+	case m.query() != "":
+		tail = append([]hint{{"esc", "clear the filter"}}, tail...)
+	case len(m.markedRows()) > 0:
+		tail = append([]hint{{"esc", "clear marks"}}, tail...)
 	}
 	if m.detail {
 		return []hint{{"esc", "back"}, {"j/k", "scroll"}, {"?", "all keys"}}
@@ -400,9 +405,15 @@ func (m Model) ownActions() []hint {
 	}
 	switch {
 	case t.Live:
-		hs = append(hs, hint{"enter", "go to the Worker"}, hint{"p", "preview"})
+		hs = append(hs, hint{"enter", "go to the Worker"})
 	case restorable(t):
 		hs = append(hs, hint{"enter", "restore the Worker"})
+	}
+	switch {
+	case m.preview != "":
+		hs = append(hs, hint{"p", "close the preview"})
+	case t.Live:
+		hs = append(hs, hint{"p", "preview"})
 	}
 	switch {
 	case t.PRURL != "":
@@ -414,29 +425,6 @@ func (m Model) ownActions() []hint {
 		return append(hs, hint{"x", "archive"})
 	}
 	return append(hs, hint{"x", "close"})
-}
-
-// taskBody is the Task rows, and the Worker's screen beside them while the
-// preview is on. h is the height of the body.
-func (m Model) taskBody(h int) string {
-	if !m.preview {
-		return m.rows(m.width, h)
-	}
-	lw := m.width * 55 / 100
-	return lipgloss.JoinHorizontal(lipgloss.Top, m.rows(lw, h), m.previewPane(m.width-lw, h))
-}
-
-func (m Model) previewPane(w, h int) string {
-	lines := strings.Split(strings.TrimRight(m.previewTxt, "\n"), "\n")
-	if len(lines) > h {
-		lines = lines[len(lines)-h:]
-	}
-	for i, l := range lines {
-		lines[i] = ansi.Truncate(l, max(w-3, 1), "")
-	}
-	return lipgloss.NewStyle().Width(max(w-1, 1)).Height(h).BorderLeft(true).
-		BorderStyle(lipgloss.NormalBorder()).BorderForeground(teal).
-		Render(strings.Join(lines, "\n"))
 }
 
 func (m Model) rows(w, h int) string {
@@ -837,8 +825,8 @@ const boardHelp = `
    j k          move the selection; down and up do the same
    g G          go to the first row, or to the last row
    /            filter the rows by ID and title; enter keeps the filter
-   esc          go back: clear the filter, then the marks, or leave the
-                description of an Issue
+   esc          go back: close the preview, clear the filter, then the
+                marks, or leave the description of an Issue
 
  Act
    enter        look: open the description of an Issue, focus the Task's
@@ -854,7 +842,7 @@ const boardHelp = `
    s            change the status of a Linear or local Issue
 
  View
-   p            live preview of the Worker's screen
+   p            open or close the live preview of the Worker's screen
    d            show or hide Done
    v            switch between the Task view and the Project view
 
