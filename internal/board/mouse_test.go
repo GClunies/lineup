@@ -50,7 +50,7 @@ func TestATapOnATaskRowOpensItsActionsAndATapRunsOne(t *testing.T) {
 	if m.sel != "ENG-592" {
 		t.Fatalf("selection = %s, want the tapped row", m.sel)
 	}
-	for _, s := range []string{"go to the Worker", "preview", "details", "close", "back"} {
+	for _, s := range []string{"go to the Worker", "preview", "close", "back"} {
 		if !shows(m, s) {
 			t.Errorf("the menu has no %q:\n%s", s, ansi.Strip(m.View().Content))
 		}
@@ -212,8 +212,8 @@ func TestAStartPastAThresholdAsksByTapAfterTheMouse(t *testing.T) {
 }
 
 func TestATapOnTheDetailPaneGoesBack(t *testing.T) {
-	m := newModel(&fakeClient{}, fixture())
-	m, _ = tap(t, m, "ENG-592")
+	e, _ := mineEnv(t)
+	m, _ := tap(t, e.m, "ENG-9")
 	m, cmd := tap(t, m, "details")
 	m = run(m, cmd)
 	if !m.detail {

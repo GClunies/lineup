@@ -48,8 +48,6 @@ func (f *fakeClient) Do(req scheduler.Request, out any) error {
 	switch req.Op {
 	case "capture":
 		*(out.(*string)) = f.capture
-	case "show":
-		*(out.(*scheduler.TaskDetail)) = scheduler.TaskDetail{TaskView: scheduler.TaskView{ID: req.Task, Stage: "Working"}, Branch: "b"}
 	case "review":
 		*(out.(*scheduler.ReviewResult)) = f.review
 	case "open":
@@ -446,28 +444,13 @@ func TestPreviewRefreshes(t *testing.T) {
 	}
 }
 
-func TestEventsDetailForOtherTasks(t *testing.T) {
-	f := &fakeClient{}
-	m := newModel(f, fixture())
-	m.sel = "WEB-12"
-	m, cmd := press(m, "f")
-	m = run(m, cmd)
-	if got := f.ops(); !slices.Equal(got, []string{"show"}) || !strings.Contains(m.View().Content, "WEB-12") {
-		t.Fatalf("ops = %v", got)
-	}
-	m, _ = press(m, "f")
-	if m.detail {
-		t.Fatal("f toggles back")
-	}
-}
-
 // The detail pane cuts a line wider than the screen at its edge, and the
 // keys that move sideways do nothing there.
 func TestTheDetailPaneCutsALongLineAndDoesNotScrollSideways(t *testing.T) {
-	m := newModel(&fakeClient{}, fixture())
-	m.sel = "WEB-12"
-	m, _ = press(m, "f")
-	m = feed(m, detailMsg{gen: m.detailGen, text: "start " + strings.Repeat("x", 200) + " end"})
+	e, _ := mineEnv(t)
+	e.m.sel = "ENG-9"
+	e.press("f")
+	m := feed(e.m, detailMsg{gen: e.m.detailGen, text: "start " + strings.Repeat("x", 200) + " end"})
 	before := ansi.Strip(m.View().Content)
 	if !strings.Contains(before, "start x") || strings.Contains(before, "end") {
 		t.Fatalf("the detail pane does not cut the long line:\n%s", before)
@@ -488,16 +471,6 @@ func TestRPollsNow(t *testing.T) {
 	}
 	if l := footerAt(m, 100); !strings.Contains(l, "refresh ok") {
 		t.Fatalf("status line = %q", l)
-	}
-}
-
-func TestZoomHook(t *testing.T) {
-	n := 0
-	m := newModel(&fakeClient{}, fixture())
-	m.opts.Zoom = func() { n++ }
-	press(m, "z")
-	if n != 1 {
-		t.Fatal("zoom hook")
 	}
 }
 
@@ -629,7 +602,7 @@ func TestFooterShowsTheKeysForTheSelection(t *testing.T) {
 	}{
 		{"ENG-700", []string{"m merge"}, []string{"s start"}},
 		{"ENG-601", []string{"x close"}, []string{"s start", "m merge"}},
-		{"ENG-560", []string{"f details"}, []string{"x close", "s start"}},
+		{"ENG-560", []string{"x archive"}, []string{"x close", "s start"}},
 	}
 	for _, c := range cases {
 		m.sel = c.sel
@@ -1097,32 +1070,6 @@ func TestOneSlotToastForSeveralDoneTasks(t *testing.T) {
 		"3 slots free, next ENG-611: Title of ENG-611",
 	}; !slices.Equal(toasts, want) {
 		t.Fatalf("toasts %q, want %q", toasts, want)
-	}
-}
-
-func TestTheDetailPaneShowsTheLandingBar(t *testing.T) {
-	d := scheduler.TaskDetail{
-		TaskView: scheduler.TaskView{ID: "ENG-590", Title: "Add billing model", Stage: "Responding",
-			Flag: "budget spent", FlagDetail: "2 open threads (1 bot) after 3 rounds"},
-		Branch: "ada/eng-590-billing", Bar: []string{"✓ required checks passed", "✗ 2 open threads (1 bot)"},
-	}
-	want := "ENG-590  Add billing model\nResponding  ada/eng-590-billing\n⚑ budget spent 2 open threads (1 bot) after 3 rounds\n" +
-		"Landing bar\n  ✓ required checks passed\n  ✗ 2 open threads (1 bot)\nusage  unknown\n\n"
-	if got := formatDetail(d); got != want {
-		t.Errorf("detail %q, want %q", got, want)
-	}
-}
-
-func TestTheDetailPaneShowsTheUsage(t *testing.T) {
-	d := scheduler.TaskDetail{
-		TaskView: scheduler.TaskView{ID: "ah-64", Title: "Explore the ideas", Stage: "Working",
-			Usage: &scheduler.Usage{Input: 268, Output: 83615, CacheWrite: 634187, CacheRead: 22427257, AgentSeconds: 18752}},
-		Branch: "lineup/ah-64-explore",
-	}
-	want := "ah-64  Explore the ideas\nWorking  lineup/ah-64-explore\n" +
-		"tokens  output 83.6k · input 268 · cache write 634k · cache read 22.4M\nagent time  5h 12m\n\n"
-	if got := formatDetail(d); got != want {
-		t.Errorf("detail %q, want %q", got, want)
 	}
 }
 

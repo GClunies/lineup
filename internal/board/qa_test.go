@@ -102,8 +102,8 @@ func TestAQATaskNeverToasts(t *testing.T) {
 	}
 }
 
-// On a QA row, m does nothing, o opens the PR, and enter, p, f, and x work
-// as on any Task (PROD-BOARD-012).
+// On a QA row, m does nothing, o opens the PR, and enter, p, and x work as
+// on any Task (PROD-BOARD-012).
 func TestTheKeysOnAQARow(t *testing.T) {
 	for _, c := range []struct {
 		keys []string
@@ -112,7 +112,6 @@ func TestTheKeysOnAQARow(t *testing.T) {
 		{[]string{"m"}, ""},
 		{[]string{"enter"}, "open"},
 		{[]string{"p"}, "capture"},
-		{[]string{"f"}, "show"},
 		{[]string{"x", "y"}, "close"},
 	} {
 		f := &fakeClient{}

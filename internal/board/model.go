@@ -32,9 +32,6 @@ type Options struct {
 	// StartSkills are the skills that the skill picker offers when s starts a
 	// Task from an Issue row. Empty offers only "just go".
 	StartSkills []string
-	// Zoom zooms the agent pane in this tab, and back, or goes to the tab that
-	// has the agent. The Hub provides it.
-	Zoom func()
 	// Notify shows one line as a desktop toast. It fires when a build Task
 	// reaches Done, and for the free slot hint. A build Task in Needs you gets
 	// no toast, because Status reports it. A review Task gives no alert.
@@ -89,13 +86,12 @@ const (
 	modeConfirm
 	modeThreshold // the start anyway question of an add past a threshold
 	modeHelp
-	modeBox     // the capture box
-	modeDests   // the capture box's Destination list
-	modePromote // the Destination list that P opens, with no local row
-	modeSkill   // the skill picker that s opens on an Issue row
-	modeRepo    // the Repo picker, when the Issue has no Repo mapping
-	modeStatus  // the status list that c opens on an Issue row
-	modeFilter  // typing the work view's filter
+	modeBox    // the capture box
+	modeDests  // the capture box's Destination list
+	modeSkill  // the skill picker that s opens on an Issue row
+	modeRepo   // the Repo picker, when the Issue has no Repo mapping
+	modeStatus // the status list that c opens on an Issue row
+	modeFilter // typing the work view's filter
 )
 
 const previewEvery = 500 * time.Millisecond
@@ -129,15 +125,13 @@ type Model struct {
 	client Client
 
 	board   scheduler.BoardView
-	tasks   []scheduler.TaskView   // the Task rows, in group order
-	issues  []issueRow             // the Issue rows of the work view, in group order
-	sel     string                 // the ID of the selected Task or Issue row, or a heading's key
-	view    view                   // the view that shows
-	scope   [len(viewNames)]string // by view: the Repo that the Task view shows, and the Project that the Project view shows; "" shows every row (PROD-BOARD-034)
-	scopes  []string               // the scopes that the arrows step through in the view that shows
-	lay     sections               // the Task view's order of the groups, and which are closed or hidden
-	proj    sections               // the Project view's closed Projects
-	place   placement              // where the rows of the view go on the screen
+	tasks   []scheduler.TaskView // the Task rows, in group order
+	issues  []issueRow           // the Issue rows of the work view, in group order
+	sel     string               // the ID of the selected Task or Issue row, or a heading's key
+	view    view                 // the view that shows
+	lay     sections             // the Task view's order of the groups, and which are closed or hidden
+	proj    sections             // the Project view's closed Projects
+	place   placement            // where the rows of the view go on the screen
 	online  bool
 	status  string
 	statusE bool
@@ -157,11 +151,10 @@ type Model struct {
 	previewTxt string
 	previewGen int
 
-	detail     bool
-	detailGen  int
-	detailTask string
-	vp         viewport.Model
-	md         *markdown.Renderer // renders an Issue's description in the detail pane
+	detail    bool
+	detailGen int
+	vp        viewport.Model
+	md        *markdown.Renderer // renders an Issue's description in the detail pane
 
 	lin        linearClients
 	mine       mine
@@ -231,7 +224,6 @@ func (m *Model) setBoard(v scheduler.BoardView) {
 		m.tasks = matching(q, m.tasks, func(t scheduler.TaskView) string { return t.ID + "  " + t.Title })
 		m.issues = matching(q, m.issues, func(r issueRow) string { return r.ID + "  " + r.Title })
 	}
-	m.narrowToScope()
 	m.place = m.taskPlacement()
 	if m.view == viewProject {
 		m.place = m.projectPlacement(m.place)
@@ -460,7 +452,7 @@ func (m Model) paste(msg tea.PasteMsg) Model {
 	switch m.mode {
 	case modeBox:
 		m.box.title, _ = m.box.title.Update(msg)
-	case modeDests, modePromote:
+	case modeDests:
 		m.box.filter, _ = m.box.filter.Update(msg)
 		m.box.cur = 0
 	case modeSkill:
@@ -501,7 +493,7 @@ func (m Model) key(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m.thresholdKey(k)
 	case modeBox:
 		return m.boxKey(msg)
-	case modeDests, modePromote:
+	case modeDests:
 		return m.destKey(msg)
 	case modeSkill:
 		return m.skillKey(msg)
@@ -561,10 +553,6 @@ func (m Model) boardKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m.toggleDone(), nil
 	case "v":
 		return m.switchView()
-	case "right":
-		return m.stepScope(1), nil
-	case "left":
-		return m.stepScope(-1), nil
 	case "/":
 		return m.startFilter()
 	case "esc":
@@ -574,10 +562,6 @@ func (m Model) boardKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		case len(m.markedRows()) > 0:
 			m.marked = map[string]bool{}
 			m.setStatus("marks cleared", false)
-		}
-	case "z":
-		if m.opts.Zoom != nil {
-			m.opts.Zoom()
 		}
 	case "R":
 		return m, m.op("refresh", scheduler.Request{Op: "poll"})
@@ -590,15 +574,6 @@ func (m Model) boardKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		if m.preview && ok {
 			return m, m.capture()
 		}
-	case "f":
-		if !ok {
-			return m, nil
-		}
-		m.detail, m.detailTask = true, t.ID
-		m.detailGen++
-		m.vp.SetContent("loading…")
-		m.vp.GotoTop()
-		return m, m.loadDetail()
 	case "enter":
 		if g, isHeading := headingName(m.sel); isHeading {
 			return m.toggleGroup(g), nil
@@ -665,8 +640,6 @@ func (m Model) issueKey(r issueRow, k string) (tea.Model, tea.Cmd) {
 		return m, m.loadStatuses(r)
 	case "o":
 		return m, m.tracker(r).open()
-	case "P":
-		return m.openPromote(r.ID)
 	}
 	return m, nil
 }

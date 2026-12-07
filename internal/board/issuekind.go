@@ -38,7 +38,7 @@ var issueKinds = map[string]issueKind{
 		tracker: Model.linearRow,
 	},
 	scheduler.KindLocal: {
-		keys:    []hint{{"s", "start"}, {"space", "mark"}, {"f", "details"}, {"c", "status"}, {"o", "edit the Issue"}, {"P", "promote to Linear"}},
+		keys:    []hint{{"s", "start"}, {"space", "mark"}, {"f", "details"}, {"c", "status"}, {"o", "edit the Issue"}},
 		tracker: Model.localRow,
 	},
 	scheduler.KindGitHub: {
@@ -231,7 +231,7 @@ func (m Model) showIssue(r issueRow) (tea.Model, tea.Cmd) {
 		head += " " + bad.Render(note) + "\n"
 	}
 	head += "\n"
-	m.detail, m.detailTask = true, ""
+	m.detail = true
 	m.detailGen++
 	m.vp.SetContent(head + dim.Render(" loading…"))
 	m.vp.GotoTop()
