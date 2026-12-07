@@ -1,0 +1,20 @@
+internal/scheduler/stats.go
+  s_bcbf4cf0bd1e89::t_fc2eecf4f80b2b 96-103,107-116,118,120-121,123-125,131,134-135,138-150,160
+  s_bcbf4cf0bd1e89::t_f00b282accfe79 104-106
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "824638285d6a04ef691df47a6dc4c52270ce641e",
+  "prompts": {},
+  "sessions": {
+    "s_bcbf4cf0bd1e89": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e24b62a6-de70-4eff-8303-a01aea6ba037",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
