@@ -150,6 +150,14 @@ func press(m Model, keys ...string) (Model, tea.Cmd) {
 			msg = tea.KeyPressMsg{Code: tea.KeyRight}
 		case "space":
 			msg = tea.KeyPressMsg{Code: tea.KeySpace, Text: " "}
+		case "up":
+			msg = tea.KeyPressMsg{Code: tea.KeyUp}
+		case "shift+enter":
+			msg = tea.KeyPressMsg{Code: tea.KeyEnter, Mod: tea.ModShift}
+		case "ctrl+q":
+			msg = tea.KeyPressMsg{Code: 'q', Mod: tea.ModCtrl}
+		case "ctrl+c":
+			msg = tea.KeyPressMsg{Code: 'c', Mod: tea.ModCtrl}
 		}
 		t, cmd = m.Update(msg)
 		m = t.(Model)
