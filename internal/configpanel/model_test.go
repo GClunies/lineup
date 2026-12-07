@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/gclunies/lineup/internal/config"
@@ -64,20 +64,20 @@ func newPanel(t *testing.T, text string) *panel {
 // press sends keys, and runs each command as the tea runtime does.
 func (p *panel) press(keys ...string) {
 	for _, k := range keys {
-		msg := tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(k)}
+		msg := tea.KeyPressMsg{Text: k}
 		switch k {
 		case "enter":
-			msg = tea.KeyMsg{Type: tea.KeyEnter}
+			msg = tea.KeyPressMsg{Code: tea.KeyEnter}
 		case "esc":
-			msg = tea.KeyMsg{Type: tea.KeyEsc}
+			msg = tea.KeyPressMsg{Code: tea.KeyEscape}
 		case "tab":
-			msg = tea.KeyMsg{Type: tea.KeyTab}
+			msg = tea.KeyPressMsg{Code: tea.KeyTab}
 		case "right":
-			msg = tea.KeyMsg{Type: tea.KeyRight}
+			msg = tea.KeyPressMsg{Code: tea.KeyRight}
 		case "backspace":
-			msg = tea.KeyMsg{Type: tea.KeyBackspace}
+			msg = tea.KeyPressMsg{Code: tea.KeyBackspace}
 		case "ctrl+u":
-			msg = tea.KeyMsg{Type: tea.KeyCtrlU}
+			msg = tea.KeyPressMsg{Code: 'u', Mod: tea.ModCtrl}
 		}
 		next, cmd := p.m.Update(msg)
 		p.m = next.(Model)
@@ -137,7 +137,7 @@ func (p *panel) toGroup(t *testing.T, title string) {
 	p.move(t, i)
 }
 
-func (p *panel) view() string { return ansi.Strip(p.m.View()) }
+func (p *panel) view() string { return ansi.Strip(p.m.View().Content) }
 
 func (p *panel) file(t *testing.T) string {
 	t.Helper()
@@ -420,6 +420,17 @@ func TestAFileThatDoesNotLoadOpensReadOnly(t *testing.T) {
 	}
 }
 
+// A paste in the filter filters, as typed text does.
+func TestAPasteInTheFilterFilters(t *testing.T) {
+	p := newPanel(t, fixture)
+	p.press("/")
+	next, _ := p.m.Update(tea.PasteMsg{Content: "budgets"})
+	p.m = next.(Model)
+	if !p.has("▾ Loop budgets") || p.has("Polling") {
+		t.Errorf("the pasted filter:\n%s", p.view())
+	}
+}
+
 func TestTheFilterShowsTheMatchesWithTheirGroupsOpen(t *testing.T) {
 	p := newPanel(t, fixture)
 	p.press("/", "budgets")
@@ -572,7 +583,7 @@ func TestThePanelFitsTheTerminal(t *testing.T) {
 		p.m = next.(Model)
 		check := func(step string) {
 			t.Helper()
-			lines := strings.Split(p.m.View(), "\n")
+			lines := strings.Split(p.m.View().Content, "\n")
 			if len(lines) != size[1] {
 				t.Errorf("%dx%d %s: the view has %d lines", size[0], size[1], step, len(lines))
 			}

@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/gclunies/lineup/internal/github"
 	"github.com/gclunies/lineup/internal/linear"
@@ -291,7 +291,7 @@ func (m Model) openStatuses(msg statusesMsg) Model {
 	return m
 }
 
-func (m Model) statusKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (m Model) statusKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	sl := &m.sl
 	switch msg.String() {
 	case "ctrl+c":

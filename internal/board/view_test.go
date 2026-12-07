@@ -9,9 +9,9 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/colorprofile"
 	"github.com/charmbracelet/x/ansi"
-	"github.com/muesli/termenv"
 
 	"github.com/gclunies/lineup/internal/config"
 	"github.com/gclunies/lineup/internal/github"
@@ -206,14 +206,15 @@ func TestWithNoRowTheStripShowsTheRuleAndTheHints(t *testing.T) {
 // A status is a word, so it reads with color off, as NO_COLOR sets it. With
 // color on, a row that needs the user shows its word in pink.
 func TestAStatusIsAWordWithAndWithoutColor(t *testing.T) {
-	before := lipgloss.ColorProfile()
-	t.Cleanup(func() { lipgloss.SetColorProfile(before) })
 	words := map[string]string{"AH-63": "stopped", "AH-64": "working", "ENG-900": "up next", "ENG-901": "blocked"}
-	for _, p := range []termenv.Profile{termenv.Ascii, termenv.TrueColor} {
-		lipgloss.SetColorProfile(p)
-		raw := blockedBoard().View()
-		if colored := strings.Contains(raw, "\x1b["); colored != (p != termenv.Ascii) {
-			t.Fatalf("profile %v: the screen has escape codes: %v", p, colored)
+	for _, p := range []colorprofile.Profile{colorprofile.Ascii, colorprofile.TrueColor} {
+		var out strings.Builder
+		if _, err := (&colorprofile.Writer{Forward: &out, Profile: p}).WriteString(blockedBoard().View().Content); err != nil {
+			t.Fatal(err)
+		}
+		raw := out.String()
+		if colored := strings.Contains(raw, "\x1b[38;"); colored != (p != colorprofile.Ascii) {
+			t.Fatalf("profile %v: the screen has color codes: %v", p, colored)
 		}
 		for id, word := range words {
 			l := lineOf(t, raw, id)
@@ -222,7 +223,7 @@ func TestAStatusIsAWordWithAndWithoutColor(t *testing.T) {
 				t.Errorf("profile %v: the %s row lacks %q: %q", p, id, word, l)
 				continue
 			}
-			if p == termenv.Ascii {
+			if p == colorprofile.Ascii {
 				continue
 			}
 			if alert, last := id == "AH-63" || id == "ENG-901", lastSGR(l[:at]); strings.Contains(last, pinkSGR) != alert {
@@ -248,16 +249,13 @@ func lastSGR(s string) string {
 // A QA check that waits at the qa threshold needs the user, so its row
 // shows threshold in pink (PROD-QA-007).
 func TestAHeldQACheckShowsThresholdInPink(t *testing.T) {
-	before := lipgloss.ColorProfile()
-	t.Cleanup(func() { lipgloss.SetColorProfile(before) })
-	lipgloss.SetColorProfile(termenv.TrueColor)
 	held := scheduler.TaskView{ID: "QA-ENG-1", Kind: lifecycle.KindQA, Title: "Check billing", Stage: lifecycle.QAWaiting.String(),
 		StageKey: lifecycle.QAWaiting.Key(), Group: lifecycle.GroupNeedsYou.String(), Flag: string(lifecycle.ReasonThreshold), FlagDetail: "qa 2/2", Note: "threshold: qa 2/2"}
 	working := scheduler.TaskView{ID: "AH-64", Title: "Fix the map", Stage: lifecycle.Working.String(), StageKey: lifecycle.Working.Key(), Group: lifecycle.GroupWorking.String()}
 	m := newModel(&fakeClient{}, scheduler.BoardView{Thresholds: builds(0, 5), Tasks: []scheduler.TaskView{held, working}})
 	m.width, m.sel = 100, "AH-64"
 	m.layout()
-	l := lineOf(t, openAll(m).View(), "QA-ENG-1")
+	l := lineOf(t, openAll(m).View().Content, "QA-ENG-1")
 	at := strings.Index(l, "threshold")
 	if at < 0 || !strings.Contains(lastSGR(l[:at]), pinkSGR) {
 		t.Fatalf("the held row %q does not show threshold in pink", l)
@@ -303,9 +301,6 @@ func bandCells(line string) []bool {
 // The selected row, heading, or menu item carries a background over the whole
 // width, the marker and the last cell included. Other rows have none.
 func TestTheSelectionHasABackgroundOverTheFullWidth(t *testing.T) {
-	before := lipgloss.ColorProfile()
-	t.Cleanup(func() { lipgloss.SetColorProfile(before) })
-	lipgloss.SetColorProfile(termenv.TrueColor)
 	at := func(m Model, w int, sel string) Model {
 		m.width, m.sel = w, sel
 		return m
@@ -326,7 +321,7 @@ func TestTheSelectionHasABackgroundOverTheFullWidth(t *testing.T) {
 		{"a menu item", menu, "▸ go to the Worker", "preview"},
 		{"a marked Issue row", marked.m, "ENG-9", "LOCAL-1"},
 	} {
-		raw := strings.Split(c.m.View(), "\n")
+		raw := strings.Split(c.m.View().Content, "\n")
 		var sel, other string
 		for _, l := range raw {
 			switch s := ansi.Strip(l); {
@@ -337,7 +332,7 @@ func TestTheSelectionHasABackgroundOverTheFullWidth(t *testing.T) {
 			}
 		}
 		if sel == "" || other == "" {
-			t.Fatalf("%s: no line holds %q or %q:\n%s", c.name, c.marked, c.other, ansi.Strip(c.m.View()))
+			t.Fatalf("%s: no line holds %q or %q:\n%s", c.name, c.marked, c.other, ansi.Strip(c.m.View().Content))
 		}
 		if !strings.Contains(ansi.Strip(sel), "▸") {
 			t.Errorf("%s: the selected line has no marker: %q", c.name, ansi.Strip(sel))

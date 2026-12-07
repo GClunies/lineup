@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 	"pgregory.net/rapid"
 
@@ -60,7 +60,7 @@ var userBoard = config.Board{
 	Hidden:    []string{"Done"},
 }
 
-func screen(m Model) string { return ansi.Strip(m.View()) }
+func screen(m Model) string { return ansi.Strip(m.View().Content) }
 
 // headingCount is the count in the heading of group g on screen, or 0 when
 // the screen shows no heading of g.

@@ -10,9 +10,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/charmbracelet/bubbles/cursor"
-	"github.com/charmbracelet/bubbles/textinput"
-	tea "github.com/charmbracelet/bubbletea"
+	"charm.land/bubbles/v2/textinput"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/gclunies/lineup/internal/config"
 )
@@ -139,7 +138,7 @@ type Model struct {
 func newInput(prompt string) textinput.Model {
 	in := textinput.New()
 	in.Prompt = prompt
-	in.Cursor.SetMode(cursor.CursorStatic)
+	in.SetStyles(textinput.Styles{})
 	return in
 }
 
@@ -271,7 +270,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 	case restartMsg:
 		return m.restarted(msg), nil
-	case tea.KeyMsg:
+	case tea.PasteMsg:
+		return m.paste(msg), nil
+	case tea.KeyPressMsg:
 		if msg.String() == "ctrl+c" {
 			return m, tea.Quit
 		}
@@ -296,7 +297,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-func (m Model) listKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (m Model) listKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	m.status = ""
 	switch msg.String() {
 	case "q":
@@ -390,7 +391,7 @@ func (m Model) startEdit(pickLevel, remove bool) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-func (m Model) levelKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (m Model) levelKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	switch msg.String() {
 	case "esc", "q":
 		m.mode = modeList
@@ -444,7 +445,7 @@ func (m Model) openEditor(at config.Where) (tea.Model, tea.Cmd) {
 	return m, m.input.Focus()
 }
 
-func (m Model) pickKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (m Model) pickKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	switch msg.String() {
 	case "esc", "q":
 		m.mode = modeList
@@ -462,7 +463,7 @@ func (m Model) pickKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-func (m Model) inputKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (m Model) inputKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	switch msg.String() {
 	case "esc":
 		m.mode = modeList
@@ -506,7 +507,7 @@ func (m Model) save(value *string) (tea.Model, tea.Cmd) {
 	return m.say("Saved. Applies after: "+m.restart+".", false), nil
 }
 
-func (m Model) savedKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (m Model) savedKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	switch msg.String() {
 	case "enter":
 		m.mode = modeRunning
@@ -549,7 +550,7 @@ func (m Model) waitsFor() string {
 	return ""
 }
 
-func (m Model) filterKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (m Model) filterKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	switch msg.String() {
 	case "esc":
 		m.filter.SetValue("")
@@ -581,7 +582,7 @@ func (m Model) repoChoices() []string {
 	})
 }
 
-func (m Model) repoKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (m Model) repoKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	choices := m.repoChoices()
 	switch msg.String() {
 	case "esc":
@@ -609,17 +610,33 @@ func (m Model) repoKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	return m, cmd
 }
 
+// paste gives pasted text to the text input that has the focus.
+func (m Model) paste(msg tea.PasteMsg) Model {
+	switch m.mode {
+	case modeInput:
+		m.input, _ = m.input.Update(msg)
+	case modeFilter:
+		m.filter, _ = m.filter.Update(msg)
+		m.refresh()
+		m.sel = 0
+	case modeRepos:
+		m.repoFilter, _ = m.repoFilter.Update(msg)
+		m.repoSel = 0
+	}
+	return m
+}
+
 // typeInto gives a key to a text input. A terminal can send fast input as one
 // run of runes, and the text input reads a run that spells a key name, such
 // as "up", as that key. So the input gets one rune at a time.
-func typeInto(in textinput.Model, msg tea.KeyMsg) (textinput.Model, tea.Cmd) {
-	if msg.Type != tea.KeyRunes {
+func typeInto(in textinput.Model, msg tea.KeyPressMsg) (textinput.Model, tea.Cmd) {
+	if msg.Text == "" {
 		return in.Update(msg)
 	}
 	var cmds []tea.Cmd
-	for _, r := range msg.Runes {
+	for _, r := range msg.Text {
 		var cmd tea.Cmd
-		in, cmd = in.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}, Alt: msg.Alt, Paste: msg.Paste})
+		in, cmd = in.Update(tea.KeyPressMsg{Code: r, Text: string(r), Mod: msg.Mod})
 		cmds = append(cmds, cmd)
 	}
 	return in, tea.Batch(cmds...)
@@ -639,6 +656,6 @@ func cmpOr(s, or string) string {
 
 // Run shows the panel until the user quits.
 func Run(opts Options) error {
-	_, err := tea.NewProgram(New(opts), tea.WithAltScreen()).Run()
+	_, err := tea.NewProgram(New(opts)).Run()
 	return err
 }

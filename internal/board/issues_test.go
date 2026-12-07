@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 	"pgregory.net/rapid"
 
@@ -276,7 +276,7 @@ func TestTheWorkViewShowsUpNextAndBacklogInTheirPlaces(t *testing.T) {
 	v := fixture()
 	e.m = openAll(feed(e.m, boardMsg(v)))
 	e.m.width = 200
-	out := ansi.Strip(e.m.View())
+	out := ansi.Strip(e.m.View().Content)
 	inOrder(t, out, "Needs you 2", "Backlog 1", "ENG-20", "Up next 2", "ENG-9", "LOCAL-1", "Working 3", "Waiting 1", "Done 1")
 }
 
@@ -294,8 +294,8 @@ func TestJAndKMoveAcrossTaskAndIssueRows(t *testing.T) {
 	if !slices.Equal(seen, want) {
 		t.Fatalf("j moved through %v, want %v", seen, want)
 	}
-	if !strings.Contains(e.m.View(), "▸ ENG-560") {
-		t.Fatalf("the last row is not marked:\n%s", e.m.View())
+	if !strings.Contains(ansi.Strip(e.m.View().Content), "▸ ENG-560") {
+		t.Fatalf("the last row is not marked:\n%s", e.m.View().Content)
 	}
 	e.press("k")
 	if e.m.sel != "group:Done" {
@@ -310,7 +310,7 @@ func TestSOnALinearIssueRowStartsItWithOneAdd(t *testing.T) {
 		t.Fatalf("footer %q, want the Issue row's keys", f)
 	}
 	e.press("s")
-	if v := e.m.View(); !strings.Contains(v, "Which skill for ENG-9?") {
+	if v := e.m.View().Content; !strings.Contains(v, "Which skill for ENG-9?") {
 		t.Fatalf("no skill picker on the work view:\n%s", v)
 	}
 	delete(e.wrote, "w1/my")
@@ -331,7 +331,7 @@ func TestSOnALocalIssueRowWithNoRepoAsksAndWritesTheRepoBack(t *testing.T) {
 	e.sched.errs["add"] = errors.New(noMapping + " for LOCAL-1: pass a repo")
 	e.m.sel = "LOCAL-1"
 	e.press("s", "enter")
-	if v := e.m.View(); !strings.Contains(v, "Which Repo for LOCAL-1?") {
+	if v := e.m.View().Content; !strings.Contains(v, "Which Repo for LOCAL-1?") {
 		t.Fatalf("no Repo picker on the work view:\n%s", v)
 	}
 	e.press("enter")

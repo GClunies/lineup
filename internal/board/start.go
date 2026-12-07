@@ -7,9 +7,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/charmbracelet/bubbles/cursor"
-	"github.com/charmbracelet/bubbles/textinput"
-	tea "github.com/charmbracelet/bubbletea"
+	"charm.land/bubbles/v2/textinput"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/gclunies/lineup/internal/lifecycle"
 	"github.com/gclunies/lineup/internal/scheduler"
@@ -60,7 +59,7 @@ func newStarter() starter {
 	ri := textinput.New()
 	ri.Prompt = "repo: "
 	for _, x := range []*textinput.Model{&si, &ri} {
-		x.Cursor.SetMode(cursor.CursorStatic)
+		x.SetStyles(textinput.Styles{})
 	}
 	return starter{skillIn: si, repoIn: ri}
 }
@@ -90,7 +89,7 @@ func (m Model) pickSkill(rows []issueRow) (tea.Model, tea.Cmd) {
 	return m, m.st.skillIn.Focus()
 }
 
-func (m Model) skillKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (m Model) skillKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	st := &m.st
 	rows := skillRows(st.skillIn.Value(), m.opts.StartSkills)
 	switch msg.String() {
@@ -117,7 +116,7 @@ func (m Model) skillKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-func (m Model) repoKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (m Model) repoKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	st := &m.st
 	vis := rank(st.repoIn.Value(), repoLabels(st.repos))
 	switch msg.String() {

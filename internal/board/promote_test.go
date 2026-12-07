@@ -32,7 +32,7 @@ func promoteEnv(t *testing.T) (*workEnv, string) {
 // listRows is the Destination list as text, one row per line.
 func listRows(m Model) []string {
 	var rows []string
-	lines := strings.Split(ansi.Strip(m.View()), "\n")
+	lines := strings.Split(ansi.Strip(m.View().Content), "\n")
 	for _, l := range lines[3 : len(lines)-1] {
 		if l = strings.Join(strings.Fields(l), " "); l != "" {
 			rows = append(rows, strings.TrimPrefix(l, "▸ "))

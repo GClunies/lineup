@@ -7,8 +7,9 @@ import (
 	"testing/quick"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/gclunies/lineup/internal/github"
 	"github.com/gclunies/lineup/internal/lifecycle"
@@ -158,11 +159,11 @@ func TestAFollowUpRowKeepsTheAgeAndTheXOfADoneTask(t *testing.T) {
 			if l := lineOf(t, out, "PD-1"); !strings.Contains(l, "today") {
 				t.Errorf("row %q, want the age %q of a Task that ended today", l, "today")
 			}
-			if !strings.Contains(m.footer(), c.hint) {
+			if !strings.Contains(ansi.Strip(m.footer()), c.hint) {
 				t.Fatalf("footer %q, want %q", m.footer(), c.hint)
 			}
 			m, _ = press(m, "x")
-			if !strings.Contains(m.footer(), c.ask) {
+			if !strings.Contains(ansi.Strip(m.footer()), c.ask) {
 				t.Fatalf("footer %q, want %q", m.footer(), c.ask)
 			}
 			_, cmd := press(m, "y")

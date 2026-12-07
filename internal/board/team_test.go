@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/gclunies/lineup/internal/lifecycle"
 	"github.com/gclunies/lineup/internal/linear"
@@ -111,7 +111,7 @@ func TestSOnATeamRowAddsItAsLinear(t *testing.T) {
 		t.Fatalf("footer %q, want the Linear row's keys", f)
 	}
 	e.press("s")
-	if v := e.m.View(); !strings.Contains(v, "Which skill for PD-1?") {
+	if v := e.m.View().Content; !strings.Contains(v, "Which skill for PD-1?") {
 		t.Fatalf("no skill picker:\n%s", v)
 	}
 	e.press("enter")

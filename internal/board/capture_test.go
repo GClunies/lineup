@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/gclunies/lineup/internal/config"
@@ -26,7 +26,7 @@ func captureEnv(t *testing.T) (*workEnv, localissues.Store) {
 
 // footLines is the last two lines of the screen, where the capture box shows.
 func footLines(m Model) string {
-	lines := strings.Split(ansi.Strip(m.View()), "\n")
+	lines := strings.Split(ansi.Strip(m.View().Content), "\n")
 	return strings.Join(lines[len(lines)-2:], "\n")
 }
 
@@ -61,23 +61,33 @@ var billing = linear.NewIssue{TeamID: "t1", ProjectID: "p1", AssignToMe: true}
 func TestNIntoAClosedBacklogOpensIt(t *testing.T) {
 	e, _ := captureEnv(t)
 	e.m = feed(e.m, boardMsg(fixture()))
-	if out := ansi.Strip(e.m.View()); !strings.Contains(out, "Backlog 1 …") || strings.Contains(out, "ENG-20") {
+	if out := ansi.Strip(e.m.View().Content); !strings.Contains(out, "Backlog 1 …") || strings.Contains(out, "ENG-20") {
 		t.Fatalf("Backlog starts open:\n%s", out)
 	}
 	e.press("n", "Retry failed loads", "enter")
-	out := ansi.Strip(e.m.View())
+	out := ansi.Strip(e.m.View().Content)
 	inOrder(t, out, "Backlog 2\n", "ENG-20", "Retry failed loads")
+}
+
+// A paste in the capture box goes into the title, as typed text does.
+func TestAPasteInTheCaptureBoxIsTheTitle(t *testing.T) {
+	e, _ := captureEnv(t)
+	e.m = feed(e.m, boardMsg(fixture()))
+	e.press("n")
+	e.m = feed(e.m, tea.PasteMsg{Content: "Retry failed loads"})
+	e.press("enter")
+	inOrder(t, ansi.Strip(e.m.View().Content), "Backlog 2\n", "ENG-20", "Retry failed loads")
 }
 
 func TestNIntoAHiddenBacklogShowsItAndSelectsTheNewRow(t *testing.T) {
 	e, _ := captureEnv(t)
 	e.m.lay = e.m.lay.withHidden(groupBacklog, true)
 	e.m = feed(e.m, boardMsg(fixture()))
-	if out := ansi.Strip(e.m.View()); hasHeading(out, "Backlog") {
+	if out := ansi.Strip(e.m.View().Content); hasHeading(out, "Backlog") {
 		t.Fatalf("Backlog shows before the add:\n%s", out)
 	}
 	e.press("n", "Retry failed loads", "enter")
-	inOrder(t, ansi.Strip(e.m.View()), "Backlog 2\n", "ENG-20", "Retry failed loads")
+	inOrder(t, ansi.Strip(e.m.View().Content), "Backlog 2\n", "ENG-20", "Retry failed loads")
 	if e.m.sel != "LOCAL-2" {
 		t.Fatalf("selection %q, want the new row LOCAL-2", e.m.sel)
 	}
@@ -103,7 +113,7 @@ func TestAFailedAddLeavesABacklogClosed(t *testing.T) {
 	e, _ := captureEnv(t)
 	e.m.opts.LocalIssues = ""
 	e.press("n", "Retry failed loads", "enter")
-	if out := ansi.Strip(e.m.View()); strings.Contains(out, "ENG-20") {
+	if out := ansi.Strip(e.m.View().Content); strings.Contains(out, "ENG-20") {
 		t.Fatalf("a failed add opened Backlog:\n%s", out)
 	}
 }
@@ -123,7 +133,7 @@ func TestNCapturesALocalIssueInTheBacklog(t *testing.T) {
 	if f := footerAt(e.m, 100); !strings.Contains(f, "added LOCAL-2") {
 		t.Fatalf("footer %q, want the new Issue named", f)
 	}
-	body := strings.Split(ansi.Strip(e.m.View()), "\n")
+	body := strings.Split(ansi.Strip(e.m.View().Content), "\n")
 	inOrder(t, strings.Join(body[:len(body)-1], "\n"), "Backlog 2", "ENG-20", "LOCAL-2")
 	if len(e.api.created) != 0 {
 		t.Fatalf("a local capture created Linear Issues: %+v", e.api.created)
@@ -173,7 +183,7 @@ func TestTheDefaultStaysLocalAndThePickLeadsTheRecentDestinations(t *testing.T) 
 	}
 	e.press("tab")
 	var rows []string
-	for _, l := range strings.Split(ansi.Strip(e.m.View()), "\n")[3:] {
+	for _, l := range strings.Split(ansi.Strip(e.m.View().Content), "\n")[3:] {
 		if l = strings.Join(strings.Fields(l), " "); l != "" {
 			rows = append(rows, l)
 		}
@@ -262,7 +272,7 @@ func TestTheListLoadsOnceAndAFailedWorkspaceIsOneLine(t *testing.T) {
 	e.m.opts.LocalIssues = t.TempDir()
 	m, _ := press(e.m, "n", "Title")
 	m, load := press(m, "tab")
-	if v := ansi.Strip(m.View()); !strings.Contains(v, "▸ local") || !strings.Contains(v, "loading…") {
+	if v := ansi.Strip(m.View().Content); !strings.Contains(v, "▸ local") || !strings.Contains(v, "loading…") {
 		t.Fatalf("want local and loading… while the list loads:\n%s", v)
 	}
 	m, _ = press(m, "enter")
@@ -271,7 +281,7 @@ func TestTheListLoadsOnceAndAFailedWorkspaceIsOneLine(t *testing.T) {
 	}
 	m = drain(m, load)
 	m, _ = press(m, "tab")
-	v := ansi.Strip(m.View())
+	v := ansi.Strip(m.View().Content)
 	inOrder(t, v, "local", "acme / ENG", "acme / ENG / Billing", "Globex: token expired")
 	if strings.Contains(v, "loading…") || strings.Count(v, "token expired") != 1 {
 		t.Fatalf("want the list loaded with one error line:\n%s", v)
@@ -290,7 +300,7 @@ func TestALongProjectNameKeepsTheTagOnScreen(t *testing.T) {
 	e.m = feed(e.m, destRecentMsg{recent: []destination{long}})
 	e.m.width = 60
 	m, _ := press(e.m, "n", "tab")
-	lines := strings.Split(ansi.Strip(m.View()), "\n")
+	lines := strings.Split(ansi.Strip(m.View().Content), "\n")
 	for _, row := range []struct{ label, tag string }{{"local", "just me"}, {"acme / ENG / Long name", "recent"}} {
 		i := slices.IndexFunc(lines, func(l string) bool { return strings.Contains(l, row.label) })
 		if i < 0 || !strings.HasSuffix(strings.TrimSpace(lines[i]), row.tag) {
