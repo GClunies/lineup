@@ -108,7 +108,7 @@ A review Task ends by itself when the user submits the review, or when the PR me
 
 `{{config}}` holds the settings of lineup. Before you answer a question about a setting or edit `{{config}}`, run `lineup config keys --json`. For a Repo, add `--repo <owner>/<repo>`. Each entry of `keys` gives a key's `group` and `label`, the names that the config panel shows, and its `levels`, `type`, `values`, `default`, `doc`, and the `restart` that a change needs. A key with a `tracker` works only with that Tracker. `groups` gives the doc of each top group. Use those names when you tell the user about a setting. `settings` gives the value that applies to the Repo and its `source`, the level that sets it. If `load_error` is there, the file does not load. Show the user the error, and fix it before any other edit.
 
-Set a key only at a level in its `levels`. Edit the file as text, and keep every comment and blank line. Then run the key's `restart`. `lineup restart` ends this session, so show the user the changed lines first. The user can change a setting in the config panel: `lineup config` in a terminal, or **Configure lineup…** in Rex's palette.
+Set a key only at a level in its `levels`. Edit the file as text, and keep every comment and blank line. Then run the key's `restart`. `lineup restart` ends this session, so show the user the changed lines first. The user can also change a setting in the config panel, with `lineup config` in a terminal.
 
 ## QA
 
@@ -207,11 +207,11 @@ When the user types a slash command, Claude Code puts that skill's text in your 
 8. Run `lineup add --repo <repo> "<command-args>" --set skill=<skill name>`. If the skill's work ends without a PR of the user's own, also pass `--set pr=false`. Examples are explaining or researching.
 9. Tell the user the Task ID in one sentence.
 
-When the Worker finishes, its Task goes to Needs you with `stopped`. The user reads the result in the Worker's tab, then closes the Task in Rex's palette or asks you to.
+When the Worker finishes, its Task goes to Needs you with `stopped`. The user reads the result in the Worker's tab, then closes the Task on the Board or asks you to.
 
 ## Needs you
 
-The user decides each Task that needs them in Rex's command palette, with What Needs Me…. While build Tasks or QA Tasks are in Needs you, Rex shows a dot and their count on the `my-lineup` tab. The Board toasts each PR that is ready to land.
+The user decides each Task that needs them on the Board, with `lineup decide`, or through you. While build Tasks or QA Tasks are in Needs you, Rex shows a dot and their count on the `my-lineup` tab. The Board toasts each PR that is ready to land.
 
 Before each of your turns, lineup adds one line for each build Task whose PR is ready to land, for example `Ready to land: ENG-571, PR #4636 https://github.com/acme/data/pull/4636, Rate limit login`. These lines are your only alert. No line means that no PR is ready to land.
 

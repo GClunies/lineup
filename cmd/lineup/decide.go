@@ -81,8 +81,8 @@ func startFix(c scheduler.Client, t scheduler.TaskView, _ string, out io.Writer)
 	return nil
 }
 
-// choicesFor lists the choices for each Needs you reason in the order that the
-// palette shows them, the default first.
+// choicesFor lists the choices for each Needs you reason in the order that
+// lineup decide lists them, the default first.
 var choicesFor = map[lifecycle.Reason][]choice{
 	lifecycle.ReasonTabClosed:   {restore, closeTask},
 	lifecycle.ReasonQuestion:    {answer, openTab},
@@ -147,8 +147,8 @@ func decisions(v scheduler.BoardView) []decision {
 	return ds
 }
 
-// cmdDecide backs the palette actions in rex/lineup.lua, which read its --json
-// output.
+// cmdDecide lists each Task in Needs you with its choices, or runs one choice
+// (PROD-PALETTE-002).
 func cmdDecide(c scheduler.Client, args []string, out io.Writer) error {
 	var asJSON bool
 	fs, err := parse("decide", `[--json] | <task> <choice> ["<text>"]`, args, func(fs *flag.FlagSet) {

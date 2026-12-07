@@ -49,7 +49,7 @@ type Request struct {
 	// Stats is what a stats op counts.
 	Stats *StatsQuery `json:"stats,omitempty"`
 	// Block and Dir are the Rex block and the folder of a statusline call,
-	// of a here call, or of a close with no Task (PROD-TABS-021).
+	// or of a close with no Task (PROD-TABS-021).
 	Block string `json:"block,omitempty"`
 	Dir   string `json:"dir,omitempty"`
 	// About is the Task that a Lead's ask is about, and Cite is the heading
@@ -251,18 +251,6 @@ func (s *Scheduler) Handle(ctx context.Context, req Request) (any, error) {
 			}
 		}
 		return s.closeTask(ctx, id)
-	case "here":
-		// The Task of the tab or the folder, or null when no Task has them
-		// (PROD-PALETTE-011).
-		id, err := s.here(ctx, req.Block, req.Dir)
-		if errors.Is(err, errNoTaskHere) {
-			return nil, nil
-		}
-		if err != nil {
-			return nil, err
-		}
-		var v TaskView
-		return &v, s.with(id, func(r *Record) error { v = r.view(); return nil })
 	case "archive":
 		return nil, s.with(req.Task, func(r *Record) error {
 			if r.Stage != lifecycle.Done {

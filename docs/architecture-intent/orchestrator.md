@@ -11,9 +11,9 @@ Not: four agents, one for each Hub tab; a router that sends each event to a hand
 
 ## ARCH-ORCH-002: The Orchestrator gets no alert wake-ups
 
-Nothing in lineup wakes the Orchestrator. The Hub starts it with no first message, the Scheduler never types into its pane, and no background command or channel feeds it. The Orchestrator takes a turn only for a message from the user. The Board's toasts, the Board's status record, and Rex's palette carry each alert to the user.
+Nothing in lineup wakes the Orchestrator. The Hub starts it with no first message, the Scheduler never types into its pane, and no background command or channel feeds it. The Orchestrator takes a turn only for a message from the user. The Board's toasts and the Board's status record carry each alert to the user.
 
-Because: each alert cost an agent turn, and the palette asks the same choices from any tab with no agent turn.
+Because: each alert cost an agent turn, and the Board shows each Task that needs the user with no agent turn.
 Not: a background `lineup watch`; a Claude channel; the Scheduler types each alert into the pane; a prompt hook as the alert wake-up; `lineup watch` under Claude's Monitor tool.
 
 ## ARCH-ORCH-003: Prompt hooks give the Orchestrator its live facts

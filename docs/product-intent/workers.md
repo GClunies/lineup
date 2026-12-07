@@ -32,7 +32,7 @@ In CI debug and Responding, a Worker checks each change against the intent of th
 
 ## PROD-WORKER-008: The user can steer a running Worker
 
-The user can talk to a Worker at any time. The user types in the Worker's tab, or runs `lineup steer <task> "<text>"`, which types the text into the Worker and records it. The Orchestrator passes the user's words to a Worker with `lineup steer`, unchanged, and the palette action `Tell a Worker…` does the same. A steer needs a live Worker. lineup types a Stage prompt only when the Worker is idle or done, so a prompt never interrupts a message that the user typed. The prompt waits for the Worker's next idle.
+The user can talk to a Worker at any time. The user types in the Worker's tab, or runs `lineup steer <task> "<text>"`, which types the text into the Worker and records it. The Orchestrator passes the user's words to a Worker with `lineup steer`, unchanged. A steer needs a live Worker. lineup types a Stage prompt only when the Worker is idle or done, so a prompt never interrupts a message that the user typed. The prompt waits for the Worker's next idle.
 
 ## PROD-WORKER-009: A restore brings back the same Worker
 

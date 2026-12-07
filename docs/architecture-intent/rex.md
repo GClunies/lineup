@@ -1,6 +1,6 @@
 # Rex Architecture Intent
 
-This file states how lineup uses Rex sessions, tabs, status records, and the palette.
+This file states how lineup uses Rex sessions, tabs, and status records.
 
 ## ARCH-REX-001: Every block call names its session
 
@@ -31,22 +31,16 @@ The Board sends each toast as an OSC 777 notification from its own pane, so a cl
 
 Because: the Scheduler runs under launchd with no terminal, so it has no pane to notify from.
 
-## ARCH-REX-006: lineup owns the choices and the actions, and the Lua file only asks
+## ARCH-REX-007: lineup writes no Rex config file
 
-lineup holds the choices of each Needs you reason and the actions of each Task. `lineup decide --json` lists the Tasks in Needs you with their choices, and `lineup decide <task> <choice>` runs one. `lineup here --json` lists the Task of a tab with its actions and their letters. The palette actions in lineup's Lua file only ask with Rex prompts, run lineup commands that exist, and open the URLs that lineup names. The Lua file holds one lineup rule, the agent Stages of each Kind, and a test checks that table against the lifecycle.
+lineup writes no file in Rex's config folder, defines no action in Rex's command palette, and owns no key binding.
 
-Because: CI cannot test the Lua file, and choices there repeat lineup's reason names.
-Not: the choices or the actions in the Lua file.
+Because: Rex owns panes, tabs, windows, and the palette, and the Board owns the Board's jobs.
+Not: a Lua file of palette actions beside Rex's init file; lineup edits the user's Rex init file.
 
-## ARCH-REX-007: lineup writes only its own Lua file
+## ARCH-REX-008: lineup opens no Rex prompt
 
-Each time lineup opens the Hub, it brings its own Lua file up to date, beside Rex's init file. `REX_CONFIG` names the init file when it is set. The Lua file runs lineup by the absolute path of its binary, because `rex.exec` runs a command with the Rex server's `PATH`. The user adds `require("lineup")` to the init file and binds keys to the named actions there. On a Rex server below API revision 17, the Lua file defines no action.
-
-Not: lineup edits the user's Rex init file; lineup owns the key bindings.
-
-## ARCH-REX-008: The user opens each prompt
-
-A Rex prompt opens only when the user runs a palette action. No part of lineup pushes a prompt when a Task starts to need the user.
+No part of lineup opens a Rex prompt. The Board asks the user in its own pane, and the Orchestrator asks in its chat.
 
 Because: a pushed prompt opens over the tab where the user works, and Rex answers `busy` while another prompt is open.
 Not: the Scheduler pushes a prompt.

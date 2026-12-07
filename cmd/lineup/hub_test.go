@@ -85,7 +85,7 @@ func TestTheAgentLearnsWhichTrackersAreOnAtEachPrompt(t *testing.T) {
 	}
 }
 
-func TestAgentRoleLeavesNeedsYouToThePalette(t *testing.T) {
+func TestAgentRoleLeavesNeedsYouToTheBoard(t *testing.T) {
 	raw, _, err := agentFiles(agentRole, agentSettings, "/Users/g/issues", "/Users/g/.config/lineup/config.toml", "/Users/g/bin/lineup", "/Users/g/.claude/projects/-Users-g-state-lineup", nil, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -106,7 +106,7 @@ func TestAgentRoleLeavesNeedsYouToThePalette(t *testing.T) {
 		t.Fatalf("the role has no Needs you section:\n%s", role)
 	}
 	needs, _, _ = strings.Cut(needs, "\n## ")
-	for _, want := range []string{"What Needs Me…", "`lineup decide`", "`lineup decide <task> <choice>`", "Ready to land: ENG-571, PR #4636", "These lines are your only alert."} {
+	for _, want := range []string{"on the Board", "`lineup decide`", "`lineup decide <task> <choice>`", "Ready to land: ENG-571, PR #4636", "These lines are your only alert."} {
 		if !strings.Contains(needs, want) {
 			t.Errorf("the Needs you section has no %s", want)
 		}

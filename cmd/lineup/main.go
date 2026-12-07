@@ -112,8 +112,6 @@ const usage = `usage: lineup [command]
   lineup close [<task>]        end the Task, and close its tab and worktree. With no
                                <task>, end the Task of this tab or this folder
   lineup archive <task>        close a Done Task's tab and worktree, and hide it from the Board
-  lineup here [--json]         list the Task of this tab or this folder, and its actions,
-                               each with its letter
 `
 
 func main() {
