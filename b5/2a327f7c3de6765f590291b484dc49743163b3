@@ -1,0 +1,21 @@
+internal/worktree/worktree_test.go
+  s_13cd611afbdc0e::t_fd99d731702ea8 94-96
+  s_13cd611afbdc0e::t_af4ec6aa208f63 31-32,40,43-45
+  s_13cd611afbdc0e::t_3e018a02884231 197-260
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "b52a327f7c3de6765f590291b484dc49743163b3",
+  "prompts": {},
+  "sessions": {
+    "s_13cd611afbdc0e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2b9dd927-bb0b-465b-8ff3-fff3cfc8dac1",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
