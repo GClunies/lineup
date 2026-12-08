@@ -1,0 +1,22 @@
+GLOSSARY.md
+  s_ca2a6b4a643c82::t_34f97d0c39fe41 120
+docs/product-intent/board.md
+  s_ca2a6b4a643c82::t_e207e2134a5ea3 159
+  s_ca2a6b4a643c82::t_7620dd542c0d00 155
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "5573933d4c27f636a22965bc687a8cba9b8c9182",
+  "prompts": {},
+  "sessions": {
+    "s_ca2a6b4a643c82": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "5d6f0fcd-c20f-4c8a-8aba-93753a230fa0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
