@@ -374,7 +374,8 @@ func (m Model) showAll(g string) Model {
 }
 
 // toggleDone hides Done if it shows, and shows it, open, if it is hidden.
-// The Project view and the Repo view hide and show the rows of Done too.
+// While Done is hidden, the Project view and the Repo view hide each row
+// with the word done (PROD-BOARD-043).
 func (m Model) toggleDone() Model {
 	hide := !m.lay.hidden[groupDone]
 	m.lay = m.lay.withHidden(groupDone, hide)

@@ -674,14 +674,15 @@ func (m Model) rowLines(w, h int) []rowLine {
 	// tally is what the heading of section g with n rows shows after the
 	// name. A Project counts its merged build Tasks among its build Tasks and
 	// Issue rows, as in Billing · 3/5 merged, and shows no count without them
-	// (PROD-BOARD-029). Any other heading counts its rows: a group of the
-	// Task view, No Project, and Ad hoc.
+	// (PROD-BOARD-029). The count holds the done rows that d hides
+	// (PROD-BOARD-043). Any other heading counts the rows that show: a group
+	// of the Task view, No Project, and Ad hoc.
 	tally := func(g string, n int) string {
 		if m.view == viewTask || m.place.name(g) == noProject || m.view == viewRepo && g == adHoc {
 			return " " + m.countText(g, n)
 		}
 		merged, total := 0, 0
-		for _, id := range m.place.rows[g] {
+		for _, id := range slices.Concat(m.place.rows[g], m.place.hidden[g]) {
 			t, isTask := tasks[id]
 			switch {
 			case !isTask:

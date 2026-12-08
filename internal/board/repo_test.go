@@ -185,6 +185,76 @@ func TestEnterOnARepoLineClosesAndOpensTheRepo(t *testing.T) {
 	}
 }
 
+// withDoneRepos is repoBoard with two more merged build Tasks: ENG-3 of
+// Billing in data, which the Tracker holds open, so it is in Follow-up, and
+// OPS-1 in Done, the only row of ops.
+func withDoneRepos(m Model) Model {
+	v := m.board
+	followUp := tv("ENG-3", lifecycle.Done, "data", "Bill the trial", "#3 merged", time.Hour)
+	ops := tv("OPS-1", lifecycle.Done, "ops", "Rotate the keys", "#4 merged", time.Hour)
+	followUp.Outcome, ops.Outcome = string(lifecycle.OutcomeMerged), string(lifecycle.OutcomeMerged)
+	v.Tasks = append(slices.Clone(v.Tasks), followUp, ops)
+	issues := append(slices.Clone(m.mine.lin[acme.ID]), inProject("ENG-3", "Billing", "started"))
+	return feed(m, boardMsg(v), mineIssuesMsg{ws: acme, live: true, issues: issues})
+}
+
+// d hides each row with the word done in the Repo view: ENG-3 of Follow-up,
+// and WEB-2 and OPS-1 of Done. ops, whose rows are all done, has no line.
+// Billing in data keeps its merged count, and each Repo line and No Project
+// count only the rows that show. A second d shows every row again
+// (PROD-BOARD-043).
+func TestDHidesEachDoneRowInTheRepoView(t *testing.T) {
+	m := withDoneRepos(repoBoard(t))
+	all := slices.Concat([]string{
+		" data 5", "   Billing · 1/3 merged", "ENG-2", "ENG-1", "ENG-3", "   audit · 0/1 merged", "AUD-2", "   No Project 1", "ENG-9",
+		" ops 1", "   No Project 1", "OPS-1",
+		" web 3", "   Billing · 0/1 merged", "WEB-1", "   No Project 2", "LOCAL-1", "WEB-2",
+	}, repoOutline[14:])
+	if got := outline(m); !slices.Equal(got, all) {
+		t.Fatalf("before d the Repo view shows\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(all, "\n"))
+	}
+	m, _ = press(m, "d")
+	hidden := slices.Concat([]string{
+		" data 4", "   Billing · 1/3 merged", "ENG-2", "ENG-1", "   audit · 0/1 merged", "AUD-2", "   No Project 1", "ENG-9",
+		" web 2", "   Billing · 0/1 merged", "WEB-1", "   No Project 1", "LOCAL-1",
+	}, repoOutline[14:])
+	if got := outline(m); !slices.Equal(got, hidden) {
+		t.Fatalf("after d the Repo view shows\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(hidden, "\n"))
+	}
+	for _, id := range []string{"ENG-3", "WEB-2", "OPS-1", repoKey("ops"), headingKey("ops › No Project")} {
+		if slices.Contains(m.rowIDs(), id) {
+			t.Errorf("%s is a stop after d: %v", id, m.rowIDs())
+		}
+	}
+	m, _ = press(m, "d")
+	if got := outline(m); !slices.Equal(got, all) {
+		t.Fatalf("after a second d the Repo view shows\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(all, "\n"))
+	}
+}
+
+// When d hides the selected done row, or the line or a heading of ops, whose
+// rows are all done, the selection goes to the first row (PROD-BOARD-005,
+// PROD-BOARD-043).
+func TestDMovesTheSelectionOffAHiddenDoneRowInTheRepoView(t *testing.T) {
+	for _, sel := range []string{"ENG-3", "OPS-1", repoKey("ops"), headingKey("ops › No Project")} {
+		m := withDoneRepos(repoBoard(t))
+		m.sel = sel
+		if m, _ = press(m, "d"); m.sel != "ENG-2" {
+			t.Errorf("d on %s selects %q, want the first row ENG-2:\n%s", sel, m.sel, screen(m))
+		}
+	}
+}
+
+// The filter finds a done row that d hides, under the line of its Repo
+// (PROD-BOARD-015, PROD-BOARD-043).
+func TestTheFilterFindsAHiddenDoneRowInTheRepoView(t *testing.T) {
+	m := withDoneRepos(repoBoard(t))
+	m, _ = press(m, "d", "/", "rotate")
+	if got, want := outline(m), []string{" ops 1", "   No Project 1", "OPS-1"}; !slices.Equal(got, want) {
+		t.Fatalf("the filter shows\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+}
+
 // A tap on a Repo line closes and opens the Repo, as enter does, and opens no
 // menu (PROD-BOARD-041).
 func TestATapOnARepoLineClosesAndOpensTheRepo(t *testing.T) {
