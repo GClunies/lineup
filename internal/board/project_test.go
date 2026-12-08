@@ -197,8 +197,9 @@ func TestTheProjectViewGroupsTheRowsByProject(t *testing.T) {
 }
 
 // A Task with no Project of its own takes the Project of its Linear Issue,
-// and a QA Task takes the Project of its build Task. The rows sort by their
-// word, and the Lead comes first among equals (PROD-BOARD-029).
+// and a QA Task takes the Project of its build Task (PROD-BOARD-029). The
+// rows sort by their word, and the Lead comes first among equals
+// (PROD-BOARD-045).
 func TestTheProjectViewSortsTheRowsByTheirWord(t *testing.T) {
 	m := projectBoard(t)
 	want := []string{"ENG-2", "LEAD-1", "ENG-1", "QA-ENG-3", "ENG-5", "ENG-4", "ENG-3"}

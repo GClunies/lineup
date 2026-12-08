@@ -136,7 +136,7 @@ func (m Model) saveView() tea.Cmd {
 }
 
 // word is the status word of a row in the Project view and the Repo view.
-// The rows of a section sort in the order of the words (PROD-BOARD-029).
+// The rows of a section sort in the order of the words (PROD-BOARD-045).
 type word int
 
 const (
