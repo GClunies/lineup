@@ -176,4 +176,8 @@ In the Project view and the Repo view, `d` hides each row with the word `done`, 
 
 ## PROD-BOARD-045: The rows of a Project show in the order of the work
 
-In the Project view, the Task rows with `needs you`, `working`, `waiting`, or `QA` show first, in that order, with the Lead first among equals. The Issue rows follow, `next` before `blocked`, and the `done` rows come last. Among the Issue rows of one word, a lower dependency level comes first, then priority, urgent first and no priority last, then natural ID order. So each Issue row shows above each Issue row that it blocks. An Issue has level 0 when the Board reads none of its open blockers, and any other Issue is one level above its highest such blocker.
+In the Project view, the Task rows with `needs you`, `working`, `waiting`, or `QA` show first, in that order. The Issue rows follow, `next` before `blocked`, and the `done` rows come last. Among the Issue rows of one word, a lower dependency level comes first, then priority, urgent first and no priority last, then natural ID order. So each Issue row shows above each Issue row that it blocks. An Issue has level 0 when the Board reads none of its open blockers, and any other Issue is one level above its highest such blocker.
+
+## PROD-BOARD-046: The Task rows of one word show in the order of the lifecycle
+
+In the Project view, the Lead comes first among the Task rows of one status word. The other Task rows of that word follow the order of their Stages in the lifecycle, for example `CI running` before `in review`, and `QA waiting` before `verifying`.
