@@ -265,6 +265,51 @@ func TestTheRowsOfAProjectShowInTheOrderOfTheWork(t *testing.T) {
 	}
 }
 
+// In the Project view and the Repo view, the Lead comes first among the Task
+// rows of one word, and the other Task rows follow the order of their Stages
+// in the lifecycle, against their order in the Task view. A Stage that the
+// Board does not know comes after each Stage that it knows (PROD-BOARD-046).
+func TestTheTaskRowsOfOneWordShowInTheOrderOfTheLifecycle(t *testing.T) {
+	task := func(id string, st lifecycle.Stage, kind lifecycle.Kind) scheduler.TaskView {
+		task := tv(id, st, "data", "Title of "+id, "", time.Hour)
+		task.Kind, task.Project = kind, "Billing"
+		return task
+	}
+	asks := task("ENG-21", lifecycle.Working, lifecycle.KindBuild)
+	asks.Flag, asks.Group = "question", "Needs you"
+	unknown := task("ENG-18", lifecycle.InReview, lifecycle.KindBuild)
+	unknown.StageKey = "new_stage"
+	shaping := lead(lifecycle.Shaping)
+	shaping.Repo = "data"
+	// Each word lists its rows here against the order of the lifecycle.
+	m := newModel(&fakeClient{}, scheduler.BoardView{Thresholds: builds(0, 5), Tasks: []scheduler.TaskView{
+		task("QA-ENG-23", lifecycle.QAFailed, lifecycle.KindQA), task("ENG-22", lifecycle.ReadyToLand, lifecycle.KindBuild), asks,
+		task("ENG-11", lifecycle.Responding, lifecycle.KindBuild), task("ENG-12", lifecycle.CIDebug, lifecycle.KindBuild), task("ENG-13", lifecycle.Working, lifecycle.KindBuild), shaping,
+		unknown, task("ENG-15", lifecycle.InReview, lifecycle.KindBuild), task("ENG-14", lifecycle.CIRunning, lifecycle.KindBuild),
+		task("QA-ENG-17", lifecycle.Verifying, lifecycle.KindQA), task("QA-ENG-16", lifecycle.QAWaiting, lifecycle.KindQA),
+	}})
+	m.width, m.height = 120, 40
+	m.layout()
+	want := []string{"ENG-21", "ENG-22", "QA-ENG-23", "LEAD-1", "ENG-13", "ENG-12", "ENG-11", "ENG-14", "ENG-15", "ENG-18", "QA-ENG-16", "QA-ENG-17"}
+	words := []string{"needs you", "needs you", "needs you", "working", "working", "working", "working", "waiting", "waiting", "waiting", "QA", "QA"}
+	for _, c := range []struct {
+		view    view
+		section string
+	}{{viewProject, "Billing"}, {viewRepo, "data" + repoSep + "Billing"}} {
+		if m, _ = press(m, "v"); m.view != c.view {
+			t.Fatalf("v shows the %s, want the %s", m.view, c.view)
+		}
+		if got := rowsOf(m, c.section); !slices.Equal(got, want) {
+			t.Fatalf("%s holds %v in the %s, want %v:\n%s", c.section, got, c.view, want, screen(m))
+		}
+		for i, id := range want {
+			if got := wordOf(t, m, id); got != words[i] {
+				t.Errorf("%s shows %q in the %s, want %q", id, got, c.view, words[i])
+			}
+		}
+	}
+}
+
 // For any acyclic graph of blockers among the Issues of one Project, with any
 // IDs, priorities, and Issue groups, the Project view and the Repo view show
 // each Issue once, and each Issue row above each Issue row that it blocks

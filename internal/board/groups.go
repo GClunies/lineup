@@ -245,11 +245,13 @@ func (m Model) taskPlacement() placement {
 
 // listedRow is a row that the Task view lists, as the Project view and the
 // Repo view place it. issue is the Issue row behind it, and nil for a Task
-// row. A hidden row is a done row while Done is hidden: its section counts it
-// but does not show it (PROD-BOARD-044).
+// row. stage is the Stage of a Task row, past every Stage for a key that does
+// not parse, and the same for each Issue row. A hidden row is a done row while
+// Done is hidden: its section counts it but does not show it (PROD-BOARD-044).
 type listedRow struct {
 	id, project, repo   string
 	w                   word
+	stage               lifecycle.Stage
 	issue               *issueRow
 	lead, adHoc, hidden bool
 }
@@ -258,14 +260,20 @@ type listedRow struct {
 // Done. A row of any other hidden group shows only under a filter, as in the
 // Task view. While Done is hidden, each row with the word done is hidden,
 // those of Follow-up too, and under a filter the matches show
-// (PROD-BOARD-044). The rows sort by their word, a Lead first among equals.
-// The Issue rows of one word sort in the order of the work, and the Task rows
-// of one word keep their order in the Task view (PROD-BOARD-045).
+// (PROD-BOARD-044). The rows sort by their word (PROD-BOARD-045). Among the
+// Task rows of one word, a Lead comes first, then the order of the Stages in
+// the lifecycle (PROD-BOARD-046). The Issue rows of one word sort in the order
+// of the work (PROD-BOARD-045). Rows that tie keep their order in the Task
+// view.
 func (m Model) listedRows(tasks placement) []listedRow {
 	projects := m.rowProjects()
 	of := map[string]listedRow{}
 	for _, t := range m.tasks {
-		of[t.ID] = listedRow{id: t.ID, project: projects[t.ID], repo: t.Repo, w: taskWord(t), lead: t.Kind == lifecycle.KindLead, adHoc: t.AdHoc}
+		st, err := lifecycle.ParseStage(t.StageKey)
+		if err != nil {
+			st = lifecycle.Stage(len(lifecycle.Stages()))
+		}
+		of[t.ID] = listedRow{id: t.ID, project: projects[t.ID], repo: t.Repo, w: taskWord(t), stage: st, lead: t.Kind == lifecycle.KindLead, adHoc: t.AdHoc}
 	}
 	for i, r := range m.issues {
 		of[r.ID] = listedRow{id: r.ID, project: projects[r.ID], repo: r.Repo, w: issueWord(r), issue: &m.issues[i]}
@@ -283,7 +291,7 @@ func (m Model) listedRows(tasks placement) []listedRow {
 		}
 	}
 	slices.SortStableFunc(rows, func(a, b listedRow) int {
-		return cmp.Or(cmp.Compare(a.w, b.w), cmp.Compare(last(!a.lead), last(!b.lead)), byWork(a.issue, b.issue))
+		return cmp.Or(cmp.Compare(a.w, b.w), cmp.Compare(last(!a.lead), last(!b.lead)), cmp.Compare(a.stage, b.stage), byWork(a.issue, b.issue))
 	})
 	return rows
 }
@@ -291,7 +299,7 @@ func (m Model) listedRows(tasks placement) []listedRow {
 // byWork orders the Issue rows a and b in the order of the work: a lower
 // dependency level first, so that a row shows above each row that it blocks,
 // then priority, and then natural ID. The URL only makes the order total. A
-// Task row keeps its place (PROD-BOARD-045).
+// Task row ties (PROD-BOARD-045).
 func byWork(a, b *issueRow) int {
 	if a == nil || b == nil {
 		return 0
