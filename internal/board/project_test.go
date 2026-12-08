@@ -265,6 +265,66 @@ func TestTheRowsOfAProjectShowInTheOrderOfTheWork(t *testing.T) {
 	}
 }
 
+// For any acyclic graph of blockers among the Issues of one Project, with any
+// IDs, priorities, and Issue groups, the Project view and the Repo view show
+// each Issue once, and each Issue row above each Issue row that it blocks
+// (PROD-BOARD-045).
+func TestEachIssueRowShowsAboveTheRowsThatItBlocks(t *testing.T) {
+	rapid.Check(t, func(t *rapid.T) {
+		n := rapid.IntRange(1, 12).Draw(t, "Issues")
+		numbers := make([]int, n)
+		for i := range numbers {
+			numbers[i] = i + 1
+		}
+		numbers = rapid.Permutation(numbers).Draw(t, "numbers")
+		ids := make([]string, n)
+		blocks := map[string][]string{} // the IDs of the Issues that each Issue blocks
+		var lin []linear.Issue
+		for i := range n {
+			ids[i] = fmt.Sprintf("ENG-%d", numbers[i])
+			// An Issue is blocked only by the Issues drawn before it, so the
+			// graph has no cycle.
+			var blockers []string
+			if i > 0 {
+				for _, b := range rapid.SliceOfNDistinct(rapid.IntRange(0, i-1), 0, i, rapid.ID[int]).Draw(t, "blockers") {
+					blockers = append(blockers, ids[b])
+					blocks[ids[b]] = append(blocks[ids[b]], ids[i])
+				}
+			}
+			is := inProject(ids[i], "Billing", rapid.SampledFrom([]string{"unstarted", "backlog"}).Draw(t, "state"), blockers...)
+			is.Priority = rapid.IntRange(0, 4).Draw(t, "priority")
+			lin = append(lin, is)
+		}
+		m := newModel(&fakeClient{}, scheduler.BoardView{Thresholds: builds(0, 5)})
+		m.width, m.height = 120, 1000
+		m.layout()
+		m = feed(m, mineIssuesMsg{ws: acme, live: true, issues: lin})
+		for _, c := range []struct {
+			view    view
+			section string
+		}{{viewProject, "Billing"}, {viewRepo, noRepo + repoSep + "Billing"}} {
+			if m, _ = press(m, "v"); m.view != c.view {
+				t.Fatalf("v shows the %s, want the %s", m.view, c.view)
+			}
+			rows := rowsOf(m, c.section)
+			if !slices.Equal(slices.Sorted(slices.Values(rows)), slices.Sorted(slices.Values(ids))) {
+				t.Fatalf("%s holds %v in the %s, want each of %v once", c.section, rows, c.view, ids)
+			}
+			at := map[string]int{}
+			for i, id := range rows {
+				at[id] = i
+			}
+			for u, vs := range blocks {
+				for _, v := range vs {
+					if at[u] > at[v] {
+						t.Fatalf("%s shows below %s, which it blocks, in the %s: %v", u, v, c.view, rows)
+					}
+				}
+			}
+		}
+	})
+}
+
 // A row that needs the user and a blocked row show their word in pink, and a
 // done row and a Backlog row fade (PROD-BOARD-029).
 func TestTheProjectViewColorsTheWords(t *testing.T) {
