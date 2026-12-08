@@ -318,7 +318,7 @@ func TestTheSelectionHasABackgroundOverTheFullWidth(t *testing.T) {
 		{"a row that needs the user", at(exampleBoard(), 95, "AH-63"), "AH-63", "AH-64"},
 		{"a row cut to fit 30 columns", at(exampleBoard(), 30, "AH-64"), "AH-64", "AH-63"},
 		{"a heading", at(exampleBoard(), 95, headingKey("Working")), "Working 1", "AH-64"},
-		{"a menu item", menu, "▸ open the tab", "go to the Worker"},
+		{"a menu item", menu, "▸ open the tab", "details"},
 		{"a marked Issue row", marked.m, "ENG-9", "LOCAL-1"},
 	} {
 		raw := strings.Split(c.m.View().Content, "\n")

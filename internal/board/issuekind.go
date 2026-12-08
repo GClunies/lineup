@@ -230,25 +230,7 @@ func (m Model) showIssue(r issueRow) (tea.Model, tea.Cmd) {
 	if note := r.note(); note != "" {
 		head += " " + bad.Render(note) + "\n"
 	}
-	head += "\n"
-	m.detail = true
-	m.detailGen++
-	m.vp.SetContent(head + dim.Render(" loading…"))
-	m.vp.GotoTop()
-	gen, md, width := m.detailGen, m.md, max(m.width-4, 20)
-	return m, func() tea.Msg {
-		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-		defer cancel()
-		text, err := tr.description(ctx)
-		if err != nil {
-			return detailMsg{gen: gen, text: head + bad.Render(" "+err.Error())}
-		}
-		lines := md.Lines(r.ID, text, width)
-		if len(lines) == 0 {
-			return detailMsg{gen: gen, text: head + dim.Render(" no description")}
-		}
-		return detailMsg{gen: gen, text: head + " " + strings.Join(lines, "\n ")}
-	}
+	return m.openDetail(r.ID, head+"\n", tr.description)
 }
 
 // statusList is the list that s opens on the Model's pick.

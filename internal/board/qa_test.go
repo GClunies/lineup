@@ -110,7 +110,7 @@ func TestTheKeysOnAQARow(t *testing.T) {
 		op   string
 	}{
 		{[]string{"shift+enter"}, "open"},
-		{[]string{"enter"}, "open"},
+		{[]string{"enter"}, "ticket"},
 		{[]string{"p"}, ""},
 		{[]string{"x", "y"}, "close"},
 	} {

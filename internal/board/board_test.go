@@ -45,6 +45,8 @@ func (f *fakeClient) Do(req scheduler.Request, out any) error {
 		}
 	}
 	switch req.Op {
+	case "ticket":
+		*(out.(*string)) = "Ticket of " + req.Task
 	case "review":
 		*(out.(*scheduler.ReviewResult)) = f.review
 	case "open":
@@ -220,9 +222,9 @@ func TestKeyGating(t *testing.T) {
 	}{
 		{"ENG-590", "a", ""},
 		{"WEB-12", "s", ""},
-		{"WEB-12", "shift+enter", ""},
+		{"WEB-12", "shift+enter", "open"},
 		{"ENG-590", "shift+enter", "open"},
-		{"ENG-590", "enter", "open"},
+		{"ENG-590", "enter", "ticket"},
 	}
 	for _, c := range cases {
 		f := &fakeClient{}
@@ -578,8 +580,8 @@ func TestFooterShowsTheKeysForTheSelection(t *testing.T) {
 		want, not []string
 	}{
 		{"ENG-700", []string{"shift+enter merge the PR"}, []string{"shift+enter start"}},
-		{"ENG-601", []string{"x close"}, []string{"shift+enter"}},
-		{"ENG-560", []string{"x archive"}, []string{"x close", "shift+enter"}},
+		{"ENG-601", []string{"shift+enter go to the Worker", "enter details", "x close"}, []string{"merge the PR"}},
+		{"ENG-560", []string{"shift+enter go to the Worker", "enter details"}, []string{"x close"}},
 	}
 	for _, c := range cases {
 		m.sel = c.sel
@@ -608,10 +610,10 @@ func TestTheMessageShowsWithTheHintsUntilTheNextKey(t *testing.T) {
 	f := &fakeClient{}
 	m := exampleBoard()
 	m.client, m.sel = f, "AH-64"
-	m, cmd := press(m, "enter")
+	m, cmd := press(m, "shift+enter")
 	m = run(m, cmd)
 	if got := f.ops(); !slices.Equal(got, []string{"open"}) {
-		t.Fatalf("enter sent %v, want open", got)
+		t.Fatalf("shift+enter sent %v, want open", got)
 	}
 	lines := strings.Split(footerAt(m, 95), "\n")
 	if n := len(lines); n < 2 || lines[n-2] != " open AH-64 ok" || !strings.HasSuffix(lines[n-1], "? all keys") {
@@ -1050,7 +1052,7 @@ func TestOneSlotToastForSeveralDoneTasks(t *testing.T) {
 	}
 }
 
-func TestEnterRestoresAClosedWorker(t *testing.T) {
+func TestShiftEnterRestoresAClosedWorker(t *testing.T) {
 	f := &fakeClient{open: scheduler.OpenResult{Action: scheduler.OpenRestored}}
 	v := fixture()
 	closed := tv("ENG-700", lifecycle.Working, "data", "Backfill events", "tab closed", time.Minute)
@@ -1058,12 +1060,12 @@ func TestEnterRestoresAClosedWorker(t *testing.T) {
 	v.Tasks = append(v.Tasks, closed)
 	m := newModel(f, v)
 	m.sel = "ENG-700"
-	if !strings.Contains(ansi.Strip(m.footer()), "enter restore the Worker") || strings.Contains(ansi.Strip(m.footer()), "go to the Worker") {
+	if !strings.Contains(ansi.Strip(m.footer()), "shift+enter restore the Worker") || strings.Contains(ansi.Strip(m.footer()), "go to the Worker") {
 		t.Fatalf("footer = %q, want the restore hint", m.footer())
 	}
-	m2, cmd := press(m, "enter")
+	m2, cmd := press(m, "shift+enter")
 	if cmd == nil {
-		t.Fatal("enter sent nothing")
+		t.Fatal("shift+enter sent nothing")
 	}
 	m2 = run(m2, cmd)
 	if len(f.calls) != 1 || f.calls[0].Op != "open" || f.calls[0].Task != "ENG-700" {
@@ -1075,8 +1077,8 @@ func TestEnterRestoresAClosedWorker(t *testing.T) {
 }
 
 // A Done build Task with no tab keeps its conversation, in its kept worktree
-// or read-only in the main checkout, so enter restores its Worker.
-func TestEnterRestoresTheWorkerOfADoneBuildTaskWithNoTab(t *testing.T) {
+// or read-only in the main checkout, so shift+enter restores its Worker.
+func TestShiftEnterRestoresTheWorkerOfADoneBuildTaskWithNoTab(t *testing.T) {
 	f := &fakeClient{open: scheduler.OpenResult{Action: scheduler.OpenRestored}}
 	v := fixture()
 	kept := tv("ENG-702", lifecycle.Done, "data", "Add billing model", "#42 merged · worktree until Nov 14", time.Hour)
@@ -1090,12 +1092,12 @@ func TestEnterRestoresTheWorkerOfADoneBuildTaskWithNoTab(t *testing.T) {
 		t.Fatalf("footer = %q, want no restore for a Done review", m.footer())
 	}
 	m.sel = "ENG-702"
-	if !strings.Contains(ansi.Strip(m.footer()), "enter restore the Worker") || !strings.Contains(ansi.Strip(m.footer()), "x archive") {
+	if !strings.Contains(ansi.Strip(m.footer()), "shift+enter restore the Worker") || !strings.Contains(ansi.Strip(m.footer()), "x archive") {
 		t.Fatalf("footer = %q, want the restore and archive hints", m.footer())
 	}
-	m2, cmd := press(m, "enter")
+	m2, cmd := press(m, "shift+enter")
 	if cmd == nil {
-		t.Fatal("enter sent nothing")
+		t.Fatal("shift+enter sent nothing")
 	}
 	run(m2, cmd)
 	if len(f.calls) != 1 || f.calls[0].Op != "open" || f.calls[0].Task != "ENG-702" {
@@ -1103,11 +1105,11 @@ func TestEnterRestoresTheWorkerOfADoneBuildTaskWithNoTab(t *testing.T) {
 	}
 }
 
-func TestEnterOnALiveWorkerOffersTheWorker(t *testing.T) {
+func TestShiftEnterOnALiveWorkerOffersTheWorker(t *testing.T) {
 	f := &fakeClient{}
 	m := newModel(f, fixture())
-	m.sel = "ENG-590"
-	if !strings.Contains(ansi.Strip(m.footer()), "enter go to the Worker") || strings.Contains(ansi.Strip(m.footer()), "restore the Worker") {
+	m.sel = "ENG-592"
+	if !strings.Contains(ansi.Strip(m.footer()), "shift+enter go to the Worker") || strings.Contains(ansi.Strip(m.footer()), "restore the Worker") {
 		t.Fatalf("footer = %q, want the go-to hint", m.footer())
 	}
 }
