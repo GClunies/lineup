@@ -583,7 +583,7 @@ func (m Model) boardKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			return m.showAll(g), nil
 		}
 		if ok {
-			return m, m.openTask(t.ID)
+			return m.showTask(t)
 		}
 	case "shift+enter":
 		if ok {
@@ -622,10 +622,14 @@ func (m Model) move(d int) Model {
 }
 
 // nextStep runs the next step of the Task t. A step that changes something
-// asks yes or no first, and any other step opens the tab (PROD-BOARD-035).
+// asks yes or no first, and any other step opens the tab. A Task with no
+// next step goes to its Worker, or restores it (PROD-BOARD-035).
 func (m Model) nextStep(t scheduler.TaskView) (tea.Model, tea.Cmd) {
 	ch, ok := scheduler.NextStep(t)
 	if !ok {
+		if t.Live || restorable(t) {
+			return m, m.openTask(t.ID)
+		}
 		return m, nil
 	}
 	req, err := ch.Request(t, "")

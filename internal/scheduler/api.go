@@ -199,6 +199,8 @@ func (s *Scheduler) Handle(ctx context.Context, req Request) (any, error) {
 		return v, nil
 	case "show":
 		return s.show(ctx, req.Task)
+	case "ticket":
+		return s.ticket(ctx, req.Task)
 	case "stats":
 		return s.stats(ctx, req.Stats)
 	case "log":
@@ -468,6 +470,26 @@ func (s *Scheduler) show(ctx context.Context, id string) (TaskDetail, error) {
 	}
 	d.Events, err = s.d.Store.Events(d.ID)
 	return d, err
+}
+
+// ticket is the Task's ticket as Markdown: its Issue's description from the
+// Tracker, or the request of an ad hoc Task, which stands for its Issue
+// (PROD-BOARD-012).
+func (s *Scheduler) ticket(ctx context.Context, id string) (string, error) {
+	var is *Issue
+	var text string
+	err := s.with(id, func(r *Record) error {
+		if r.Issue != nil {
+			c := *r.Issue
+			is = &c
+		}
+		text = r.Text
+		return nil
+	})
+	if err != nil || is == nil {
+		return text, err
+	}
+	return s.d.Tracker.Description(ctx, *is)
 }
 
 func (s *Scheduler) toWorker(ctx context.Context, req Request) (any, error) {

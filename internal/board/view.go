@@ -400,15 +400,16 @@ func (m Model) ownActions() []hint {
 		return nil
 	}
 	var hs []hint
-	if ch, ok := scheduler.NextStep(t); ok {
-		hs = append(hs, hint{"shift+enter", stepName(ch)})
-	}
+	ch, hasStep := scheduler.NextStep(t)
 	switch {
+	case hasStep:
+		hs = append(hs, hint{"shift+enter", stepName(ch)})
 	case t.Live:
-		hs = append(hs, hint{"enter", "go to the Worker"})
+		hs = append(hs, hint{"shift+enter", "go to the Worker"})
 	case restorable(t):
-		hs = append(hs, hint{"enter", "restore the Worker"})
+		hs = append(hs, hint{"shift+enter", "restore the Worker"})
 	}
+	hs = append(hs, hint{"enter", "details"})
 	switch {
 	case m.preview != "":
 		hs = append(hs, hint{"p", "close the preview"})
@@ -826,14 +827,15 @@ const boardHelp = `
    g G          go to the first row, or to the last row
    /            filter the rows by ID and title; enter keeps the filter
    esc          go back: close the preview, clear the filter, then the
-                marks, or leave the description of an Issue
+                marks, or leave the detail pane
 
  Act
-   enter        look: open the description of an Issue, focus the Task's
-                tab or restore its Worker, open or close a group
-   shift+enter  run the next step: start an Issue after the skill pick, or
-                the first choice of a Task that needs you; a choice that
-                changes something asks y/n first
+   enter        look: show the ticket of a Task or an Issue, open or close
+                a group
+   shift+enter  run the next step: start an Issue after the skill pick,
+                the first choice of a Task that needs you, or else go to
+                the Worker or restore it; a choice that changes something
+                asks y/n first
    x            close the Task, or archive a Done Task, after y/n
    o            open the PR or the Issue; a local Issue opens in $EDITOR
    n            capture a new Issue; tab picks a Linear team or Project

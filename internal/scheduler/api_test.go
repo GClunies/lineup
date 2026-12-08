@@ -352,6 +352,19 @@ func TestAddTakesAGitHubIssueOfARepositoryWithNoCheckout(t *testing.T) {
 	}
 }
 
+// The ticket of a Task is its Issue's description from the Tracker, and the
+// ticket of an ad hoc Task is its request (PROD-BOARD-012).
+func TestTheTicketIsTheIssueDescriptionOrTheRequest(t *testing.T) {
+	h := newHarness(t, filepath.Join(t.TempDir(), "state.db"), nil)
+	h.working()
+	adHoc := h.do(Request{Op: "add", Repo: "web", Text: "Fix map tooltip"}).(TaskView)
+	for id, want := range map[string]string{"ENG-1": "Description of ENG-1", adHoc.ID: "Fix map tooltip"} {
+		if got := h.do(Request{Op: "ticket", Task: id}); got != want {
+			t.Errorf("ticket %s = %q, want %q", id, got, want)
+		}
+	}
+}
+
 // lineup show lists the files that a build Task's worktree changed. A review
 // Task, and a build Task whose worktree is gone, list none (PROD-WORKER-016).
 func TestShowListsTheFilesThatABuildTaskChanged(t *testing.T) {

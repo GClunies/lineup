@@ -878,6 +878,10 @@ func (t *fakeTracker) Lookup(_ context.Context, kind, id string) (Issue, error) 
 }
 func (t *fakeTracker) Begin(context.Context, Issue) error { return nil }
 
+func (t *fakeTracker) Description(_ context.Context, is Issue) (string, error) {
+	return "Description of " + is.Identifier, nil
+}
+
 // CreateFix files LOCAL-9 for an ad hoc build Task, and ENG-99 beside a
 // Linear Issue.
 func (t *fakeTracker) CreateFix(_ context.Context, build *Issue, repo, title, about string) (Issue, error) {

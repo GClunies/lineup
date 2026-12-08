@@ -159,18 +159,31 @@ func TestEnterOnAnIssueRowShowsItsDescriptionAndEscGoesBack(t *testing.T) {
 	}
 }
 
-// enter on a Task row focuses its tab, and restores a Worker that is gone
-// (PROD-BOARD-012).
-func TestEnterOnATaskRowOpensItsTab(t *testing.T) {
+// enter on a Task row shows its ticket, also on a Task in Needs you, and esc
+// goes back (PROD-BOARD-012).
+func TestEnterOnATaskRowShowsItsTicket(t *testing.T) {
 	gone := needs("ENG-701", lifecycle.Working, "tab closed", false)
 	for _, task := range []scheduler.TaskView{tv("ENG-601", lifecycle.Working, "data", "Drop legacy views", "", 0), gone} {
 		f := &fakeClient{}
 		m := newModel(f, scheduler.BoardView{Thresholds: builds(1, 5), Tasks: []scheduler.TaskView{task}})
 		m.sel = task.ID
+		if h := footerAt(m, 250); !strings.Contains(h, "enter details") {
+			t.Errorf("%s: footer %q, want enter details", task.ID, h)
+		}
 		m, cmd := press(m, "enter")
-		run(m, cmd)
-		if len(f.calls) != 1 || f.calls[0].Op != "open" || f.calls[0].Task != task.ID {
-			t.Errorf("enter on %s sent %+v, want open %s", task.ID, f.calls, task.ID)
+		m = run(m, cmd)
+		if len(f.calls) != 1 || f.calls[0].Op != "ticket" || f.calls[0].Task != task.ID {
+			t.Errorf("enter on %s sent %+v, want ticket %s", task.ID, f.calls, task.ID)
+		}
+		if v := screen(m); !strings.Contains(v, "Ticket of "+task.ID) {
+			t.Errorf("enter on %s shows no ticket:\n%s", task.ID, v)
+		}
+		if f := footerAt(m, 100); !strings.Contains(f, "esc back") {
+			t.Errorf("%s: footer %q, want esc back", task.ID, f)
+		}
+		m, _ = press(m, "esc")
+		if v := screen(m); strings.Contains(v, "Ticket of "+task.ID) || !strings.Contains(v, "▸ "+task.ID) {
+			t.Errorf("esc did not go back to the rows:\n%s", v)
 		}
 	}
 }
@@ -291,21 +304,40 @@ func TestANoToTheNextStepSendsNothing(t *testing.T) {
 	}
 }
 
-// shift+enter on a Task that does not need the user does nothing, and the
-// footer names no next step (PROD-BOARD-035).
-func TestShiftEnterOnATaskThatDoesNotNeedTheUserDoesNothing(t *testing.T) {
+// shift+enter on a Task that does not need the user goes to its live Worker,
+// and the footer says so (PROD-BOARD-035).
+func TestShiftEnterOnATaskThatDoesNotNeedTheUserGoesToTheWorker(t *testing.T) {
 	for _, st := range []lifecycle.Stage{lifecycle.Working, lifecycle.InReview, lifecycle.Done} {
 		f := &fakeClient{}
 		m := newModel(f, scheduler.BoardView{Thresholds: builds(1, 5), Tasks: []scheduler.TaskView{tv("ENG-601", st, "data", "Drop legacy views", "", 0)}})
 		m.sel = "ENG-601"
-		if h := footerAt(m, 250); strings.Contains(h, "shift+enter") {
-			t.Errorf("%s: footer %q names shift+enter", st, h)
+		if h := footerAt(m, 250); !strings.Contains(h, "shift+enter go to the Worker") {
+			t.Errorf("%s: footer %q, want shift+enter go to the Worker", st, h)
 		}
 		before := screen(m)
 		m, cmd := press(m, "shift+enter")
-		if cmd != nil || screen(m) != before || len(f.calls) != 0 {
-			t.Errorf("%s: shift+enter changed the Board, ops %v", st, f.ops())
+		run(m, cmd)
+		if screen(m) != before || len(f.calls) != 1 || f.calls[0].Op != "open" || f.calls[0].Task != "ENG-601" {
+			t.Errorf("%s: shift+enter sent %+v, want open ENG-601", st, f.calls)
 		}
+	}
+}
+
+// shift+enter on a Task with no Worker to go to or restore does nothing, and
+// the footer names no shift+enter (PROD-BOARD-035).
+func TestShiftEnterOnATaskWithNoWorkerDoesNothing(t *testing.T) {
+	done := tv("ENG-601", lifecycle.Done, "data", "Drop legacy views", "", 0)
+	done.Live, done.Tab = false, true
+	f := &fakeClient{}
+	m := newModel(f, scheduler.BoardView{Thresholds: builds(1, 5), Tasks: []scheduler.TaskView{done}})
+	m.sel = "ENG-601"
+	if h := footerAt(m, 250); strings.Contains(h, "shift+enter") {
+		t.Errorf("footer %q names shift+enter", h)
+	}
+	before := screen(m)
+	m, cmd := press(m, "shift+enter")
+	if cmd != nil || screen(m) != before || len(f.calls) != 0 {
+		t.Errorf("shift+enter changed the Board, ops %v", f.ops())
 	}
 }
 
