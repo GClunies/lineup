@@ -12,6 +12,7 @@ import (
 
 	"github.com/gclunies/lineup/internal/config"
 	"github.com/gclunies/lineup/internal/lifecycle"
+	"github.com/gclunies/lineup/internal/linear"
 	"github.com/gclunies/lineup/internal/scheduler"
 )
 
@@ -144,12 +145,13 @@ const (
 	wordWorking
 	wordWaiting
 	wordQA
-	wordBlocked
 	wordNext
+	wordBlocked
 	wordDone
 )
 
-var wordTexts = [...]string{"needs you", "working", "waiting", "QA", "blocked", "next", "done"}
+var wordTexts = [...]string{wordNeedsYou: "needs you", wordWorking: "working", wordWaiting: "waiting", wordQA: "QA",
+	wordNext: "next", wordBlocked: "blocked", wordDone: "done"}
 
 func (w word) String() string { return wordTexts[w] }
 
@@ -242,11 +244,13 @@ func (m Model) taskPlacement() placement {
 }
 
 // listedRow is a row that the Task view lists, as the Project view and the
-// Repo view place it. A hidden row is a done row while Done is hidden: its
-// section counts it but does not show it (PROD-BOARD-044).
+// Repo view place it. issue is the Issue row behind it, and nil for a Task
+// row. A hidden row is a done row while Done is hidden: its section counts it
+// but does not show it (PROD-BOARD-044).
 type listedRow struct {
 	id, project, repo   string
 	w                   word
+	issue               *issueRow
 	lead, adHoc, hidden bool
 }
 
@@ -254,16 +258,17 @@ type listedRow struct {
 // Done. A row of any other hidden group shows only under a filter, as in the
 // Task view. While Done is hidden, each row with the word done is hidden,
 // those of Follow-up too, and under a filter the matches show
-// (PROD-BOARD-044). The rows sort by their word, a Lead first among equals,
-// and then in their order in the Task view (PROD-BOARD-029).
+// (PROD-BOARD-044). The rows sort by their word, a Lead first among equals.
+// The Issue rows of one word sort in the order of the work, and the Task rows
+// of one word keep their order in the Task view (PROD-BOARD-045).
 func (m Model) listedRows(tasks placement) []listedRow {
 	projects := m.rowProjects()
 	of := map[string]listedRow{}
 	for _, t := range m.tasks {
 		of[t.ID] = listedRow{id: t.ID, project: projects[t.ID], repo: t.Repo, w: taskWord(t), lead: t.Kind == lifecycle.KindLead, adHoc: t.AdHoc}
 	}
-	for _, r := range m.issues {
-		of[r.ID] = listedRow{id: r.ID, project: projects[r.ID], repo: r.Repo, w: issueWord(r)}
+	for i, r := range m.issues {
+		of[r.ID] = listedRow{id: r.ID, project: projects[r.ID], repo: r.Repo, w: issueWord(r), issue: &m.issues[i]}
 	}
 	hideDone := !m.listed(groupDone)
 	var rows []listedRow
@@ -278,9 +283,25 @@ func (m Model) listedRows(tasks placement) []listedRow {
 		}
 	}
 	slices.SortStableFunc(rows, func(a, b listedRow) int {
-		return cmp.Or(cmp.Compare(a.w, b.w), cmp.Compare(last(!a.lead), last(!b.lead)))
+		return cmp.Or(cmp.Compare(a.w, b.w), cmp.Compare(last(!a.lead), last(!b.lead)), byWork(a.issue, b.issue))
 	})
 	return rows
+}
+
+// byWork orders the Issue rows a and b in the order of the work: a lower
+// dependency level first, so that a row shows above each row that it blocks,
+// then priority, and then natural ID. The URL only makes the order total. A
+// Task row keeps its place (PROD-BOARD-045).
+func byWork(a, b *issueRow) int {
+	if a == nil || b == nil {
+		return 0
+	}
+	return cmp.Or(
+		cmp.Compare(a.Level, b.Level),
+		cmp.Compare(linear.PriorityRank(a.Priority), linear.PriorityRank(b.Priority)),
+		natural(a.ID, b.ID),
+		strings.Compare(a.URL, b.URL),
+	)
 }
 
 // projectPlacement puts each listed row in the section of its Project, and
