@@ -1,0 +1,25 @@
+docs/product-intent/board.md
+  s_77fe49eaa394d0::t_811848992dc6b8 7
+  s_77fe49eaa394d0::t_8afb80540db695 113,115
+  s_77fe49eaa394d0::t_30b49b15bfc94f 152-155
+GLOSSARY.md
+  s_77fe49eaa394d0::t_7797ef5dc79e84 104
+  s_77fe49eaa394d0::t_0567a093460807 108,111-113
+  s_77fe49eaa394d0::t_45cbb017a5dd55 114
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "948f5afd7834e72efeb04ef65b6b1bfd1301e3b4",
+  "prompts": {},
+  "sessions": {
+    "s_77fe49eaa394d0": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "5e85c55b-4102-4ca5-918b-91daef0301d2",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
