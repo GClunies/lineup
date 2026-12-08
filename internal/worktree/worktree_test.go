@@ -3,6 +3,7 @@ package worktree
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -255,6 +256,41 @@ func TestCreateKeepsABranchThatExists(t *testing.T) {
 	}
 	if got := head(t, wt, "HEAD"); got != kept {
 		t.Errorf("the worktree of the existing branch is at %s, want the branch's commit %s", got, kept)
+	}
+}
+
+// The user can add several Tasks of one Repo at once. Their parallel setups
+// each fetch origin's default branch, and each starts from its head.
+func TestParallelCreatesEachStartFromOriginsDefaultBranch(t *testing.T) {
+	bin, repo, _ := setup(t)
+	ctx := context.Background()
+	commit(t, filepath.Join(filepath.Dir(repo), "origin"), "later")
+	latest := head(t, filepath.Join(filepath.Dir(repo), "origin"), "HEAD")
+	branches := []string{"feat/a", "feat/b"}
+	errs := make(chan error, len(branches))
+	for _, b := range branches {
+		go func() {
+			argv := CreateArgv(bin, repo, b)
+			out, err := exec.Command(argv[0], argv[1:]...).CombinedOutput()
+			if err != nil {
+				err = fmt.Errorf("setup of %s: %w\n%s", b, err, out)
+			}
+			errs <- err
+		}()
+	}
+	for range branches {
+		if err := <-errs; err != nil {
+			t.Error(err)
+		}
+	}
+	for _, b := range branches {
+		wt, err := Path(ctx, bin, repo, b)
+		if err != nil || wt == "" {
+			t.Fatalf("Path of %s = %q %v", b, wt, err)
+		}
+		if got := head(t, wt, "HEAD"); got != latest {
+			t.Errorf("%s starts at %s, want origin's head %s", b, got, latest)
+		}
 	}
 }
 

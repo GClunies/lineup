@@ -44,7 +44,7 @@ A Done Task leaves the Board when the user archives it, or 7 days after it ends 
 
 ## PROD-TABS-011: A failed start keeps its tab for the error
 
-A failed setup keeps its tab, so the user can read worktrunk's error. `lineup close` closes that tab, and a rerun closes it before it opens a new setup tab. If a Worker exits within about 1 s, Rex keeps its tab open for the error, and lineup never closes that tab by itself. `lineup open <task>` closes the kept tab and opens a new one, because the user asked for the Worker.
+A failed setup keeps its tab, so the user can read the error of git or worktrunk. `lineup close` closes that tab, and a rerun closes it before it opens a new setup tab. If a Worker exits within about 1 s, Rex keeps its tab open for the error, and lineup never closes that tab by itself. `lineup open <task>` closes the kept tab and opens a new one, because the user asked for the Worker.
 
 ## PROD-TABS-012: lineup opens no tab for a lost Worker
 
