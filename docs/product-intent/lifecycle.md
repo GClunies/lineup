@@ -40,7 +40,7 @@ lineup never marks a PR as a draft or as ready for review. The Worker opens each
 
 ## PROD-LIFE-010: A build Task ends at a merge or at the user's close
 
-A build Task goes to Done in two ways. A merge marks it merged. The merge can be the user's merge in Ready to land, or a merge outside lineup in any Stage, for example by GitHub auto-merge. The user's close marks it closed: `x` with a confirm, or `lineup close`, in any Stage. A close before Done also closes the tab of the Task and removes its worktree. No other event ends a build Task.
+A build Task goes to Done in two ways. A merge marks it merged. The merge can be the user's merge in Ready to land, or a merge outside lineup in any Stage, for example by GitHub auto-merge. The user's close marks it closed: `x` with a confirm, or `lineup close`, in any Stage. For a Task of a running Project, the close also asks Done or Drop for its Issue. A close before Done also closes the tab of the Task and removes its worktree. No other event ends a build Task.
 
 ## PROD-LIFE-011: A closed PR flags the Task and keeps its work
 
@@ -55,7 +55,7 @@ A started build Task with a Needs you flag shows in the Needs you group, whateve
 Each Needs you reason has one source. `question`, `permission`, and `auth`: a Worker blocked on that kind of request, or `lineup ask` outside a running Project for a `question`. `error`: a Worker error, or an exit code other than 0. `setup failed`: a failed worktree setup. `stopped`: a `done` without the contract result. `budget spent`: a spent Loop budget. `draft`: a draft PR. `no bot review`: a passing PR with no bot score. `pr closed`: a PR closed without a merge. `drafts`: `lineup ask --drafts`. `tab closed`: a lost Worker tab. `worker silent`: a Stage prompt that waits too long.
 ## PROD-LIFE-014: A flag clears with its cause
 
-lineup removes a flag when its cause clears. `question`, `drafts`, `permission`, `auth`, `error`, `stopped`, and `worker silent` clear when the Worker reports `working` again, for example after the user replies in its tab. `draft` clears when the user marks the PR ready. `no bot review` clears when the review bot scores the head commit. `pr closed` clears when the PR reopens. `tab closed` clears only when the user restores the Worker, for example with `lineup open <task>`. `threshold` clears at the user's yes, or when the count drops below the threshold. `dependency closed` clears when the dependency merges or leaves the split.
+lineup removes a flag when its cause clears. `question`, `drafts`, `permission`, `auth`, `error`, `stopped`, and `worker silent` clear when the Worker reports `working` again, for example after the user replies in its tab. `draft` clears when the user marks the PR ready. `no bot review` clears when the review bot scores the head commit. `pr closed` clears when the PR reopens. `tab closed` clears only when the user restores the Worker, for example with `lineup open <task>`. `threshold` clears at the user's yes, or when the count drops below the threshold. `dependency closed` clears when the dependency is done or leaves the split.
 
 ## PROD-LIFE-015: A closed tab replaces the Worker's own flags
 
@@ -91,7 +91,7 @@ lineup starts nothing by itself past a threshold. A run waits, and its Lead gets
 
 ## PROD-LIFE-023: Each flag of lineup's own starts has one source
 
-`threshold`: a start of lineup's own past a threshold, on the Task that waits or on the Lead of its run. `dependency closed`: a dependency of a running Project that ended closed with no merge, on the Lead of the Project.
+`threshold`: a start of lineup's own past a threshold, on the Task that waits or on the Lead of its run. `dependency closed`: a dropped dependency of a running Project, on the Lead of the Project.
 
 ## PROD-LIFE-024: A threshold can be off
 

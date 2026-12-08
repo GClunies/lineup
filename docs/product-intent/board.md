@@ -28,7 +28,7 @@ Each row shows one status word in its own column after the title, and that colum
 
 ## PROD-BOARD-007: The strip shows the selected row in full
 
-The strip under the rows shows a rule, the selected row's full title, and its facts joined by ` · `: the ID, the Stage, the Repo, the skill, the PR number, and the note. An empty fact does not show, and the PR number shows only when the note does not name it. An Issue row shows its group in place of the Stage. The title and the facts wrap, so the strip never cuts them. Then come the Board message, until the next key, and the key hints. On a heading, the strip shows the group name and row count.
+The strip under the rows shows a rule, the selected row's full title, and its facts joined by ` · `: the ID, the Stage, the Repo, the Project, the skill, the PR, and the note. An empty fact does not show, and the PR shows only when the note does not name it. An Issue row shows its group in place of the Stage. The title and the facts wrap, so the strip never cuts them. Then come the Board message, until the next key, and the key hints. On a heading, the strip shows the group name and row count.
 
 ## PROD-BOARD-008: The note of a Task says where its PR stands
 
@@ -161,3 +161,7 @@ The Repo view shows each Repo on a line that the user can select, in the order o
 ## PROD-BOARD-041: The user opens and closes a Repo for one run
 
 A Repo line shows the Repo name and its row count in the dim style, for example `data 4`. `enter` or a tap on a Repo line, `No Repo` too, opens or closes the Repo for this run only. A closed Repo adds ` …` to its line and hides each group and row under it, and each group keeps its own open or closed state. When a closed Repo hides the selected row, the selection goes to that Repo line. On a Repo line, the strip shows the Repo name and row count. A capture into a closed Repo opens it.
+
+## PROD-BOARD-042: A Project Task names its Project in the Task view
+
+In the Task view, the row of a Task of a Project shows `◆` after its ID. The strip names the Project as `◆ <Project>`, for example `ENG-5 · Working · data · ◆ Billing`. This holds for each build Task of a Project and for each of its QA Tasks.

@@ -6,9 +6,9 @@ This document states the current intended experience for how the user shapes a P
 
 lineup works with two kinds of Project: a Linear Project and a GitHub Project. A Project holds Issues of its own Tracker. lineup reads and writes no milestone, no iteration, and no sub-issue. The Local Tracker has no Project. A Project can hold Issues of more than one Repo, and each of its Issues names one Repo.
 
-## PROD-PROJ-002: `lineup shape` starts the Lead of a Project
+## PROD-PROJ-002: `lineup project` starts the Lead of a Project
 
-`lineup shape <project>` adds a Task of the Kind `lead` for the Project and starts it in Shaping. Its ID is `LEAD-<n>`, one more than the highest Lead ID. One Lead serves one Project, from its shaping to its end, so a second `lineup shape` of the Project adds nothing and names its Lead. The Lead grills the user in its own tab until they share one understanding of the Project. `[stage.shaping]` sets the model, the effort, and the skill of the Lead. The skill is `grilling` by default.
+`lineup project <project>` adds a Task of the Kind `lead` for the Project and starts it in Shaping. Its ID is `LEAD-<n>`, one more than the highest Lead ID. The Project can be fresh, or it can already hold Issues and started Tasks. One Lead serves one Project to its end, so a second `lineup project` of the Project adds nothing and focuses the tab of its Lead. The Lead grills the user in its own tab until they share one understanding of the Project. `[stage.shaping]` sets the model, the effort, and the skill of the Lead. The skill is `grilling` by default.
 
 ## PROD-PROJ-003: The Brief lives in the Tracker
 
@@ -28,7 +28,7 @@ A Lead moves through four Stages. The agent owns Shaping, where the Lead writes 
 
 ## PROD-PROJ-007: `lineup run` is the user's one start for a Project
 
-`lineup run <project>` is the user's start for each Issue of the approved split. lineup then starts each Issue when its last dependency merges, with no other ask. Each Task gets the skill of the Skill section of the Brief, else no skill. A dependency that ends closed with no merge does not clear. The Lead then gets the Needs you flag `dependency closed`, which names the Issue. The run takes a new Issue of the Project at the next poll.
+`lineup run <project>` is the user's start for each Issue of the approved split. lineup then starts each Issue when each of its dependencies is done, with no other ask. Each Task gets the skill of the Skill section of the Brief, else no skill. A dropped dependency does not clear. The Lead then gets the Needs you flag `dependency closed`, which names the Issue. The run takes a new Issue of the Project at the next poll.
 
 ## PROD-PROJ-008: The user stops and resumes a run
 
@@ -52,11 +52,11 @@ The Lead never changes the plan of a started Project by itself. It shows each ch
 
 ## PROD-PROJ-013: The Lead writes only to the Tracker
 
-The Lead reads the code of each Repo of its Project. It writes only to its Tracker: the Brief, the Issues, and their links. It edits no file, writes no code, and writes nothing to a PR. It starts no Task and no other agent, so a Project has two levels of agents: the Lead and its Workers.
+The Lead reads the code of each Repo of its Project. It writes only to its Tracker: the Brief, the Issues, and their links. It edits no file and writes no code. It writes nothing to a PR, except a merge that the user asks for. It starts no Task outside a run of its Project, and it starts no other agent. So a Project has two levels of agents: the Lead and its Workers.
 
-## PROD-PROJ-014: A Project is done when its work merged and passed QA
+## PROD-PROJ-014: A Project is done when each of its Issues is done or dropped
 
-A Project is done when each of its Issues has a merged build Task and each of its QA Tasks has passed. The Lead then moves to Project done and shows a summary of the Project in its tab. The user's close of the Lead ends it, and lineup marks the Project completed in the Tracker.
+A Project is done when each of its Issues is done or dropped, and each of its QA Tasks has passed. A dependent of a dropped Issue is not done, so it keeps the Project open. The Lead then moves to Project done and shows a summary of the Project in its tab. The user's close of the Lead ends it, and lineup marks the Project completed in the Tracker.
 
 ## PROD-PROJ-015: Each Project has its own Rex session
 
@@ -68,7 +68,7 @@ The tab labels of a Project's session show a tree. The Lead's label starts with 
 
 ## PROD-PROJ-017: The Repos of a Project come from its Tracker
 
-The Repos of a Linear Project are the Repos whose `teams` holds a team of the Project. The Repos of a GitHub Project are the Repos of the repositories that link to the Project or hold one of its Issues. `lineup shape <project> --repo <repo>` adds one more Repo. The Lead runs in the main checkout of the Repo that `--repo` names, else of the first Repo by key, and it reads each other Repo. If the Project has no Repo, `lineup shape` adds nothing and names `--repo`.
+The Repos of a Linear Project are the Repos whose `teams` holds a team of the Project. The Repos of a GitHub Project are the Repos of the repositories that link to the Project or hold one of its Issues. `lineup project <project> --repo <repo>` adds one more Repo. The Lead runs in the main checkout of the Repo that `--repo` names, else of the first Repo by key, and it reads each other Repo. If the Project has no Repo, `lineup project` adds nothing and names `--repo`.
 
 ## PROD-PROJ-018: Shaping ends when the Brief and the split are in the Tracker
 
@@ -76,4 +76,44 @@ When the Lead stops in Shaping, lineup reads its Project. If the Brief holds eac
 
 ## PROD-PROJ-019: A Project ref names its Tracker
 
-`lineup shape` and `lineup run` take a Project by its name, its ID, or its URL. A GitHub Project URL, for example `https://github.com/users/<login>/projects/<n>`, names a GitHub Project, and a Linear Project URL names a Linear Project. A name names the Linear Project or the GitHub Project of the user's own account with that name, with case ignored. A GitHub Project of an organization takes its URL. If more than one Project has the name, the command changes nothing and lists their URLs.
+`lineup project` and `lineup run` take a Project by its name, its ID, or its URL. A GitHub Project URL, for example `https://github.com/users/<login>/projects/<n>`, names a GitHub Project, and a Linear Project URL names a Linear Project. A name names the Linear Project or the GitHub Project of the user's own account with that name, with case ignored. A GitHub Project of an organization takes its URL. If more than one Project has the name, the command changes nothing and lists their URLs.
+
+## PROD-PROJ-020: The Lead shapes a started Project from what it holds
+
+When a Project already holds Issues, links, or started Tasks, the Lead reads them before its first question. It drafts the Brief and the split from what the Project holds. Then it grills the user only on the gaps, for example a missing link or a missing heading of the Brief.
+
+## PROD-PROJ-021: The Lead keeps the text of an earlier overview
+
+If the overview or the readme of a Project holds text before the Brief, the Lead puts that text under the headings of the Brief. It shows the full Brief to the user, and it writes the Brief only after the user's yes. No text of the earlier overview goes away without the user's yes.
+
+## PROD-PROJ-022: Started Tasks join their Project at the end of Shaping
+
+When the Shaping of a Project ends, each started Task of the Project joins it. lineup moves the tab of the Task into the session of the Project, at its place in the tree. The Worker of the Task gets the Brief as a recorded steer. From then on, its questions go to the Lead.
+
+## PROD-PROJ-023: `lineup project --new` creates a Project
+
+`lineup project --new "<name>" --repo <repo>` creates an empty Project with that working name, and then starts its Lead. A new Linear Project belongs to a team of the Repo. A new GitHub Project belongs to the user's own account, and it links to the repository of the Repo. The Lead can rename the Project in Shaping, and lineup then renames the Rex session of the Project.
+
+## PROD-PROJ-024: A new Project takes its Tracker from the user
+
+`--tracker linear` or `--tracker github` picks the Tracker of a new Project. Without it, the new Project goes to the one of the two that is on. If both are on, `lineup project --new` creates nothing and names `--tracker`. If neither is on, it creates nothing and says that a Project needs Linear or GitHub. If the Repo has more than one Linear team, `--team` picks the team, else the command names `--team`.
+
+## PROD-PROJ-025: The Lead runs its Project at the user's ask
+
+In its tab, the Lead acts on its Project when the user asks, always through lineup. It reports the status of the Project. It runs, stops, and resumes the run with `lineup run` and `lineup run --stop`. It steers a Worker of the Project with `lineup steer`, decides a Task of the Project with `lineup decide`, and merges a ready PR with `lineup merge`. It does none of this without the user's ask. The Orchestrator keeps each of these commands too.
+
+## PROD-PROJ-026: The Lead shows the waves before each run
+
+The order of a run comes only from the links of the Issues in the Tracker. Before the Lead runs `lineup run`, it reads the links again and shows one table of the Issues, their links, and their waves. An Issue with no open dependency shows in the first wave. The Lead runs `lineup run` only after the user's yes, also when the user asks to start work in a started Project.
+
+## PROD-PROJ-027: An Issue of a Project is done when someone marks it done
+
+An Issue of a Project is done when its build Task merges, or when the user picks Done at the close of its Task. An Issue with no Task of lineup is done when its Tracker closes it as completed, in Linear or in GitHub. A Linear Issue that is canceled, or a GitHub Issue closed as not planned, is dropped. A dropped Issue is not done.
+
+## PROD-PROJ-028: The close of a Project Task asks Done or Drop
+
+Each close of a Task of a running Project asks the user: Done or Drop. Done marks the Issue done, so its dependents can start, and the Issue counts toward the end of the Project. Drop marks the Issue dropped, and its dependents stay blocked. A Task of a running Project that opens no PR asks the same question when its Worker stops with its result.
+
+## PROD-PROJ-029: The Lead knows the state of its Project before each turn
+
+Before each turn, the Lead gets each Task of its Project, with its Stage and its flag, and each PR of the Project that is ready to land. So the Lead answers about the Project from its current state. lineup types into the Lead only the questions of its Workers, and it reports no alert to the Lead.
