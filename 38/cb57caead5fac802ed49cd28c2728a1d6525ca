@@ -1,0 +1,27 @@
+internal/config/catalog.go
+  s_40ca93133ac234::t_ef6f1d95e82653 187-189
+internal/config/board_test.go
+  s_40ca93133ac234::t_7dc3a3c94dda9e 108
+  s_40ca93133ac234::t_bbc94810a99d5b 80-94
+  s_40ca93133ac234::t_1d78691bfa5e41 97-107
+internal/config/board.go
+  s_40ca93133ac234::t_5b9a3abaaff629 39
+  s_40ca93133ac234::t_e814740e87f2b8 44-45,47
+  s_40ca93133ac234::t_185754f1547e9c 120-125
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "38cb57caead5fac802ed49cd28c2728a1d6525ca",
+  "prompts": {},
+  "sessions": {
+    "s_40ca93133ac234": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "52ac38a1-9f1a-4f94-aab4-36713caf1183",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
