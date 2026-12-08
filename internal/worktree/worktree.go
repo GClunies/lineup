@@ -32,12 +32,18 @@ func Require() (string, error) {
 }
 
 // createScript picks plain switch when the branch exists (a restart), because
-// wt switch --create fails on an existing branch.
+// wt switch --create fails on an existing branch. A new branch starts from
+// origin's default branch, fetched first, because the local default branch
+// can lag (ARCH-TREE-001). A fetch can find the ref locked by a parallel
+// setup, so it tries again, and only the last try prints git's error.
 const createScript = `if git -C "$2" show-ref --verify --quiet "refs/heads/$3"; then
 exec "$1" -C "$2" -y switch --no-cd "$3"
-else
-exec "$1" -C "$2" -y switch --create --no-cd "$3"
-fi`
+fi
+repo=$2
+base=$(git -C "$repo" symbolic-ref -q --short refs/remotes/origin/HEAD) || base=origin/main
+fetch() { git -C "$repo" fetch --quiet origin "${base#origin/}"; }
+fetch 2>/dev/null || { sleep 0.5; fetch 2>/dev/null; } || { sleep 1; fetch 2>/dev/null; } || { sleep 2; fetch; } || exit
+exec "$1" -C "$repo" -y switch --create --no-cd --base "$base" "$3"`
 
 // CreateArgv is the command that the Scheduler runs in the Task tab. Its exit
 // code is the setup result. wt runs the copy steps and pre-start hooks.

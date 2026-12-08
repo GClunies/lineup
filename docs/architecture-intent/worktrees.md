@@ -4,10 +4,10 @@ This file states how lineup creates and removes worktrees.
 
 ## ARCH-TREE-001: worktrunk creates and removes build worktrees
 
-The Scheduler creates a build Task's worktree with `wt switch --create <branch>` in the setup tab, or with `wt switch` when the branch exists. The exit code of that command is the setup result. It removes the worktree with `wt remove`. worktrunk's `copy` steps and `pre-start` hooks, in the user's worktrunk config and in the Repo's, set up each worktree. lineup holds no setup config of its own, and runs the `wt` binary by its absolute path.
+The Scheduler creates a build Task's worktree in the setup tab. For a new branch, it fetches origin's default branch into the main checkout, then runs `wt switch --create <branch> --base origin/<default>`. A failed fetch fails the setup. An existing branch gets `wt switch <branch>`. The exit code of the setup is the setup result. It removes the worktree with `wt remove`. worktrunk's `copy` steps and `pre-start` hooks, in the user's worktrunk config and in the Repo's, set up each worktree. lineup holds no setup config of its own, and runs the `wt` binary by its absolute path.
 
-Because: the user already sets up worktrees with worktrunk, and two setup configs drift apart.
-Not: a worktree setup config of lineup's own.
+Because: the local default branch can lag origin, and the user already sets up worktrees with worktrunk.
+Not: a worktree setup config of lineup's own, or a worktrunk hook that updates the local default branch.
 
 ## ARCH-TREE-002: A review worktree is a detached git worktree that lineup makes
 
