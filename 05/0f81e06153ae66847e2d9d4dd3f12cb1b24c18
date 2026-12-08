@@ -1,0 +1,28 @@
+internal/board/project_test.go
+  s_dce4d32ba63bbc::t_b39325fa7093f4 268-312
+internal/board/groups.go
+  s_dce4d32ba63bbc::t_d8ba12f310ef1a 249-250
+  s_dce4d32ba63bbc::t_d06cd18e4afb98 274
+  s_dce4d32ba63bbc::t_c85460746eafcf 294
+  s_dce4d32ba63bbc::t_9f476bd824f401 254
+  s_dce4d32ba63bbc::t_77d3c7a7c77a0b 263-267
+  s_dce4d32ba63bbc::t_7a33bd732f4d22 248
+  s_dce4d32ba63bbc::t_03f3f5c12d3436 302
+  s_dce4d32ba63bbc::t_6f6ce4214bfbce 272-273,275-276
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "050f81e06153ae66847e2d9d4dd3f12cb1b24c18",
+  "prompts": {},
+  "sessions": {
+    "s_dce4d32ba63bbc": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "cd5e43a4-69ac-48cd-8ea9-f46cd8646830",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
