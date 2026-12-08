@@ -36,7 +36,7 @@ The Repo setup writes only the config file, never a file in the Repo. `lineup re
 
 ## PROD-REPO-009: lineup picks the Repo of a Linear Issue in fixed steps
 
-The candidates of a Linear Issue are the Repos whose `teams` list holds its team. lineup stops at the first step that names exactly one candidate. The steps, in order, are the only candidate, a `Repo: <owner>/<repo>` line or a `repo:<name>` label on the Issue, and the Repo that the user picked for the Issue's Project. Then come the GitHub links of the Issue, and a model that reads the Issue and each candidate. If no step names one, `lineup add` fails and names the candidates, the Orchestrator asks the user, and the Board opens its Repo picker with only the candidates.
+A Linear Issue's candidates are the Repos whose `teams` list holds its team. For an Issue with candidates, lineup stops at the first step that names exactly one. The steps, in order, are the only candidate, a `Repo: <owner>/<repo>` line or a `repo:<name>` label on the Issue, and the Repo that the user picked for its Project. Then come the GitHub links of the Issue, and a model that reads it and each candidate. If no step names one, `lineup add` fails and names the candidates, the Orchestrator asks the user, and the Board opens its Repo picker with only the candidates.
 
 ## PROD-REPO-010: lineup records an inferred Repo on the Issue
 
@@ -46,10 +46,14 @@ When the links or the model pick the Repo, lineup writes the line `Repo: <owner>
 
 A GitHub Issue works in the one checkout below the roots whose Repo key is the Issue's repository. If no checkout has the key, `lineup add` fails with `no Repo mapping`, and the user clones the repository below a root or passes `--repo`. If two checkouts have the key, the error names both. A local Issue works in the Repo whose prefix starts its ID, else in the Repo of its `repo` field. If neither fits, the Repo picker opens, and lineup writes the choice to the `repo` field.
 
-## PROD-REPO-012: An Issue whose team is on no Repo takes the Repo of its Project
+## PROD-REPO-012: An Issue whose team is on no Repo takes its Repo line or the Repo of its Project
 
-When no `teams` list holds the team of a Linear Issue, the Issue works in the Repo that the user picked for its Project. Without that Repo, `lineup add` fails with `no Repo mapping`, and the Board's Repo picker lists each Repo whose Tracker is Linear. The Board keeps each pick in its Repo picker as the Repo of the Issue's Project.
+When no `teams` list holds the team of a Linear Issue, lineup stops at the first of two steps that names a Repo. First comes a `Repo: <owner>/<repo>` line or a `repo:<name>` label on the Issue that names exactly one Repo whose Tracker is Linear. Then comes the Repo that the user picked for the Issue's Project. Without either, `lineup add` fails with `no Repo mapping`, and the Board's Repo picker lists each Repo whose Tracker is Linear. The Board keeps each pick in its Repo picker as the Repo of the Issue's Project.
 
 ## PROD-REPO-013: The Repo setup suggests a prefix
 
 `lineup repo detect` suggests the shortest start of the Repo name's letters and digits, of at least 3, that the config file accepts. No other Repo and no Linear team can have it. For example, `Kinesis-Advantage-360-Pro-ZMK` gets `KIN`, and its first ad hoc Task is `KIN-1`. The Prefix question offers the suggested prefix first, then **No prefix**. If no start fits, the question does not come. `lineup repo init` refuses a prefix that the load refuses, for example `AH`, with the same error. Like `lineup restart`, it also refuses the key of a team in a signed-in Linear workspace.
+
+## PROD-REPO-014: `lineup project repo` sets the Repo of a Linear Project
+
+`lineup project repo <project> <repo>` sets the Repo that the user picked for a Linear Project, and it starts no Task. The Project argument takes the name, the ID, or the URL of the Project. The Repo argument takes a folder name, an `<owner>/<repo>` key, or a path, as `lineup add --repo` does. The command prints one line, for example `Billing works in crexi/data`. The next start takes the new Repo, and the Board shows it within a minute, without a restart.

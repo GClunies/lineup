@@ -165,3 +165,7 @@ A Repo line shows the Repo name and its row count in the dim style, for example 
 ## PROD-BOARD-042: A Project Task names its Project in the Task view
 
 In the Task view, the row of a Task of a Project shows `◆` after its ID. The strip names the Project as `◆ <Project>`, for example `ENG-5 · Working · data · ◆ Billing`. This holds for each build Task of a Project and for each of its QA Tasks.
+
+## PROD-BOARD-043: The Board reads the Repo of each Project again without a restart
+
+The Board reads the Repo that the user picked for each Linear Project each minute, and right after a pick in its Repo picker. So a Repo from `lineup project repo` shows within a minute, and a pick on the Board shows at once. In the Repo view, a Linear Issue row shows under the line of the Repo that it names, not under `No Repo`.
