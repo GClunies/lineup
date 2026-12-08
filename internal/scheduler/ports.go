@@ -393,6 +393,8 @@ type Tracker interface {
 	Begin(ctx context.Context, is Issue) error
 	// SetStatus writes the mapped status for a lifecycle event, or nothing when the map has none.
 	SetStatus(ctx context.Context, is Issue, event string) error
+	// Description reads the Issue's description, as Markdown.
+	Description(ctx context.Context, is Issue) (string, error)
 	// CreateFix files the fix Issue of a QA Task, assigned to the user, in
 	// the Tracker of build, the build Task's Issue: in its Linear team and
 	// Project, in its GitHub repository, or in the Local Tracker with repo,
