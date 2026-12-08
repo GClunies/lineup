@@ -177,8 +177,8 @@ type Issue struct {
 	Title       string `json:"title"`
 	URL         string `json:"url"`
 	BranchName  string `json:"branchName"`
-	Description string `json:"description,omitempty"` // set by Issue only
-	// Labels are the names of the Issue's labels. Set by Issue only.
+	Description string `json:"description,omitempty"`
+	// Labels are the names of the Issue's labels.
 	Labels []string `json:"labels,omitempty"`
 	// Links are the URLs of the Issue's attachments, for example the PRs
 	// that Linear's GitHub integration links. Set by Issue only.
@@ -263,11 +263,12 @@ func issues(ws []issueWire) []Issue {
 
 const issueFields = `
 fragment IssueFields on Issue {
-  id identifier title branchName url priority
+  id identifier title branchName url priority description
   state { id name type position }
   team { id key }
   project { id name }
   assignee { id displayName name isMe }
+  labels(first: 50) { nodes { name } }
   inverseRelations(first: 20) { nodes { type issue { id identifier state { type } } } }
 }`
 
@@ -375,7 +376,7 @@ func (c *Client) Issue(ctx context.Context, identifier string) (Issue, error) {
 	var res struct {
 		Issue issueWire `json:"issue"`
 	}
-	q := `query($id: String!) { issue(id: $id) { ...IssueFields description labels(first: 50) { nodes { name } } attachments(first: 50) { nodes { url } } } }` + issueFields
+	q := `query($id: String!) { issue(id: $id) { ...IssueFields attachments(first: 50) { nodes { url } } } }` + issueFields
 	if err := c.query(ctx, q, map[string]any{"id": identifier}, &res); err != nil {
 		return Issue{}, err
 	}
