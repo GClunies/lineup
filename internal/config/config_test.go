@@ -2,6 +2,7 @@ package config
 
 import (
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -496,6 +497,9 @@ func TestRepoChoices(t *testing.T) {
 	if v, ok, _ := NewRepoChoices(c.path).Get("p1"); !ok || v != "/r/a" {
 		t.Errorf("%q %v", v, ok)
 	}
+	if all, err := NewRepoChoices(c.path).All(); err != nil || !maps.Equal(all, map[string]string{"p1": "/r/a", "p2": "/r/b"}) {
+		t.Errorf("All = %v %v, want both picks", all, err)
+	}
 }
 
 func TestTrackerKeys(t *testing.T) {
@@ -984,6 +988,11 @@ tracker = "linear"
 		}
 		if got := g.CheckoutsFor(kind); !slices.Equal(got, paths) {
 			t.Errorf("CheckoutsFor(%s) = %q, want %q", kind, got, paths)
+		}
+	}
+	for kind, want := range map[string][]string{"linear": {"crexi/data"}, "github": {"GClunies/lineup"}, "local": {"GClunies/hod"}} {
+		if got := g.KeysFor(kind); !slices.Equal(got, want) {
+			t.Errorf("KeysFor(%s) = %q, want %q", kind, got, want)
 		}
 	}
 }

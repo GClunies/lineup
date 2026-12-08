@@ -428,3 +428,37 @@ func TestCreateReportsARefusal(t *testing.T) {
 		t.Fatal("want an error")
 	}
 }
+
+// The list reads carry the description and the labels of each Issue, so the
+// Board can read the Repo line and the repo label of a row (PROD-ISSUE-001).
+func TestTheListReadsCarryTheDescriptionAndTheLabels(t *testing.T) {
+	node := map[string]any{"id": "id-PD-1", "identifier": "PD-1", "description": "Fix the load.\n\nRepo: crexi/data",
+		"labels": map[string]any{"nodes": []any{map[string]any{"name": "bug"}, map[string]any{"name": "repo:data"}}}}
+	for name, c := range map[string]struct {
+		reply map[string]any
+		read  func(*Client) ([]Issue, error)
+	}{
+		"MyIssues": {data(map[string]any{"viewer": map[string]any{"assignedIssues": map[string]any{"nodes": []any{node}}}}),
+			func(c *Client) ([]Issue, error) { return c.MyIssues(context.Background()) }},
+		"TeamIssues": {data(map[string]any{"issues": map[string]any{"nodes": []any{node}}}),
+			func(c *Client) ([]Issue, error) { return c.TeamIssues(context.Background(), []string{"PD"}) }},
+	} {
+		t.Run(name, func(t *testing.T) {
+			cl := signedInFor(t)
+			var sent []request
+			fakeLinear(t, record(&sent, reply(200, c.reply)))
+			is, err := c.read(cl)
+			if err != nil || len(is) != 1 {
+				t.Fatalf("%v %v", is, err)
+			}
+			if is[0].Description != "Fix the load.\n\nRepo: crexi/data" || !slices.Equal(is[0].Labels, []string{"bug", "repo:data"}) {
+				t.Fatalf("description %q, labels %q", is[0].Description, is[0].Labels)
+			}
+			for _, field := range []string{"description", "labels(first: 50) { nodes { name } }"} {
+				if !strings.Contains(sent[0].Query, field) {
+					t.Errorf("the query asks for no %s:\n%s", field, sent[0].Query)
+				}
+			}
+		})
+	}
+}

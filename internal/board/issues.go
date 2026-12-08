@@ -14,6 +14,7 @@ import (
 	"github.com/gclunies/lineup/internal/github"
 	"github.com/gclunies/lineup/internal/linear"
 	"github.com/gclunies/lineup/internal/localissues"
+	"github.com/gclunies/lineup/internal/route"
 	"github.com/gclunies/lineup/internal/scheduler"
 )
 
@@ -87,8 +88,8 @@ func (r issueRow) priorityText() string {
 // that no Task on the Board holds. An ID matches a Task's ID exactly, as each
 // has its canonical form. team is the Team list. An Issue in lin too is not in
 // Team, as the Team list can lag a start. backlog is the label that puts a
-// GitHub Issue in Backlog.
-func issueRows(lin, team []linear.Issue, loc []localissues.Issue, gh []github.OwnIssue, backlog string, teamRepos func(string) []string, tasks []scheduler.TaskView) []issueRow {
+// GitHub Issue in Backlog. repoOf is the Repo key of a Linear Issue, or "".
+func issueRows(lin, team []linear.Issue, loc []localissues.Issue, gh []github.OwnIssue, backlog string, repoOf func(*linear.Issue) string, tasks []scheduler.TaskView) []issueRow {
 	held := map[string]bool{}
 	for _, t := range tasks {
 		held[t.ID] = true
@@ -107,7 +108,7 @@ func issueRows(lin, team []linear.Issue, loc []localissues.Issue, gh []github.Ow
 	for i := range lin {
 		is := &lin[i]
 		own[is.ID] = true
-		rows = append(rows, linearIssueRow(is, issueGroup[scheduler.KindLinear][is.State.Type], teamRepos))
+		rows = append(rows, linearIssueRow(is, issueGroup[scheduler.KindLinear][is.State.Type], repoOf))
 	}
 	for i := range team {
 		is := &team[i]
@@ -115,7 +116,7 @@ func issueRows(lin, team []linear.Issue, loc []localissues.Issue, gh []github.Ow
 			continue
 		}
 		graph = append(graph, *is)
-		rows = append(rows, linearIssueRow(is, groupTeam, teamRepos))
+		rows = append(rows, linearIssueRow(is, groupTeam, repoOf))
 	}
 	for i := range loc {
 		is := &loc[i]
@@ -172,17 +173,39 @@ func issueRows(lin, team []linear.Issue, loc []localissues.Issue, gh []github.Ow
 	return out
 }
 
-// linearIssueRow is the row of a Linear Issue. It names the Repo, as a GitHub
-// row does, when the Issue's team maps to exactly one Repo (PROD-ISSUE-001).
-func linearIssueRow(is *linear.Issue, group string, teamRepos func(string) []string) issueRow {
+// linearIssueRow is the row of a Linear Issue. It names the repo part of the
+// Repo key, as a GitHub row does.
+func linearIssueRow(is *linear.Issue, group string, repoOf func(*linear.Issue) string) issueRow {
 	r := issueRow{ID: is.Identifier, Kind: scheduler.KindLinear, Group: group, Title: is.Title, URL: is.URL,
 		Priority: is.Priority, Blockers: linear.BlockedBy(*is), Unblocked: is.Unblocked, lin: is}
-	if teamRepos != nil {
-		if keys := teamRepos(is.Team.Key); len(keys) == 1 {
-			_, r.Repo, _ = strings.Cut(keys[0], "/")
-		}
+	if repoOf != nil {
+		_, r.Repo, _ = strings.Cut(repoOf(is), "/")
 	}
 	return r
+}
+
+// RepoRoutes is what names the Repo of a Linear Issue row beyond its team.
+type RepoRoutes struct {
+	// Projects maps the ID of a Linear Project to the key of the Repo that
+	// the user picked for it, for example crexi/data.
+	Projects map[string]string
+	// Linear lists the keys of the Repos whose Tracker is Linear.
+	Linear []string
+}
+
+// linearRepo is the Repo key that a start takes for the Issue from its team,
+// its Repo line or repo label, or its Project, or "" (PROD-ISSUE-001).
+func (m Model) linearRepo(is *linear.Issue) string {
+	var cands []string
+	if f := m.opts.TeamRepos; f != nil {
+		cands = f(is.Team.Key)
+	}
+	project := ""
+	if is.Project != nil {
+		project = m.mine.routes.Projects[is.Project.ID]
+	}
+	key, _ := route.Decide(route.Clues{Description: is.Description, Labels: is.Labels}, cands, m.mine.routes.Linear, project)
+	return key
 }
 
 // githubGroup puts a GitHub Issue in Backlog when it carries the backlog
@@ -235,6 +258,9 @@ type mine struct {
 	fresh map[string]bool             // the cache keys of the lists whose live read came back
 	loc   []localissues.Issue
 	gh    []github.OwnIssue // the user's own GitHub Issues, while the GitHub Tracker is on
+	// routes are the Project picks and the Linear Repos, as the last read
+	// gave them.
+	routes RepoRoutes
 }
 
 // list is the map that holds the Team list, or My Issues, by workspace ID.
@@ -343,18 +369,22 @@ type (
 		issues []github.OwnIssue
 		err    error
 	}
+	mineRoutesMsg struct {
+		routes RepoRoutes
+		err    error
+	}
 	mineTick struct{}
 )
 
-// loadMine reads the signed-in workspaces, the Local Tracker folder, and the
-// user's own GitHub Issues. The workspaces come back first, so that Update
-// makes each workspace's client.
+// loadMine reads the signed-in workspaces, the Local Tracker folder, the
+// user's own GitHub Issues, and the Project picks. The workspaces come back
+// first, so that Update makes each workspace's client.
 func (m Model) loadMine() tea.Cmd {
 	wss := m.lin.Workspaces
 	cmds := []tea.Cmd{func() tea.Msg {
 		w, err := wss()
 		return mineWorkspacesMsg{wss: w, err: err}
-	}}
+	}, m.loadRoutes()}
 	if dir := m.opts.LocalIssues; dir != "" {
 		cmds = append(cmds, func() tea.Msg {
 			is, _, err := m.localStore().List()
@@ -365,6 +395,19 @@ func (m Model) loadMine() tea.Cmd {
 		cmds = append(cmds, gh.load)
 	}
 	return tea.Batch(cmds...)
+}
+
+// loadRoutes reads the Project picks and the Linear Repos off the render
+// path, so a new pick moves its rows without a restart (PROD-BOARD-043).
+func (m Model) loadRoutes() tea.Cmd {
+	f := m.opts.RepoRoutes
+	if f == nil {
+		return nil
+	}
+	return func() tea.Msg {
+		r, err := f()
+		return mineRoutesMsg{routes: r, err: err}
+	}
 }
 
 func tickMine() tea.Cmd {
@@ -473,6 +516,17 @@ func (m Model) mineMsg(msg tea.Msg) (Model, tea.Cmd, bool) {
 			return m, nil, true
 		}
 		m.mine.loc = msg.issues
+		m.setBoard(m.board)
+	case mineRoutesMsg:
+		const prefix = "Project Repos: "
+		if msg.err != nil {
+			m.setStatus(prefix+msg.err.Error(), true)
+			return m, nil, true
+		}
+		if m.statusE && strings.HasPrefix(m.status, prefix) {
+			m.setStatus("", false)
+		}
+		m.mine.routes = msg.routes
 		m.setBoard(m.board)
 	default:
 		return m, nil, false

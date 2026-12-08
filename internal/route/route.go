@@ -1,5 +1,4 @@
-// Package route picks the one Repo where a Linear Issue's work happens, when
-// the Issue's team is on more than one Repo.
+// Package route picks the one Repo where the work of a Linear Issue happens.
 package route
 
 import (
@@ -39,6 +38,9 @@ type Inputs struct {
 	// Candidates are the keys of the Repos whose teams list holds the
 	// Issue's team, for example crexi/data.
 	Candidates []string
+	// Fallback are the keys that a Repo line or a repo label can name when
+	// there is no candidate: each Repo whose Tracker is Linear.
+	Fallback []string
 	// Project is the key of the Repo that the user picked for the Issue's
 	// Project, or "".
 	Project string
@@ -47,20 +49,17 @@ type Inputs struct {
 }
 
 // Choose picks one candidate with the first step that names exactly one. A
-// key of "" means that no step did, so the user must pick.
+// key of "" means that no step did, so the user must pick. With no
+// candidate, it stops after Decide.
 func Choose(ctx context.Context, in Inputs) (key string, step Step, err error) {
-	if len(in.Candidates) == 1 {
-		return in.Candidates[0], One, nil
+	var c Clues
+	if len(in.Candidates) != 1 {
+		if c, err = in.Clues(ctx); err != nil {
+			return "", "", err
+		}
 	}
-	c, err := in.Clues(ctx)
-	if err != nil {
-		return "", "", err
-	}
-	if k := NamedRepo(c, in.Candidates); k != "" {
-		return k, Named, nil
-	}
-	if k := only(in.Candidates, []string{in.Project}); k != "" {
-		return k, Project, nil
+	if key, step = Decide(c, in.Candidates, in.Fallback, in.Project); key != "" || len(in.Candidates) == 0 {
+		return key, step, nil
 	}
 	if k := only(in.Candidates, links(c)); k != "" {
 		return k, Linked, nil
@@ -73,6 +72,31 @@ func Choose(ctx context.Context, in Inputs) (key string, step Step, err error) {
 	return "", "", nil
 }
 
+// Decide takes the steps that need no read beyond the Issue: the only
+// candidate, the Issue's Repo line or repo label, and the Repo of its Project
+// (PROD-REPO-009). With no candidate, the line or the label names one of
+// fallback, and the Project's Repo counts as it is (PROD-REPO-012). A key of
+// "" means that no step named one.
+func Decide(c Clues, candidates, fallback []string, project string) (key string, step Step) {
+	if len(candidates) == 1 {
+		return candidates[0], One
+	}
+	named := candidates
+	if len(candidates) == 0 {
+		named = fallback
+	}
+	if k := NamedRepo(c, named); k != "" {
+		return k, Named
+	}
+	if len(candidates) == 0 && project != "" {
+		return project, Project
+	}
+	if k := only(candidates, []string{project}); k != "" {
+		return k, Project
+	}
+	return "", ""
+}
+
 // repoLine is a line "Repo: <owner>/<repo>" in a description.
 var repoLine = regexp.MustCompile("(?mi)^[ \t]*Repo:[ \t]*`?([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)`?[ \t]*$")
 
@@ -81,16 +105,29 @@ const labelPrefix = "repo:"
 // NamedRepo is the one candidate that the Issue's Repo lines and repo:<name>
 // labels name, or "". A label names a Repo by its key or by its repo name.
 func NamedRepo(c Clues, candidates []string) string {
-	var names []string
-	for _, m := range repoLine.FindAllStringSubmatch(c.Description, -1) {
-		names = append(names, m[1])
-	}
+	names := lineNames(c.Description)
 	for _, l := range c.Labels {
 		if len(l) > len(labelPrefix) && strings.EqualFold(l[:len(labelPrefix)], labelPrefix) {
 			names = append(names, strings.TrimSpace(l[len(labelPrefix):]))
 		}
 	}
 	return only(candidates, names)
+}
+
+// lineNames are the keys that the Repo lines of the description name. Only a
+// line that starts with "repo:", in any case and after blanks, can match
+// repoLine, so the regular expression skips every other line. The Board
+// reads each row's description at each repaint (PROD-BOARD-017).
+func lineNames(description string) []string {
+	var names []string
+	for line := range strings.Lines(description) {
+		if t := strings.TrimLeft(line, " \t"); len(t) >= 5 && strings.EqualFold(t[:5], "repo:") {
+			if m := repoLine.FindStringSubmatch(line); m != nil {
+				names = append(names, m[1])
+			}
+		}
+	}
+	return names
 }
 
 var githubURL = regexp.MustCompile(`(?i)https?://(?:www\.)?github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)`)

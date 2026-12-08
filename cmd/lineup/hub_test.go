@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -1057,5 +1058,40 @@ esac
 	}
 	if got, _ := os.ReadFile(file); string(got) != "ENG-1" {
 		t.Fatalf("the preview file names %q, want ENG-1", got)
+	}
+}
+
+// The Board reads each Project pick as a Repo key, on each call, so a new
+// pick needs no restart. A pick holds a checkout path, a key, or a folder
+// name, and a pick that names no checkout is left out (PROD-BOARD-043).
+func TestBoardOptionsReadTheRepoOfEachProject(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	data := gitCheckout(t, filepath.Join(home, "repos", "crexi", "data"), "git@github.com:crexi/data.git")
+	gitCheckout(t, filepath.Join(home, "repos", "crexi", "web"), "git@github.com:crexi/web.git")
+	gitCheckout(t, filepath.Join(home, "repos", "gclunies", "hod"), "git@github.com:GClunies/hod.git")
+	path := filepath.Join(t.TempDir(), "config.toml")
+	if err := os.WriteFile(path, []byte("roots = [\"~/repos\"]\n[repos.\"crexi/*\"]\ntracker = \"linear\"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	file, err := config.DefaultRepoChoicesPath()
+	if err != nil || !strings.HasPrefix(file, home) {
+		t.Fatalf("repos.json at %q %v, want it below the test home", file, err)
+	}
+	choices := config.NewRepoChoices(file)
+	for id, repo := range map[string]string{"p-path": data, "p-key": "crexi/web", "p-folder": "hod", "p-gone": "nope"} {
+		if err := choices.Set(id, repo); err != nil {
+			t.Fatal(err)
+		}
+	}
+	routes := boardOptions(path).RepoRoutes
+	r, err := routes()
+	want := map[string]string{"p-path": "crexi/data", "p-key": "crexi/web", "p-folder": "GClunies/hod"}
+	if err != nil || !maps.Equal(r.Projects, want) || !slices.Equal(r.Linear, []string{"crexi/data", "crexi/web"}) {
+		t.Fatalf("routes %+v %v, want the Projects %v and the Linear Repos crexi/data and crexi/web", r, err, want)
+	}
+	choices.Set("p-new", "data")
+	if r, _ := routes(); r.Projects["p-new"] != "crexi/data" {
+		t.Fatalf("a new pick gave %+v, want p-new on crexi/data", r.Projects)
 	}
 }

@@ -3,6 +3,7 @@ package board
 import (
 	"cmp"
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -115,6 +116,28 @@ var repoOutline = []string{
 	" Ad hoc 3", "AH-86", "AH-87", "QA-AH-86",
 }
 
+// A Linear Issue row that takes the Repo of its Project shows under the line
+// of that Repo, not under No Repo, so ENG-4 of Billing joins Billing in data
+// (PROD-BOARD-043).
+func TestARowWithTheRepoOfItsProjectShowsUnderThatRepo(t *testing.T) {
+	m := feed(repoBoard(t), mineRoutesMsg{routes: RepoRoutes{Projects: map[string]string{"p-Billing": "acme/data"}}})
+	want := []string{
+		" data 5",
+		"   Billing · 0/3 merged", "ENG-2", "ENG-1", "ENG-4",
+		"   audit · 0/1 merged", "AUD-2",
+		"   No Project 1", "ENG-9",
+		" web 3",
+		"   Billing · 0/1 merged", "WEB-1",
+		"   No Project 2", "LOCAL-1", "WEB-2",
+		" No Repo 1",
+		"   No Project 1", "LOCAL-2",
+		" Ad hoc 3", "AH-86", "AH-87", "QA-AH-86",
+	}
+	if got := outline(m); !slices.Equal(got, want) {
+		t.Fatalf("the Repo view shows\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+}
+
 // j stops on a Repo line: it goes from the last row of a Repo to the line of
 // the next Repo, and then to the first heading under it. The strip on a Repo
 // line names the Repo and counts its rows, and the strip on a heading names
@@ -202,7 +225,7 @@ func withDoneRepos(m Model) Model {
 // and WEB-2 and OPS-1 of Done. ops, whose rows are all done, has no line.
 // Billing in data keeps its merged count, and each Repo line and No Project
 // count only the rows that show. A second d shows every row again
-// (PROD-BOARD-043).
+// (PROD-BOARD-044).
 func TestDHidesEachDoneRowInTheRepoView(t *testing.T) {
 	m := withDoneRepos(repoBoard(t))
 	all := slices.Concat([]string{
@@ -234,7 +257,7 @@ func TestDHidesEachDoneRowInTheRepoView(t *testing.T) {
 
 // When d hides the selected done row, or the line or a heading of ops, whose
 // rows are all done, the selection goes to the first row (PROD-BOARD-005,
-// PROD-BOARD-043).
+// PROD-BOARD-044).
 func TestDMovesTheSelectionOffAHiddenDoneRowInTheRepoView(t *testing.T) {
 	for _, sel := range []string{"ENG-3", "OPS-1", repoKey("ops"), headingKey("ops › No Project")} {
 		m := withDoneRepos(repoBoard(t))
@@ -246,7 +269,7 @@ func TestDMovesTheSelectionOffAHiddenDoneRowInTheRepoView(t *testing.T) {
 }
 
 // The filter finds a done row that d hides, under the line of its Repo
-// (PROD-BOARD-015, PROD-BOARD-043).
+// (PROD-BOARD-015, PROD-BOARD-044).
 func TestTheFilterFindsAHiddenDoneRowInTheRepoView(t *testing.T) {
 	m := withDoneRepos(repoBoard(t))
 	m, _ = press(m, "d", "/", "rotate")
@@ -452,4 +475,146 @@ func TestTheRepoViewListsTheRowsOfTheProjectView(t *testing.T) {
 			t.Fatalf("the Repos show as %v, want each once, the Repos of %v first and then the rest in alphabetical order", repoLines, order)
 		}
 	})
+}
+
+// indentLine is one line of the rows on screen in the Repo view, stripped of
+// its escape codes: a heading, a Repo line, or a row by its ID.
+type indentLine struct {
+	id, text      string
+	heading, repo bool
+}
+
+func indentLines(m Model) []indentLine {
+	var out []indentLine
+	for _, l := range m.rowLines(m.width, m.bodyHeight()) {
+		_, heading := headingName(l.id)
+		_, repo := repoName(l.id)
+		out = append(out, indentLine{l.id, ansi.Strip(l.text), heading, repo})
+	}
+	return out
+}
+
+// textCell is the cell where the text of the stripped line l starts, after
+// its blanks and its marker.
+func textCell(l string) int { return lipgloss.Width(l) - lipgloss.Width(strings.TrimLeft(l, " ▸")) }
+
+// fieldsOf is each run of text on the stripped row line l and the cell where
+// it starts. Two blanks end a run, and the marker and the mark count as blanks.
+func fieldsOf(l string) (cells []int, texts []string) {
+	l = strings.NewReplacer("▸", " ", "✓", " ").Replace(l)
+	for _, ix := range regexp.MustCompile(`\S+( \S+)*`).FindAllStringIndex(l, -1) {
+		cells, texts = append(cells, lipgloss.Width(l[:ix[0]])), append(texts, l[ix[0]:ix[1]])
+	}
+	return cells, texts
+}
+
+// In the Repo view, each row shows one level in from the heading of its
+// group: its ID starts 2 cells right of the heading's name. The marker ▸ of
+// the selected row shows in the column of the name, and the mark ✓ in the
+// next cell. A heading under a Repo line keeps its name in cell 3, and Ad
+// hoc, which has no Repo line, keeps its name in cell 1 (PROD-BOARD-039).
+func TestEachRowShowsOneLevelInFromItsHeading(t *testing.T) {
+	m := repoBoard(t)
+	m.sel = "LOCAL-1"
+	m, _ = press(m, "space")
+	m.sel = "ENG-1"
+	head, rows := -1, 0
+	for _, l := range indentLines(m) {
+		switch {
+		case l.repo:
+			head = -1
+		case l.heading:
+			head = textCell(l.text)
+			want := 3
+			if g, _ := headingName(l.id); g == adHoc {
+				want = 1
+			}
+			if head != want {
+				t.Errorf("the heading %q shows its name in cell %d, want %d", l.text, head, want)
+			}
+		case l.id != "":
+			rows++
+			if got := cellOf(l.text, l.id); got != head+2 {
+				t.Errorf("%s starts in cell %d, want %d, 2 right of its heading:\n%s", l.id, got, head+2, screen(m))
+			}
+		}
+	}
+	if rows != 12 {
+		t.Fatalf("%d rows show, want 12:\n%s", rows, screen(m))
+	}
+	sel, marked := lineOf(t, screen(m), "ENG-1 "), lineOf(t, screen(m), "LOCAL-1 ")
+	if got := cellOf(sel, "▸"); got != 3 {
+		t.Errorf("the marker of ENG-1 shows in cell %d, want 3, the name of its heading: %q", got, sel)
+	}
+	if got := cellOf(marked, "✓"); got != 4 {
+		t.Errorf("the mark of LOCAL-1 shows in cell %d, want 4, after the marker: %q", got, marked)
+	}
+	t.Logf("the Repo view in 120 columns:\n%s", screen(m))
+}
+
+// The status word of every row in the Repo view starts in one column, in a
+// wide pane and in a narrow one. A narrow pane cuts the titles and shows each
+// ID and status word in full (PROD-BOARD-023, PROD-BOARD-039).
+func TestTheRepoViewShowsTheStatusWordsInOneColumn(t *testing.T) {
+	wide := repoBoard(t)
+	words := map[string]string{}
+	for _, width := range []int{120, 60, 40} {
+		m := feed(wide, tea.WindowSizeMsg{Width: width, Height: 40})
+		col, cut := -1, false
+		for _, l := range indentLines(m) {
+			if l.heading || l.repo || l.id == "" {
+				continue
+			}
+			cells, texts := fieldsOf(l.text)
+			if len(texts) < 3 || texts[0] != l.id {
+				t.Fatalf("at %d columns, the row %s shows %q, want its ID, its title, and its status word", width, l.id, l.text)
+			}
+			if col < 0 {
+				col = cells[2]
+			}
+			if cells[2] != col {
+				t.Errorf("at %d columns, the status word of %s starts in cell %d, want %d:\n%s", width, l.id, cells[2], col, screen(m))
+			}
+			if w, ok := words[l.id]; ok && texts[2] != w {
+				t.Errorf("at %d columns, %s shows the status word %q, want %q", width, l.id, texts[2], w)
+			}
+			words[l.id] = texts[2]
+			cut = cut || strings.HasSuffix(texts[1], "…")
+		}
+		if width == 40 && !cut {
+			t.Errorf("at %d columns no title is cut:\n%s", width, screen(m))
+		}
+		t.Logf("the Repo view in %d columns:\n%s", width, screen(m))
+	}
+}
+
+// The Task view and the Project view show each heading's name in cell 1 and
+// each row's ID in cell 3. The more line of Team starts its text in cell 3
+// too (PROD-BOARD-024, PROD-BOARD-039).
+func TestTheTaskAndProjectViewsKeepTheirIndent(t *testing.T) {
+	m, _ := press(repoBoard(t), "v")
+	for _, view := range []string{"Task view", "Project view"} {
+		rows := 0
+		for _, l := range indentLines(m) {
+			switch {
+			case l.heading:
+				if got := textCell(l.text); got != 1 {
+					t.Errorf("in the %s, the heading %q shows its name in cell %d, want 1", view, l.text, got)
+				}
+			case l.id != "":
+				rows++
+				if got := cellOf(l.text, l.id); got != 3 {
+					t.Errorf("in the %s, %s starts in cell %d, want 3:\n%s", view, l.id, got, screen(m))
+				}
+			}
+		}
+		if rows == 0 {
+			t.Fatalf("the %s shows no row:\n%s", view, screen(m))
+		}
+		m, _ = press(m, "v")
+	}
+	e := bigTeam(t, 15)
+	if l := lineOf(t, screen(e.m), "+ 5 more rows"); cellOf(l, "+") != 3 {
+		t.Errorf("the more line of Team %q starts in cell %d, want 3", l, cellOf(l, "+"))
+	}
 }

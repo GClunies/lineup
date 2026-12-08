@@ -290,7 +290,7 @@ func withDone(m Model) Model {
 // of Done, and ENG-3 of Follow-up. Ledger, whose rows are all done, hides
 // with its heading. Billing keeps its merged count, and No Project counts
 // only the rows that show. A second d shows every row again
-// (PROD-BOARD-043).
+// (PROD-BOARD-044).
 func TestDHidesEachDoneRowInTheProjectView(t *testing.T) {
 	m := withDone(projectBoard(t))
 	m.sel = "ENG-1"
@@ -325,7 +325,7 @@ func TestDHidesEachDoneRowInTheProjectView(t *testing.T) {
 
 // When d hides the selected done row, or the heading of Ledger, whose rows
 // are all done, the selection goes to the first row (PROD-BOARD-005,
-// PROD-BOARD-043).
+// PROD-BOARD-044).
 func TestDMovesTheSelectionOffAHiddenDoneRowInTheProjectView(t *testing.T) {
 	for _, sel := range []string{"ENG-3", "ENG-7", headingKey("Ledger")} {
 		m := withDone(projectBoard(t))
@@ -337,7 +337,7 @@ func TestDMovesTheSelectionOffAHiddenDoneRowInTheProjectView(t *testing.T) {
 }
 
 // The filter finds a done row that d hides, with its Project, and esc hides
-// it again (PROD-BOARD-015, PROD-BOARD-043).
+// it again (PROD-BOARD-015, PROD-BOARD-044).
 func TestTheFilterFindsAHiddenDoneRowInTheProjectView(t *testing.T) {
 	m := withDone(projectBoard(t))
 	m, _ = press(m, "d", "/", "books")
@@ -355,7 +355,7 @@ func TestTheFilterFindsAHiddenDoneRowInTheProjectView(t *testing.T) {
 
 // The footer names d after v, by what the next d does: it hides or shows
 // Done in the Task view, and each done row in the Project view and the Repo
-// view (PROD-BOARD-005, PROD-BOARD-013, PROD-BOARD-043).
+// view (PROD-BOARD-005, PROD-BOARD-013, PROD-BOARD-044).
 func TestTheFooterNamesD(t *testing.T) {
 	m := newModel(&fakeClient{}, fixture())
 	for _, want := range []struct{ next, hide, show string }{
@@ -500,7 +500,7 @@ func TestTheProjectViewListsTheRowsOfTheTaskView(t *testing.T) {
 		want := rows(m)
 		if slices.Contains(hidden, groupDone) {
 			// While Done is hidden, the Project view hides each done row,
-			// those of Follow-up too (PROD-BOARD-043).
+			// those of Follow-up too (PROD-BOARD-044).
 			want = slices.DeleteFunc(want, func(id string) bool { return m.place.at[id] == groupFollowUp })
 		}
 		m, _ = press(m, "v")

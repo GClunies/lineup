@@ -64,6 +64,10 @@ type Options struct {
 	// TeamRepos lists the Repo keys, owner/repo, whose teams list holds the
 	// Linear team key. Nil lists none.
 	TeamRepos func(teamKey string) []string
+	// RepoRoutes reads the Repo that the user picked for each Linear Project
+	// and the Repos whose Tracker is Linear. The Board reads it with the
+	// Issue rows and after a pick in its Repo picker. Nil reads none.
+	RepoRoutes func() (RepoRoutes, error)
 	// LocalPrefixes are the Repo prefixes of the Local Issues, besides local.
 	LocalPrefixes []string
 	// Destinations is destinations.json in the state folder. It keeps the
@@ -375,7 +379,7 @@ func (m Model) showAll(g string) Model {
 
 // toggleDone hides Done if it shows, and shows it, open, if it is hidden.
 // While Done is hidden, the Project view and the Repo view hide each row
-// with the word done (PROD-BOARD-043).
+// with the word done (PROD-BOARD-044).
 func (m Model) toggleDone() Model {
 	hide := !m.lay.hidden[groupDone]
 	m.lay = m.lay.withHidden(groupDone, hide)

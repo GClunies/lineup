@@ -423,7 +423,7 @@ func TestTheFilterFindsARowInAHiddenSection(t *testing.T) {
 	}
 }
 
-// The help names what d does in each view (PROD-BOARD-037, PROD-BOARD-043).
+// The help names what d does in each view (PROD-BOARD-037, PROD-BOARD-044).
 func TestTheHelpListsD(t *testing.T) {
 	e := groupEnv(t)
 	e.press("?")

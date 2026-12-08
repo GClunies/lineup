@@ -152,7 +152,7 @@ On a Task row in Needs you, `shift+enter` runs the first choice that `lineup dec
 
 ## PROD-BOARD-039: The Repo view groups the Projects by Repo
 
-The Repo view shows each Repo on a line that the user can select, in the order of `repo_order` and then in alphabetical order. Under each Repo, it has one group for each Project with rows in that Repo, with only those rows. So a Project with rows in 2 Repos shows under both. The groups, their order in a Repo, the rows, and the status words are as in the Project view. Rows with no Repo show under `No Repo`, after the Repos. Each ad hoc Task and its QA Task show in one `Ad hoc` group, last.
+The Repo view shows each Repo on a line that the user can select, in the order of `repo_order` and then in alphabetical order. Under each Repo, each Project with rows there has one group with only those rows. So a Project with rows in 2 Repos shows under both. The groups, their order, the rows, and the status words are as in the Project view, and each row shows one level in from its heading. Rows with no Repo show under `No Repo`, after the Repos. Each ad hoc Task and its QA Task show in one `Ad hoc` group, last.
 
 ## PROD-BOARD-040: The user sets the Repo order in the config
 
@@ -166,6 +166,10 @@ A Repo line shows the Repo name and its row count in the dim style, for example 
 
 In the Task view, the row of a Task of a Project shows `◆` after its ID. The strip names the Project as `◆ <Project>`, for example `ENG-5 · Working · data · ◆ Billing`. This holds for each build Task of a Project and for each of its QA Tasks.
 
-## PROD-BOARD-043: `d` hides the done rows of the Project view and the Repo view
+## PROD-BOARD-043: The Board reads the Repo of each Project again without a restart
+
+The Board reads the Repo that the user picked for each Linear Project each minute, and right after a pick in its Repo picker. So a Repo from `lineup project repo` shows within a minute, and a pick on the Board shows at once. In the Repo view, a Linear Issue row shows under the line of the Repo that it names, not under `No Repo`.
+
+## PROD-BOARD-044: `d` hides the done rows of the Project view and the Repo view
 
 In the Project view and the Repo view, `d` hides each row with the word `done`, and a second `d` shows them again, for this run only. `d` in each view changes one state, so the done rows stay hidden while Done is hidden in the Task view. A Project heading keeps its count, for example `Billing · 3/5 merged`, while its done rows are hidden. A Project or a Repo with only done rows shows nothing. A selected row that hides gives the selection to the first row. The filter shows each done row that matches.

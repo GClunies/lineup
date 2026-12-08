@@ -341,7 +341,7 @@ func hintBar(width int, hints []hint) string {
 // boardHints lists the keys for the selected Task, most useful first.
 func (m Model) boardHints() []hint {
 	// d hides or shows Done in the Task view, and each done row in the
-	// Project view and the Repo view (PROD-BOARD-043).
+	// Project view and the Repo view (PROD-BOARD-044).
 	done := "hide Done"
 	if m.lay.hidden[groupDone] {
 		done = "show Done"
@@ -643,11 +643,13 @@ func (m Model) rowLines(w, h int) []rowLine {
 	// heading is the group name of a heading, and empty for a row. count is
 	// the row count of a heading or a Repo line. more is the count of the rows
 	// that a more line hides, and 0 for any other entry. label is the Repo of
-	// a Repo line, and empty for any other entry.
+	// a Repo line, and empty for any other entry. indent is the cells that a
+	// section under a Repo line adds before its heading, its rows, and its
+	// more line (PROD-BOARD-039).
 	type entry struct {
-		id, heading, label string
-		count, more        int
-		row                cellRow
+		id, heading, label  string
+		count, more, indent int
+		row                 cellRow
 	}
 	tasks := map[string]scheduler.TaskView{}
 	for _, t := range m.tasks {
@@ -684,7 +686,7 @@ func (m Model) rowLines(w, h int) []rowLine {
 	// name. A Project counts its merged build Tasks among its build Tasks and
 	// Issue rows, as in Billing · 3/5 merged, and shows no count without them
 	// (PROD-BOARD-029). The count holds the done rows that d hides
-	// (PROD-BOARD-043). Any other heading counts the rows that show: a group
+	// (PROD-BOARD-044). Any other heading counts the rows that show: a group
 	// of the Task view, No Project, and Ad hoc.
 	tally := func(g string, n int) string {
 		if m.view == viewTask || m.place.name(g) == noProject || m.view == viewRepo && g == adHoc {
@@ -725,19 +727,23 @@ func (m Model) rowLines(w, h int) []rowLine {
 		if !m.repoOpen(r) {
 			continue
 		}
+		indent := 0
+		if r != "" {
+			indent = 2
+		}
 		rows := make([]cellRow, len(ids))
 		for i, id := range ids {
 			rows[i] = cells(id)
 		}
-		entries = append(entries, entry{id: headingKey(g), heading: g, count: len(rows)})
+		entries = append(entries, entry{id: headingKey(g), heading: g, count: len(rows), indent: indent})
 		if m.open(g) {
 			k := m.limit(g, len(rows))
 			for _, r := range rows[:k] {
-				entries = append(entries, entry{id: r.id, row: r})
+				entries = append(entries, entry{id: r.id, row: r, indent: indent})
 			}
 			// A row past the limit is no entry, so it fits no column (PROD-BOARD-023).
 			if k < len(rows) {
-				entries = append(entries, entry{id: moreKey(g), more: len(rows) - k})
+				entries = append(entries, entry{id: moreKey(g), more: len(rows) - k, indent: indent})
 			}
 		}
 	}
@@ -745,15 +751,18 @@ func (m Model) rowLines(w, h int) []rowLine {
 	start := windowAt(max(sel, 0), len(entries), h)
 	entries = entries[start:min(start+h, len(entries))]
 	var onScreen []cellRow
+	maxIndent := 0
 	for _, e := range entries {
 		if e.heading == "" && e.more == 0 && e.label == "" {
-			onScreen = append(onScreen, e.row)
+			onScreen, maxIndent = append(onScreen, e.row), max(maxIndent, e.indent)
 		}
 	}
-	ws := columnWidths(w, onScreen)
+	// A row with less indent takes the difference in its title, so the status
+	// words show in one column (PROD-BOARD-023, PROD-BOARD-039).
+	ws := columnWidths(w-maxIndent, onScreen)
 	// Each cell gets its own style, because the reset of an inner style ends an
 	// outer one.
-	row := func(r cellRow) string {
+	row := func(r cellRow, indent int) string {
 		style, marker := lipgloss.NewStyle(), " "
 		switch {
 		case r.id == m.sel:
@@ -770,13 +779,16 @@ func (m Model) rowLines(w, h int) []rowLine {
 			if ws[i] == 0 {
 				continue
 			}
-			cs := style
+			cs, cw := style, ws[i]
 			if i == colStatus && r.alert {
 				cs = bad.Inherit(style)
 			}
-			parts = append(parts, cs.Render(pad(c, ws[i])))
+			if i == colTitle {
+				cw += maxIndent - indent
+			}
+			parts = append(parts, cs.Render(pad(c, cw)))
 		}
-		return ansi.Truncate(style.Render(" "+marker)+mark+strings.Join(parts, style.Render("  ")), w, "…")
+		return ansi.Truncate(style.Render(strings.Repeat(" ", indent)+" "+marker)+mark+strings.Join(parts, style.Render("  ")), w, "…")
 	}
 	// headLine is the line of a heading or a Repo line, with the selection
 	// key id: the name, the count in the dim style, and the mark of a closed
@@ -791,22 +803,16 @@ func (m Model) rowLines(w, h int) []rowLine {
 		name = "▸" + name
 		return ansi.Truncate(selRow.Render(name)+dim.Inherit(selRow).Render(pad(count, max(w-lipgloss.Width(name), 0))), w, "…")
 	}
-	// A section under a Repo line shows its Project, indented
-	// (PROD-BOARD-039).
-	heading := func(g string, n int) string {
-		name := m.place.name(g)
-		if m.place.repo[g] != "" {
-			name = "  " + name
-		}
-		return headLine(headingKey(g), name, tally(g, n), m.open(g))
+	heading := func(g string, n, indent int) string {
+		return headLine(headingKey(g), strings.Repeat(" ", indent)+m.place.name(g), tally(g, n), m.open(g))
 	}
 	// A more line counts the n rows that it hides, in the dim style.
-	more := func(id string, n int) string {
-		text := "+ " + moreRows(n)
+	more := func(id string, n, indent int) string {
+		lead, text := strings.Repeat(" ", indent), "+ "+moreRows(n)
 		if m.sel != id {
-			return ansi.Truncate(dim.Render("   "+text), w, "…")
+			return ansi.Truncate(dim.Render(lead+"   "+text), w, "…")
 		}
-		return selRow.Render(pad(" ▸ "+text, w))
+		return selRow.Render(pad(lead+" ▸ "+text, w))
 	}
 	var out []rowLine
 	for _, e := range entries {
@@ -814,11 +820,11 @@ func (m Model) rowLines(w, h int) []rowLine {
 		case e.label != "":
 			out = append(out, rowLine{e.id, headLine(e.id, e.label, " "+strconv.Itoa(e.count), m.repoOpen(e.label))})
 		case e.heading != "":
-			out = append(out, rowLine{e.id, heading(e.heading, e.count)})
+			out = append(out, rowLine{e.id, heading(e.heading, e.count, e.indent)})
 		case e.more > 0:
-			out = append(out, rowLine{e.id, more(e.id, e.more)})
+			out = append(out, rowLine{e.id, more(e.id, e.more, e.indent)})
 		default:
-			out = append(out, rowLine{e.id, row(e.row)})
+			out = append(out, rowLine{e.id, row(e.row, e.indent)})
 		}
 	}
 	switch {

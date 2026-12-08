@@ -181,7 +181,7 @@ func issueWord(r issueRow) word {
 // order, the row IDs of each section in screen order, the section of each
 // row, the Repo line above each section of the Repo view, or "" for none
 // (PROD-BOARD-039), and the row IDs that each section hides
-// (PROD-BOARD-043). setBoard makes it.
+// (PROD-BOARD-044). setBoard makes it.
 type placement struct {
 	order  []string
 	rows   map[string][]string
@@ -219,7 +219,7 @@ func (p *placement) place(s, id string) {
 
 // put puts the listed row r last in section s, or among the rows that s
 // hides. A section whose rows are all hidden has no rows, so it does not
-// show (PROD-BOARD-043).
+// show (PROD-BOARD-044).
 func (p *placement) put(s string, r listedRow) {
 	if r.hidden {
 		p.hidden[s] = append(p.hidden[s], r.id)
@@ -243,7 +243,7 @@ func (m Model) taskPlacement() placement {
 
 // listedRow is a row that the Task view lists, as the Project view and the
 // Repo view place it. A hidden row is a done row while Done is hidden: its
-// section counts it but does not show it (PROD-BOARD-043).
+// section counts it but does not show it (PROD-BOARD-044).
 type listedRow struct {
 	id, project, repo   string
 	w                   word
@@ -254,7 +254,7 @@ type listedRow struct {
 // Done. A row of any other hidden group shows only under a filter, as in the
 // Task view. While Done is hidden, each row with the word done is hidden,
 // those of Follow-up too, and under a filter the matches show
-// (PROD-BOARD-043). The rows sort by their word, a Lead first among equals,
+// (PROD-BOARD-044). The rows sort by their word, a Lead first among equals,
 // and then in their order in the Task view (PROD-BOARD-029).
 func (m Model) listedRows(tasks placement) []listedRow {
 	projects := m.rowProjects()
