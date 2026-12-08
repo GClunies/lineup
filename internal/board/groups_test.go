@@ -423,10 +423,11 @@ func TestTheFilterFindsARowInAHiddenSection(t *testing.T) {
 	}
 }
 
+// The help names what d does in each view (PROD-BOARD-037, PROD-BOARD-044).
 func TestTheHelpListsD(t *testing.T) {
 	e := groupEnv(t)
 	e.press("?")
-	if out := screen(e.m); !strings.Contains(out, "   d            show or hide Done") {
+	if out := screen(e.m); !strings.Contains(out, "   d            show or hide Done, or each done row of the Project view\n                and the Repo view\n") {
 		t.Fatalf("help lacks d:\n%s", out)
 	}
 }

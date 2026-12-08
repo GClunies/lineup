@@ -179,13 +179,15 @@ func issueWord(r issueRow) word {
 
 // placement is where the rows go on the screen: the sections in screen
 // order, the row IDs of each section in screen order, the section of each
-// row, and the Repo line above each section of the Repo view, or "" for none
-// (PROD-BOARD-039). setBoard makes it.
+// row, the Repo line above each section of the Repo view, or "" for none
+// (PROD-BOARD-039), and the row IDs that each section hides
+// (PROD-BOARD-044). setBoard makes it.
 type placement struct {
-	order []string
-	rows  map[string][]string
-	at    map[string]string
-	repo  map[string]string
+	order  []string
+	rows   map[string][]string
+	at     map[string]string
+	repo   map[string]string
+	hidden map[string][]string
 }
 
 // name is the name that the heading of section s shows. A section under a
@@ -215,6 +217,17 @@ func (p *placement) place(s, id string) {
 	p.at[id] = s
 }
 
+// put puts the listed row r last in section s, or among the rows that s
+// hides. A section whose rows are all hidden has no rows, so it does not
+// show (PROD-BOARD-044).
+func (p *placement) put(s string, r listedRow) {
+	if r.hidden {
+		p.hidden[s] = append(p.hidden[s], r.id)
+		return
+	}
+	p.place(s, r.id)
+}
+
 // taskPlacement puts each row in its group, the groups in the order of the
 // [board] table, and the Task rows of a group before its Issue rows.
 func (m Model) taskPlacement() placement {
@@ -229,33 +242,39 @@ func (m Model) taskPlacement() placement {
 }
 
 // listedRow is a row that the Task view lists, as the Project view and the
-// Repo view place it.
+// Repo view place it. A hidden row is a done row while Done is hidden: its
+// section counts it but does not show it (PROD-BOARD-044).
 type listedRow struct {
-	id, project, repo string
-	w                 word
-	lead, adHoc       bool
+	id, project, repo   string
+	w                   word
+	lead, adHoc, hidden bool
 }
 
-// listedRows are the rows that the Task view lists. A row of a hidden group
-// shows only under a filter, as in the Task view. The rows sort by their
-// word, a Lead first among equals, and then in their order in the Task view
-// (PROD-BOARD-029).
+// listedRows are the rows that the Task view lists, and the rows of a hidden
+// Done. A row of any other hidden group shows only under a filter, as in the
+// Task view. While Done is hidden, each row with the word done is hidden,
+// those of Follow-up too, and under a filter the matches show
+// (PROD-BOARD-044). The rows sort by their word, a Lead first among equals,
+// and then in their order in the Task view (PROD-BOARD-029).
 func (m Model) listedRows(tasks placement) []listedRow {
 	projects := m.rowProjects()
 	of := map[string]listedRow{}
 	for _, t := range m.tasks {
-		of[t.ID] = listedRow{t.ID, projects[t.ID], t.Repo, taskWord(t), t.Kind == lifecycle.KindLead, t.AdHoc}
+		of[t.ID] = listedRow{id: t.ID, project: projects[t.ID], repo: t.Repo, w: taskWord(t), lead: t.Kind == lifecycle.KindLead, adHoc: t.AdHoc}
 	}
 	for _, r := range m.issues {
-		of[r.ID] = listedRow{r.ID, projects[r.ID], r.Repo, issueWord(r), false, false}
+		of[r.ID] = listedRow{id: r.ID, project: projects[r.ID], repo: r.Repo, w: issueWord(r)}
 	}
+	hideDone := !m.listed(groupDone)
 	var rows []listedRow
 	for _, g := range tasks.order {
-		if !m.listed(g) {
+		if g != groupDone && !m.listed(g) {
 			continue
 		}
 		for _, id := range tasks.rows[g] {
-			rows = append(rows, of[id])
+			r := of[id]
+			r.hidden = hideDone && r.w == wordDone
+			rows = append(rows, r)
 		}
 	}
 	slices.SortStableFunc(rows, func(a, b listedRow) int {
@@ -267,11 +286,11 @@ func (m Model) listedRows(tasks placement) []listedRow {
 // projectPlacement puts each listed row in the section of its Project, and
 // each row with no Project in No Project (PROD-BOARD-029).
 func (m Model) projectPlacement(tasks placement) placement {
-	p := placement{rows: map[string][]string{}, at: map[string]string{}}
+	p := placement{rows: map[string][]string{}, at: map[string]string{}, hidden: map[string][]string{}}
 	needs := map[string]int{}
 	for _, r := range m.listedRows(tasks) {
 		s := cmp.Or(r.project, noProject)
-		p.place(s, r.id)
+		p.put(s, r)
 		if r.w == wordNeedsYou {
 			needs[s]++
 		}
@@ -287,7 +306,7 @@ func (m Model) projectPlacement(tasks placement) placement {
 // view. Each ad hoc row goes in Ad hoc, last (PROD-BOARD-039,
 // PROD-BOARD-040).
 func (m Model) repoPlacement(tasks placement) placement {
-	p := placement{rows: map[string][]string{}, at: map[string]string{}, repo: map[string]string{}}
+	p := placement{rows: map[string][]string{}, at: map[string]string{}, repo: map[string]string{}, hidden: map[string][]string{}}
 	needs := map[string]int{}
 	for _, r := range m.listedRows(tasks) {
 		s := adHoc
@@ -296,7 +315,7 @@ func (m Model) repoPlacement(tasks placement) placement {
 			s = repo + repoSep + cmp.Or(r.project, noProject)
 			p.repo[s] = repo
 		}
-		p.place(s, r.id)
+		p.put(s, r)
 		if r.w == wordNeedsYou {
 			needs[s]++
 		}

@@ -125,8 +125,8 @@ func TestVSwitchesTheViewAndTheHeaderNamesIt(t *testing.T) {
 		if h := ansi.Strip(m.header()); !strings.HasPrefix(h, " lineup   "+want.shows+"  ") {
 			t.Fatalf("header %q, want lineup and then %s", h, want.shows)
 		}
-		if f := footerAt(m, 160); !strings.Contains(f, "v "+want.next+"   R refresh now") {
-			t.Fatalf("footer %q, want v %s, then R", f, want.next)
+		if f := footerAt(m, 160); !strings.Contains(f, "v "+want.next+"   d ") {
+			t.Fatalf("footer %q, want v %s, then d", f, want.next)
 		}
 		m, _ = press(m, "v")
 	}
@@ -274,22 +274,101 @@ func TestTheFilterNarrowsTheProjectView(t *testing.T) {
 	}
 }
 
-// d hides the rows of Done in the Project view too, and shows them again
-// (PROD-BOARD-005, PROD-BOARD-028).
-func TestDHidesTheDoneRowsInTheProjectView(t *testing.T) {
-	v := fixture()
-	m := newModel(&fakeClient{}, v)
-	m, _ = press(m, "v")
-	if !strings.Contains(screen(m), "ENG-560") {
-		t.Fatalf("the Project view lacks the Done row ENG-560:\n%s", screen(m))
+// withDone is projectBoard with two more merged build Tasks in Done: ENG-7,
+// the only row of Ledger, and WEB-2, which has no Project.
+func withDone(m Model) Model {
+	v := m.board
+	ledger := tv("ENG-7", lifecycle.Done, "data", "Close the books", "#7 merged", time.Hour)
+	ledger.Outcome, ledger.Project = string(lifecycle.OutcomeMerged), "Ledger"
+	web := tv("WEB-2", lifecycle.Done, "web", "Move the pin", "#8 merged", time.Hour)
+	web.Outcome = string(lifecycle.OutcomeMerged)
+	v.Tasks = append(slices.Clone(v.Tasks), ledger, web)
+	return feed(m, boardMsg(v))
+}
+
+// d hides each row with the word done in the Project view: ENG-7 and WEB-2
+// of Done, and ENG-3 of Follow-up. Ledger, whose rows are all done, hides
+// with its heading. Billing keeps its merged count, and No Project counts
+// only the rows that show. A second d shows every row again
+// (PROD-BOARD-044).
+func TestDHidesEachDoneRowInTheProjectView(t *testing.T) {
+	m := withDone(projectBoard(t))
+	m.sel = "ENG-1"
+	all := []string{"Payments · 0/2 merged", "Billing · 1/5 merged", "audit · 0/1 merged", "Cache · 0/1 merged", "Ledger · 1/1 merged", "Search", "No Project 3"}
+	billing := []string{"ENG-2", "LEAD-1", "ENG-1", "QA-ENG-3", "ENG-5", "ENG-4", "ENG-3"}
+	if got := headings(m); !slices.Equal(got, all) {
+		t.Fatalf("headings %q before d, want %q:\n%s", got, all, screen(m))
 	}
 	m, _ = press(m, "d")
-	if strings.Contains(screen(m), "ENG-560") {
-		t.Fatalf("d did not hide ENG-560:\n%s", screen(m))
+	if got, want := headings(m), []string{"Payments · 0/2 merged", "Billing · 1/5 merged", "audit · 0/1 merged", "Cache · 0/1 merged", "Search", "No Project 2"}; !slices.Equal(got, want) {
+		t.Fatalf("headings %q after d, want %q:\n%s", got, want, screen(m))
+	}
+	if got := rowsOf(m, "Billing"); !slices.Equal(got, billing[:6]) {
+		t.Fatalf("Billing holds %v after d, want %v:\n%s", got, billing[:6], screen(m))
+	}
+	if got := rowsOf(m, noProject); !slices.Equal(got, []string{"WEB-1", "LOCAL-1"}) {
+		t.Fatalf("No Project holds %v after d, want WEB-1 and LOCAL-1:\n%s", got, screen(m))
+	}
+	for _, id := range []string{"ENG-3", "ENG-7", "WEB-2", headingKey("Ledger")} {
+		if slices.Contains(m.rowIDs(), id) {
+			t.Errorf("%s is a stop after d: %v", id, m.rowIDs())
+		}
 	}
 	m, _ = press(m, "d")
-	if !strings.Contains(screen(m), "ENG-560") {
-		t.Fatalf("a second d did not show ENG-560:\n%s", screen(m))
+	if got := headings(m); !slices.Equal(got, all) {
+		t.Fatalf("headings %q after a second d, want %q:\n%s", got, all, screen(m))
+	}
+	if got := rowsOf(m, "Billing"); !slices.Equal(got, billing) {
+		t.Fatalf("Billing holds %v after a second d, want %v", got, billing)
+	}
+}
+
+// When d hides the selected done row, or the heading of Ledger, whose rows
+// are all done, the selection goes to the first row (PROD-BOARD-005,
+// PROD-BOARD-044).
+func TestDMovesTheSelectionOffAHiddenDoneRowInTheProjectView(t *testing.T) {
+	for _, sel := range []string{"ENG-3", "ENG-7", headingKey("Ledger")} {
+		m := withDone(projectBoard(t))
+		m.sel = sel
+		if m, _ = press(m, "d"); m.sel != "PAY-1" {
+			t.Errorf("d on %s selects %q, want the first row PAY-1:\n%s", sel, m.sel, screen(m))
+		}
+	}
+}
+
+// The filter finds a done row that d hides, with its Project, and esc hides
+// it again (PROD-BOARD-015, PROD-BOARD-044).
+func TestTheFilterFindsAHiddenDoneRowInTheProjectView(t *testing.T) {
+	m := withDone(projectBoard(t))
+	m, _ = press(m, "d", "/", "books")
+	if got := headings(m); !slices.Equal(got, []string{"Ledger · 1/1 merged"}) {
+		t.Fatalf("headings %q under the filter, want Ledger alone:\n%s", got, screen(m))
+	}
+	if ids := m.rowIDs(); !slices.Equal(ids, []string{"ENG-7"}) {
+		t.Fatalf("stops %v under the filter, want the match ENG-7", ids)
+	}
+	m, _ = press(m, "esc")
+	if ids := m.rowIDs(); slices.Contains(ids, "ENG-7") || slices.Contains(ids, headingKey("Ledger")) {
+		t.Fatalf("ENG-7 shows after esc cleared the filter: %v", ids)
+	}
+}
+
+// The footer names d after v, by what the next d does: it hides or shows
+// Done in the Task view, and each done row in the Project view and the Repo
+// view (PROD-BOARD-005, PROD-BOARD-013, PROD-BOARD-044).
+func TestTheFooterNamesD(t *testing.T) {
+	m := newModel(&fakeClient{}, fixture())
+	for _, want := range []struct{ next, hide, show string }{
+		{"Project view", "hide Done", "show Done"}, {"Repo view", "hide done", "show done"}, {"Task view", "hide done", "show done"},
+	} {
+		if f := footerAt(m, 250); !strings.Contains(f, "v "+want.next+"   d "+want.hide+"   R refresh now") {
+			t.Fatalf("%s: footer %q, want d %s after v", m.view, f, want.hide)
+		}
+		m, _ = press(m, "d")
+		if f := footerAt(m, 250); !strings.Contains(f, "v "+want.next+"   d "+want.show+"   R refresh now") {
+			t.Fatalf("%s after d: footer %q, want d %s after v", m.view, f, want.show)
+		}
+		m, _ = press(m, "d", "v")
 	}
 }
 
@@ -381,7 +460,8 @@ func TestVKeepsTheSelectedRow(t *testing.T) {
 }
 
 // For any rows, the Project view lists the rows that the Task view lists with
-// every group open, each once, and No Project comes last.
+// every group open, each once, and No Project comes last. While Done is
+// hidden, it leaves out the rows of Follow-up too.
 func TestTheProjectViewListsTheRowsOfTheTaskView(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
 		stages := []lifecycle.Stage{lifecycle.Working, lifecycle.CIRunning, lifecycle.ReadyToLand, lifecycle.Done, lifecycle.QAWaiting, lifecycle.Shaping, lifecycle.SplitReady}
@@ -418,6 +498,11 @@ func TestTheProjectViewListsTheRowsOfTheTaskView(t *testing.T) {
 			})
 		}
 		want := rows(m)
+		if slices.Contains(hidden, groupDone) {
+			// While Done is hidden, the Project view hides each done row,
+			// those of Follow-up too (PROD-BOARD-044).
+			want = slices.DeleteFunc(want, func(id string) bool { return m.place.at[id] == groupFollowUp })
+		}
 		m, _ = press(m, "v")
 		got := rows(m)
 		if !slices.Equal(slices.Sorted(slices.Values(got)), slices.Sorted(slices.Values(want))) {
