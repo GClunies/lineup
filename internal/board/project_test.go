@@ -197,15 +197,16 @@ func TestTheProjectViewGroupsTheRowsByProject(t *testing.T) {
 }
 
 // A Task with no Project of its own takes the Project of its Linear Issue,
-// and a QA Task takes the Project of its build Task. The rows sort by their
-// word, and the Lead comes first among equals (PROD-BOARD-029).
+// and a QA Task takes the Project of its build Task (PROD-BOARD-029). The
+// rows sort by their word (PROD-BOARD-045), and the Lead comes first among
+// equals (PROD-BOARD-046).
 func TestTheProjectViewSortsTheRowsByTheirWord(t *testing.T) {
 	m := projectBoard(t)
-	want := []string{"ENG-2", "LEAD-1", "ENG-1", "QA-ENG-3", "ENG-5", "ENG-4", "ENG-3"}
+	want := []string{"ENG-2", "LEAD-1", "ENG-1", "QA-ENG-3", "ENG-4", "ENG-5", "ENG-3"}
 	if got := rowsOf(m, "Billing"); !slices.Equal(got, want) {
 		t.Fatalf("Billing holds %v, want %v:\n%s", got, want, screen(m))
 	}
-	words := []string{"needs you", "working", "working", "QA", "blocked", "next", "done"}
+	words := []string{"needs you", "working", "working", "QA", "next", "blocked", "done"}
 	for i, id := range want {
 		if got := wordOf(t, m, id); got != words[i] {
 			t.Errorf("%s shows %q, want %q", id, got, words[i])
@@ -216,6 +217,157 @@ func TestTheProjectViewSortsTheRowsByTheirWord(t *testing.T) {
 			t.Errorf("%s shows %q, want %q", id, got, w)
 		}
 	}
+}
+
+// workBoard is a Board in the Task view, 120 columns wide and 40 high, with
+// six Issues of Billing in Up next. ENG-3 blocks ENG-2, which blocks the
+// urgent ENG-1. ENG-12 is urgent, ENG-9 and ENG-10 are high, ENG-3 is low,
+// and these four have no blocker.
+func workBoard(t *testing.T) Model {
+	t.Helper()
+	billing := func(id string, priority int, blockedBy ...string) linear.Issue {
+		is := inProject(id, "Billing", "unstarted", blockedBy...)
+		is.Priority = priority
+		return is
+	}
+	m := newModel(&fakeClient{}, scheduler.BoardView{Thresholds: builds(0, 5)})
+	m.width, m.height = 120, 40
+	m.layout()
+	return feed(m, mineIssuesMsg{ws: acme, live: true, issues: []linear.Issue{
+		billing("ENG-1", 1, "ENG-2"), billing("ENG-2", 2, "ENG-3"), billing("ENG-3", 4),
+		billing("ENG-10", 2), billing("ENG-9", 2), billing("ENG-12", 1),
+	}})
+}
+
+// In the Project view and the Repo view, each Issue row shows above each
+// Issue row that it blocks, against the priority and the ID order: ENG-3,
+// then ENG-2, then the urgent ENG-1. Rows with no dependency between them
+// sort by priority, so the urgent ENG-12 comes first, and then by natural
+// ID, so ENG-9 comes before ENG-10 (PROD-BOARD-045). The Task view keeps
+// its own order, the rows with no open blocker first and then priority
+// (PROD-ISSUE-007).
+func TestTheRowsOfAProjectShowInTheOrderOfTheWork(t *testing.T) {
+	m := workBoard(t)
+	if got, want := rowsOf(m, groupUpNext), []string{"ENG-12", "ENG-9", "ENG-10", "ENG-3", "ENG-1", "ENG-2"}; !slices.Equal(got, want) {
+		t.Fatalf("Up next holds %v in the Task view, want %v:\n%s", got, want, screen(m))
+	}
+	want := []string{"ENG-12", "ENG-9", "ENG-10", "ENG-3", "ENG-2", "ENG-1"}
+	for _, c := range []struct {
+		view    view
+		section string
+	}{{viewProject, "Billing"}, {viewRepo, noRepo + repoSep + "Billing"}} {
+		if m, _ = press(m, "v"); m.view != c.view {
+			t.Fatalf("v shows the %s, want the %s", m.view, c.view)
+		}
+		if got := rowsOf(m, c.section); !slices.Equal(got, want) {
+			t.Fatalf("%s holds %v in the %s, want %v:\n%s", c.section, got, c.view, want, screen(m))
+		}
+	}
+}
+
+// In the Project view and the Repo view, the Lead comes first among the Task
+// rows of one word, and the other Task rows follow the order of their Stages
+// in the lifecycle, against their order in the Task view. A Stage that the
+// Board does not know comes after each Stage that it knows (PROD-BOARD-046).
+func TestTheTaskRowsOfOneWordShowInTheOrderOfTheLifecycle(t *testing.T) {
+	task := func(id string, st lifecycle.Stage, kind lifecycle.Kind) scheduler.TaskView {
+		task := tv(id, st, "data", "Title of "+id, "", time.Hour)
+		task.Kind, task.Project = kind, "Billing"
+		return task
+	}
+	asks := task("ENG-21", lifecycle.Working, lifecycle.KindBuild)
+	asks.Flag, asks.Group = "question", "Needs you"
+	unknown := task("ENG-18", lifecycle.InReview, lifecycle.KindBuild)
+	unknown.StageKey = "new_stage"
+	shaping := lead(lifecycle.Shaping)
+	shaping.Repo = "data"
+	// Each word lists its rows here against the order of the lifecycle.
+	m := newModel(&fakeClient{}, scheduler.BoardView{Thresholds: builds(0, 5), Tasks: []scheduler.TaskView{
+		task("QA-ENG-23", lifecycle.QAFailed, lifecycle.KindQA), task("ENG-22", lifecycle.ReadyToLand, lifecycle.KindBuild), asks,
+		task("ENG-11", lifecycle.Responding, lifecycle.KindBuild), task("ENG-12", lifecycle.CIDebug, lifecycle.KindBuild), task("ENG-13", lifecycle.Working, lifecycle.KindBuild), shaping,
+		unknown, task("ENG-15", lifecycle.InReview, lifecycle.KindBuild), task("ENG-14", lifecycle.CIRunning, lifecycle.KindBuild),
+		task("QA-ENG-17", lifecycle.Verifying, lifecycle.KindQA), task("QA-ENG-16", lifecycle.QAWaiting, lifecycle.KindQA),
+	}})
+	m.width, m.height = 120, 40
+	m.layout()
+	want := []string{"ENG-21", "ENG-22", "QA-ENG-23", "LEAD-1", "ENG-13", "ENG-12", "ENG-11", "ENG-14", "ENG-15", "ENG-18", "QA-ENG-16", "QA-ENG-17"}
+	words := []string{"needs you", "needs you", "needs you", "working", "working", "working", "working", "waiting", "waiting", "waiting", "QA", "QA"}
+	for _, c := range []struct {
+		view    view
+		section string
+	}{{viewProject, "Billing"}, {viewRepo, "data" + repoSep + "Billing"}} {
+		if m, _ = press(m, "v"); m.view != c.view {
+			t.Fatalf("v shows the %s, want the %s", m.view, c.view)
+		}
+		if got := rowsOf(m, c.section); !slices.Equal(got, want) {
+			t.Fatalf("%s holds %v in the %s, want %v:\n%s", c.section, got, c.view, want, screen(m))
+		}
+		for i, id := range want {
+			if got := wordOf(t, m, id); got != words[i] {
+				t.Errorf("%s shows %q in the %s, want %q", id, got, c.view, words[i])
+			}
+		}
+	}
+}
+
+// For any acyclic graph of blockers among the Issues of one Project, with any
+// IDs, priorities, and Issue groups, the Project view and the Repo view show
+// each Issue once, and each Issue row above each Issue row that it blocks
+// (PROD-BOARD-045).
+func TestEachIssueRowShowsAboveTheRowsThatItBlocks(t *testing.T) {
+	rapid.Check(t, func(t *rapid.T) {
+		n := rapid.IntRange(1, 12).Draw(t, "Issues")
+		numbers := make([]int, n)
+		for i := range numbers {
+			numbers[i] = i + 1
+		}
+		numbers = rapid.Permutation(numbers).Draw(t, "numbers")
+		ids := make([]string, n)
+		blocks := map[string][]string{} // the IDs of the Issues that each Issue blocks
+		var lin []linear.Issue
+		for i := range n {
+			ids[i] = fmt.Sprintf("ENG-%d", numbers[i])
+			// An Issue is blocked only by the Issues drawn before it, so the
+			// graph has no cycle.
+			var blockers []string
+			if i > 0 {
+				for _, b := range rapid.SliceOfNDistinct(rapid.IntRange(0, i-1), 0, i, rapid.ID[int]).Draw(t, "blockers") {
+					blockers = append(blockers, ids[b])
+					blocks[ids[b]] = append(blocks[ids[b]], ids[i])
+				}
+			}
+			is := inProject(ids[i], "Billing", rapid.SampledFrom([]string{"unstarted", "backlog"}).Draw(t, "state"), blockers...)
+			is.Priority = rapid.IntRange(0, 4).Draw(t, "priority")
+			lin = append(lin, is)
+		}
+		m := newModel(&fakeClient{}, scheduler.BoardView{Thresholds: builds(0, 5)})
+		m.width, m.height = 120, 1000
+		m.layout()
+		m = feed(m, mineIssuesMsg{ws: acme, live: true, issues: lin})
+		for _, c := range []struct {
+			view    view
+			section string
+		}{{viewProject, "Billing"}, {viewRepo, noRepo + repoSep + "Billing"}} {
+			if m, _ = press(m, "v"); m.view != c.view {
+				t.Fatalf("v shows the %s, want the %s", m.view, c.view)
+			}
+			rows := rowsOf(m, c.section)
+			if !slices.Equal(slices.Sorted(slices.Values(rows)), slices.Sorted(slices.Values(ids))) {
+				t.Fatalf("%s holds %v in the %s, want each of %v once", c.section, rows, c.view, ids)
+			}
+			at := map[string]int{}
+			for i, id := range rows {
+				at[id] = i
+			}
+			for u, vs := range blocks {
+				for _, v := range vs {
+					if at[u] > at[v] {
+						t.Fatalf("%s shows below %s, which it blocks, in the %s: %v", u, v, c.view, rows)
+					}
+				}
+			}
+		}
+	})
 }
 
 // A row that needs the user and a blocked row show their word in pink, and a
@@ -295,7 +447,7 @@ func TestDHidesEachDoneRowInTheProjectView(t *testing.T) {
 	m := withDone(projectBoard(t))
 	m.sel = "ENG-1"
 	all := []string{"Payments · 0/2 merged", "Billing · 1/5 merged", "audit · 0/1 merged", "Cache · 0/1 merged", "Ledger · 1/1 merged", "Search", "No Project 3"}
-	billing := []string{"ENG-2", "LEAD-1", "ENG-1", "QA-ENG-3", "ENG-5", "ENG-4", "ENG-3"}
+	billing := []string{"ENG-2", "LEAD-1", "ENG-1", "QA-ENG-3", "ENG-4", "ENG-5", "ENG-3"}
 	if got := headings(m); !slices.Equal(got, all) {
 		t.Fatalf("headings %q before d, want %q:\n%s", got, all, screen(m))
 	}
