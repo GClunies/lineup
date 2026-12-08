@@ -56,4 +56,4 @@ When no `teams` list holds the team of a Linear Issue, lineup stops at the first
 
 ## PROD-REPO-014: `lineup project repo` sets the Repo of a Linear Project
 
-`lineup project repo <project> <repo>` sets the Repo that the user picked for a Linear Project, and it starts no Task. The Project argument takes the name, the ID, or the URL of the Project. The Repo argument takes a folder name, an `<owner>/<repo>` key, or a path, as `lineup add --repo` does. The command prints one line, for example `Billing works in crexi/data`. The next start takes the new Repo, and the Board shows it within a minute, without a restart.
+`lineup project repo <project> <repo>` sets the Repo that the user picked for a Linear Project, and it starts no Task. The Project argument takes the name, the ID, or the URL of the Project. The Repo argument takes a folder name, an `<owner>/<repo>` key, or a path, as `lineup add --repo` does. It refuses a Repo whose Tracker is not Linear. The command prints one line, for example `Billing works in crexi/data`. A later start of an Issue that takes the Repo of its Project takes the new Repo. The Board shows it within a minute, without a restart.
