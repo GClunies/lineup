@@ -1,0 +1,24 @@
+internal/route/route_test.go
+  s_c7a35a34a75c9e::t_3dca9c4ee0fe03 122-179
+internal/route/route.go
+  s_c7a35a34a75c9e::t_2597f9dd10f5d1 75-99
+  s_c7a35a34a75c9e::t_ec0f31c5374ceb 1
+  s_c7a35a34a75c9e::t_e9b02b1499b44d 52-53,55-59,61-62
+  s_c7a35a34a75c9e::t_e39b95936aad0e 41-43
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "3bc31984ffcca7b5927d17e7d91926e563bdfd45",
+  "prompts": {},
+  "sessions": {
+    "s_c7a35a34a75c9e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6be820e6-7cb7-4f10-9e33-a74127182e8d",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
