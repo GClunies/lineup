@@ -77,19 +77,35 @@ func TestBoardTakesFollowUpInEveryList(t *testing.T) {
 	}
 }
 
+// repo_order lists the Repos that the Repo view shows first, by the names
+// that the Board shows. An absent list and an empty list list none
+// (PROD-BOARD-040).
+func TestBoardTakesTheRepoOrder(t *testing.T) {
+	g := load(t, "[board]\nrepo_order = [\"web\", \"data\"]\n")
+	if b, err := g.Board(); err != nil || !slices.Equal(b.RepoOrder, []string{"web", "data"}) || !slices.Equal(b.Order, DefaultBoard().Order) {
+		t.Fatalf("board %+v, %v, want the Repo order web, data and the default sections", b, err)
+	}
+	for _, body := range []string{"", "repo_order = []\n"} {
+		if b, err := load(t, "[board]\n"+body).Board(); err != nil || len(b.RepoOrder) != 0 {
+			t.Errorf("%q: Repo order %v, %v, want none", body, b.RepoOrder, err)
+		}
+	}
+}
+
 func TestABadBoardTableLoadsWithTheDefaultLayoutAndTheError(t *testing.T) {
 	cases := map[string]string{
-		`hidden = ["dun"]`:                    `board.hidden: unknown section "dun"`,
-		`order = ["Done"]`:                    `board.order: unknown section "Done"`,
-		`collapsed = ["nope"]`:                `board.collapsed: unknown section "nope"`,
-		`order = ["done", "up_next", "done"]`: `board.order: duplicate section "done"`,
-		`collapsed = ["up_next", "up_next"]`:  `board.collapsed: duplicate section "up_next"`,
-		`order = ["done", "ready"]`:           `board.order: section "ready" is now up_next. Run lineup config migrate to rewrite it`,
-		`collapsed = ["queued", "backlog"]`:   `board.collapsed: section "queued" is now up_next. Run lineup config migrate to rewrite it`,
-		`hidden = ["ready", "queued"]`:        `board.hidden: section "ready" is now up_next. Run lineup config migrate to rewrite it`,
-		`hidden = ["done", "done"]`:           `board.hidden: duplicate section "done"`,
-		`collapsed = ["needs_you"]`:           `board.collapsed: section "needs_you" cannot be in this list`,
-		`hidden = ["backlog", "needs_you"]`:   `board.hidden: section "needs_you" cannot be in this list`,
+		`hidden = ["dun"]`:                     `board.hidden: unknown section "dun"`,
+		`order = ["Done"]`:                     `board.order: unknown section "Done"`,
+		`collapsed = ["nope"]`:                 `board.collapsed: unknown section "nope"`,
+		`order = ["done", "up_next", "done"]`:  `board.order: duplicate section "done"`,
+		`collapsed = ["up_next", "up_next"]`:   `board.collapsed: duplicate section "up_next"`,
+		`order = ["done", "ready"]`:            `board.order: section "ready" is now up_next. Run lineup config migrate to rewrite it`,
+		`collapsed = ["queued", "backlog"]`:    `board.collapsed: section "queued" is now up_next. Run lineup config migrate to rewrite it`,
+		`hidden = ["ready", "queued"]`:         `board.hidden: section "ready" is now up_next. Run lineup config migrate to rewrite it`,
+		`hidden = ["done", "done"]`:            `board.hidden: duplicate section "done"`,
+		`collapsed = ["needs_you"]`:            `board.collapsed: section "needs_you" cannot be in this list`,
+		`hidden = ["backlog", "needs_you"]`:    `board.hidden: section "needs_you" cannot be in this list`,
+		`repo_order = ["data", "web", "data"]`: `board.repo_order: duplicate Repo "data"`,
 	}
 	for body, want := range cases {
 		path := write(t, filepath.Join(t.TempDir(), "config.toml"), "start_skills = [\"a\"]\n[board]\n"+body+"\n")

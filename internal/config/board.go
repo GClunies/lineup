@@ -36,13 +36,15 @@ type boardFile struct {
 	Order     *[]string `toml:"order"`
 	Collapsed *[]string `toml:"collapsed"`
 	Hidden    *[]string `toml:"hidden"`
+	RepoOrder []string  `toml:"repo_order"`
 }
 
 // Board is the layout of the board's sections, as group headings. Order holds
 // every section. Collapsed sections start closed, and Hidden ones start out
-// of sight.
+// of sight. RepoOrder lists the Repos that the Repo view shows first, by the
+// names that the Board shows (PROD-BOARD-040).
 type Board struct {
-	Order, Collapsed, Hidden []string
+	Order, Collapsed, Hidden, RepoOrder []string
 }
 
 // DefaultBoard is the layout when [board] is absent.
@@ -115,5 +117,11 @@ func resolveBoard(f boardFile) (Board, error) {
 	if b.Hidden, err = headings("hidden", hidden, sectionNeedsYou); err != nil {
 		return Board{}, err
 	}
+	for i, r := range f.RepoOrder {
+		if slices.Contains(f.RepoOrder[:i], r) {
+			return Board{}, fmt.Errorf("board.repo_order: duplicate Repo %q", r)
+		}
+	}
+	b.RepoOrder = f.RepoOrder
 	return b, nil
 }
