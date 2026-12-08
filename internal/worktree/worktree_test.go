@@ -28,7 +28,8 @@ func sh(t *testing.T, dir string, argv ...string) string {
 	return string(out)
 }
 
-// setup makes a temp repo and a wrapper that runs the real wt with an isolated user config.
+// setup makes a temp repo, a clone of a temp origin whose default branch is
+// trunk, and a wrapper that runs the real wt with an isolated user config.
 func setup(t *testing.T) (bin, repo, marker string) {
 	t.Helper()
 	real, err := Require()
@@ -36,10 +37,12 @@ func setup(t *testing.T) (bin, repo, marker string) {
 		t.Skip(err)
 	}
 	root, _ := filepath.EvalSymlinks(t.TempDir())
+	origin := filepath.Join(root, "origin")
 	repo = filepath.Join(root, "repo")
 	marker = filepath.Join(root, "prestart.txt")
-	sh(t, root, "git", "init", "-q", "-b", "main", repo)
-	sh(t, repo, "git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "init")
+	sh(t, root, "git", "init", "-q", "-b", "trunk", origin)
+	commit(t, origin, "init")
+	sh(t, root, "git", "clone", "-q", origin, repo)
 	cfg := filepath.Join(root, "wt.toml")
 	os.WriteFile(cfg, []byte("[list]\njson-schema = 1\n\n[pre-start]\nmark = \"echo ran >> "+marker+"\"\n"), 0o644)
 	bin = filepath.Join(root, "wt")
@@ -88,6 +91,9 @@ func TestCreatePathRemove(t *testing.T) {
 
 	sh(t, repo, "git", "branch", "feat/old")
 	sh(t, t.TempDir(), CreateArgv(bin, repo, "feat/old")...) // branch exists, no worktree
+	if old, err := Path(ctx, bin, repo, "feat/old"); err != nil || old == "" {
+		t.Fatalf("Path of the existing branch = %q %v", old, err)
+	}
 
 	for range 2 {
 		if err := Remove(ctx, bin, repo, "feat/x", wt); err != nil {
@@ -185,6 +191,70 @@ func TestChangedListsTheFilesThatTheBranchChanged(t *testing.T) {
 	}
 	if _, err := Changed(ctx, filepath.Join(root, "gone")); !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("Changed of a missing folder: err = %v, want fs.ErrNotExist", err)
+	}
+}
+
+func head(t *testing.T, dir, rev string) string {
+	t.Helper()
+	return strings.TrimSpace(sh(t, dir, "git", "rev-parse", rev))
+}
+
+// The local default branch is behind origin. A new build worktree starts
+// from origin's default branch, and the main checkout stays as it was
+// (ARCH-TREE-001).
+func TestCreateStartsANewBranchFromOriginsDefaultBranch(t *testing.T) {
+	bin, repo, _ := setup(t)
+	ctx := context.Background()
+	origin := filepath.Join(filepath.Dir(repo), "origin")
+	commit(t, origin, "later")
+	latest := head(t, origin, "HEAD")
+	before := []string{head(t, repo, "HEAD"), head(t, repo, "refs/heads/trunk"), sh(t, repo, "git", "branch", "--show-current"), sh(t, repo, "git", "status", "--porcelain")}
+
+	sh(t, t.TempDir(), CreateArgv(bin, repo, "feat/new")...)
+	wt, err := Path(ctx, bin, repo, "feat/new")
+	if err != nil || wt == "" {
+		t.Fatalf("Path = %q %v", wt, err)
+	}
+	if got := head(t, wt, "HEAD"); got != latest {
+		t.Errorf("the new worktree starts at %s, want origin's head %s", got, latest)
+	}
+	after := []string{head(t, repo, "HEAD"), head(t, repo, "refs/heads/trunk"), sh(t, repo, "git", "branch", "--show-current"), sh(t, repo, "git", "status", "--porcelain")}
+	if !slices.Equal(after, before) {
+		t.Errorf("the main checkout changed: HEAD, trunk, branch, status = %q, want %q", after, before)
+	}
+}
+
+// With origin unreachable, the setup fails and makes no worktree on the stale
+// local default branch (ARCH-TREE-001).
+func TestCreateFailsWhenTheFetchFails(t *testing.T) {
+	bin, repo, _ := setup(t)
+	sh(t, repo, "git", "remote", "set-url", "origin", filepath.Join(filepath.Dir(repo), "gone"))
+	argv := CreateArgv(bin, repo, "feat/offline")
+	if out, err := exec.Command(argv[0], argv[1:]...).CombinedOutput(); err == nil {
+		t.Fatalf("setup with an unreachable origin succeeded:\n%s", out)
+	}
+	if wt, err := Path(context.Background(), bin, repo, "feat/offline"); err != nil || wt != "" {
+		t.Fatalf("Path = %q %v, want no worktree", wt, err)
+	}
+}
+
+// A branch that exists keeps its commits. Its worktree starts at the branch,
+// not at origin's default branch.
+func TestCreateKeepsABranchThatExists(t *testing.T) {
+	bin, repo, _ := setup(t)
+	sh(t, repo, "git", "switch", "-q", "-c", "feat/kept")
+	commit(t, repo, "work")
+	sh(t, repo, "git", "switch", "-q", "trunk")
+	kept := head(t, repo, "refs/heads/feat/kept")
+	commit(t, filepath.Join(filepath.Dir(repo), "origin"), "later")
+
+	sh(t, t.TempDir(), CreateArgv(bin, repo, "feat/kept")...)
+	wt, err := Path(context.Background(), bin, repo, "feat/kept")
+	if err != nil || wt == "" {
+		t.Fatalf("Path = %q %v", wt, err)
+	}
+	if got := head(t, wt, "HEAD"); got != kept {
+		t.Errorf("the worktree of the existing branch is at %s, want the branch's commit %s", got, kept)
 	}
 }
 
