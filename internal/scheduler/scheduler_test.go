@@ -1069,7 +1069,12 @@ func eventually(t *testing.T, what string, ok func() bool) {
 
 func (h *harness) waitStage(id string, stage lifecycle.Stage) {
 	h.t.Helper()
-	eventually(h.t, id+" in "+stage.String(), func() bool { return h.task(id).Stage == stage.String() })
+	// A Task that the Scheduler adds on its own, as a QA Task after a merge,
+	// can be unknown for the first polls.
+	eventually(h.t, id+" in "+stage.String(), func() bool {
+		d, err := h.s.show(context.Background(), id)
+		return err == nil && d.Stage == stage.String()
+	})
 }
 
 func (h *harness) waitTab(cmd string) tab {
