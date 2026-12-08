@@ -57,8 +57,8 @@ func (m Model) mouseMsg(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
 }
 
 // tapRow selects the row under the tap. A heading opens or closes its group,
-// a more line shows every row of its group, and a Task or Issue row opens its
-// menu.
+// a Repo line its Repo (PROD-BOARD-041), a more line shows every row of its
+// group, and a Task or Issue row opens its menu.
 func (m Model) tapRow(y int) (tea.Model, tea.Cmd) {
 	id := m.rowAt(y)
 	if id == "" || !slices.Contains(m.rowIDs(), id) {
@@ -67,6 +67,9 @@ func (m Model) tapRow(y int) (tea.Model, tea.Cmd) {
 	m.status, m.sel = "", id
 	if g, ok := headingName(id); ok {
 		return m.toggleGroup(g), nil
+	}
+	if r, ok := repoName(id); ok {
+		return m.toggleRepo(r), nil
 	}
 	if g, ok := moreName(id); ok {
 		return m.showAll(g), nil

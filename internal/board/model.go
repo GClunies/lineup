@@ -156,6 +156,7 @@ type Model struct {
 	st         starter
 	pick       issueRow        // the Issue row that the status list is about
 	marked     map[string]bool // the IDs of the marked Issue rows (PROD-BOARD-031)
+	repoClosed map[string]bool // the Repos that are closed for this run, apart from the sections under them (PROD-BOARD-041)
 	sl         statusList
 	filter     textinput.Model // the work view's filter
 	unfiltered string          // the selection when the filter opened
@@ -176,7 +177,7 @@ func New(v scheduler.BoardView, opts Options) Model {
 	if opts.Repos == nil {
 		opts.Repos = func(string) []string { return nil }
 	}
-	m := Model{opts: opts, client: opts.Client, width: 100, height: 30, vp: newDetailPane(), md: markdown.New(true), marked: map[string]bool{}}
+	m := Model{opts: opts, client: opts.Client, width: 100, height: 30, vp: newDetailPane(), md: markdown.New(true), marked: map[string]bool{}, repoClosed: map[string]bool{}}
 	m.lin = newLinearClients(opts.Linear)
 	m.st = newStarter()
 	m.filter = newFilter()
@@ -228,11 +229,12 @@ func (m *Model) setBoard(v scheduler.BoardView) {
 }
 
 // keepSelection picks a new selection when the old one is not on the screen.
-// The row to select opens its section when it lands there, as a new local
-// Issue does after a capture (PROD-BOARD-005).
+// The row to select opens its section and its Repo when it lands there, as a
+// new local Issue does after a capture (PROD-BOARD-005, PROD-BOARD-041).
 func (m *Model) keepSelection() {
 	if s := m.place.at[m.want]; s != "" {
 		*m.secs() = m.secs().withClosed(s, false)
+		m.closeRepo(m.place.repo[s], false)
 	}
 	ids := m.rowIDs()
 	if m.want != "" && slices.Contains(ids, m.want) {
@@ -244,12 +246,16 @@ func (m *Model) keepSelection() {
 }
 
 // fallback picks the selection when the old one is gone. A row that a closed
-// group now hides selects that group's heading, and a row that the limit of
-// an open group now hides selects its more line (PROD-BOARD-005). Any other
-// loss selects the first Task or Issue row, or the first heading when no
-// group is open.
+// Repo now hides selects that Repo's line (PROD-BOARD-041). A row that a
+// closed group now hides selects that group's heading, and a row that the
+// limit of an open group now hides selects its more line (PROD-BOARD-005).
+// Any other loss selects the first Task or Issue row, or else the first
+// heading or Repo line.
 func (m Model) fallback(ids []string) string {
 	if g := m.place.at[m.sel]; g != "" {
+		if r := m.place.repo[g]; !m.repoOpen(r) {
+			return repoKey(r)
+		}
 		if m.shown(g) && !m.open(g) {
 			return headingKey(g)
 		}
@@ -283,6 +289,10 @@ func (m Model) open(g string) bool { return m.query() != "" || !m.secs().closed[
 // with a match shows, a hidden one too.
 func (m Model) shown(g string) bool { return m.query() != "" || !m.secs().hidden[g] }
 
+// repoOpen reports whether Repo r shows its sections. Under a filter every
+// Repo with a match shows them (PROD-BOARD-015).
+func (m Model) repoOpen(r string) bool { return m.query() != "" || !m.repoClosed[r] }
+
 // listed reports whether the rows of the Task view's group g are on the
 // Board, in either view. A hidden group lists its rows only under a filter.
 func (m Model) listed(g string) bool { return m.query() != "" || !m.lay.hidden[g] }
@@ -297,15 +307,26 @@ func (m Model) limit(g string, n int) int {
 	return n
 }
 
-// rowIDs lists the selection stops in screen order. Each shown group with a
-// row has its heading, except the Task view's Needs you, and then its rows
-// when it is open, up to its limit and then its more line (PROD-BOARD-013).
-// Under a filter the stops are the matching rows only.
+// rowIDs lists the selection stops in screen order. A Repo of the Repo view
+// has its line above its first section, and a closed Repo hides its sections
+// (PROD-BOARD-041). Each shown group with a row has its heading, except the
+// Task view's Needs you, and then its rows when it is open, up to its limit
+// and then its more line (PROD-BOARD-013). Under a filter the stops are the
+// matching rows only.
 func (m Model) rowIDs() []string {
 	var ids []string
+	repo := ""
 	for _, g := range m.place.order {
 		rows := m.place.rows[g]
 		if len(rows) == 0 || !m.shown(g) {
+			continue
+		}
+		r := m.place.repo[g]
+		if r != "" && r != repo && m.query() == "" {
+			ids = append(ids, repoKey(r))
+		}
+		repo = r
+		if !m.repoOpen(r) {
 			continue
 		}
 		if (m.view != viewTask || g != groupNeedsYou) && m.query() == "" {
@@ -327,6 +348,20 @@ func (m Model) toggleGroup(g string) Model {
 	s := m.secs()
 	*s = s.withClosed(g, m.open(g))
 	return m
+}
+
+// toggleRepo opens Repo r if it is closed, and closes it if it is open, for
+// this run only (PROD-BOARD-041).
+func (m Model) toggleRepo(r string) Model {
+	m.closeRepo(r, m.repoOpen(r))
+	return m
+}
+
+// closeRepo closes or opens Repo r. The set is a new map, so an older copy of
+// the Model keeps its own.
+func (m *Model) closeRepo(r string, closed bool) {
+	m.repoClosed = maps.Clone(m.repoClosed)
+	m.repoClosed[r] = closed
 }
 
 // showAll shows every row of group g for this run, and selects the first row
@@ -587,6 +622,9 @@ func (m Model) boardKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	case "enter":
 		if g, isHeading := headingName(m.sel); isHeading {
 			return m.toggleGroup(g), nil
+		}
+		if r, isRepo := repoName(m.sel); isRepo {
+			return m.toggleRepo(r), nil
 		}
 		if g, isMore := moreName(m.sel); isMore {
 			return m.showAll(g), nil

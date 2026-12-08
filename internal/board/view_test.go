@@ -298,8 +298,9 @@ func bandCells(line string) []bool {
 	return cells
 }
 
-// The selected row, heading, or menu item carries a background over the whole
-// width, the marker and the last cell included. Other rows have none.
+// The selected row, heading, Repo line, or menu item carries a background
+// over the whole width, the marker and the last cell included. Other rows
+// have none (PROD-BOARD-010).
 func TestTheSelectionHasABackgroundOverTheFullWidth(t *testing.T) {
 	at := func(m Model, w int, sel string) Model {
 		m.width, m.sel = w, sel
@@ -318,6 +319,7 @@ func TestTheSelectionHasABackgroundOverTheFullWidth(t *testing.T) {
 		{"a row that needs the user", at(exampleBoard(), 95, "AH-63"), "AH-63", "AH-64"},
 		{"a row cut to fit 30 columns", at(exampleBoard(), 30, "AH-64"), "AH-64", "AH-63"},
 		{"a heading", at(exampleBoard(), 95, headingKey("Working")), "Working 1", "AH-64"},
+		{"a Repo line", at(repoBoard(t), 95, repoKey("web")), "web 3", "WEB-1"},
 		{"a menu item", menu, "▸ open the tab", "details"},
 		{"a marked Issue row", marked.m, "ENG-9", "LOCAL-1"},
 	} {
