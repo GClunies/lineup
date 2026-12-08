@@ -152,7 +152,7 @@ On a Task row in Needs you, `shift+enter` runs the first choice that `lineup dec
 
 ## PROD-BOARD-039: The Repo view groups the Projects by Repo
 
-The Repo view shows each Repo on a line that the user can select, in the order of `repo_order` and then in alphabetical order. Under each Repo, it has one group for each Project with rows in that Repo, with only those rows. So a Project with rows in 2 Repos shows under both. The groups, their order in a Repo, the rows, and the status words are as in the Project view. Rows with no Repo show under `No Repo`, after the Repos. Each ad hoc Task and its QA Task show in one `Ad hoc` group, last.
+The Repo view shows each Repo on a line that the user can select, in the order of `repo_order` and then in alphabetical order. Under each Repo, each Project with rows there has one group with only those rows. So a Project with rows in 2 Repos shows under both. The groups, their order, the rows, and the status words are as in the Project view, and each row shows one level in from its heading. Rows with no Repo show under `No Repo`, after the Repos. Each ad hoc Task and its QA Task show in one `Ad hoc` group, last.
 
 ## PROD-BOARD-040: The user sets the Repo order in the config
 
