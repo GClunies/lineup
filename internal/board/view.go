@@ -894,7 +894,8 @@ const boardHelp = `
 
  View
    p            open or close the live preview of the Worker's screen
-   d            show or hide Done
+   d            show or hide Done, or each done row of the Project view
+                and the Repo view
    v            show the next view: the Task view, then the Project view,
                 then the Repo view
 
