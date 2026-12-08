@@ -119,3 +119,61 @@ func TestWithRepoLineLeavesOneRepoLineThatNamedRepoReads(t *testing.T) {
 		}
 	}
 }
+
+// linear is each Repo whose Tracker is Linear, the fallback of a team on no Repo.
+var linear = []string{"crexi/backend", "crexi/data", "crexi/web"}
+
+func TestDecideTakesTheStepsThatNeedNoReadBeyondTheIssue(t *testing.T) {
+	for _, c := range []struct {
+		name    string
+		cands   []string
+		project string
+		clues   Clues
+		key     string
+		step    Step
+	}{
+		{"one candidate", []string{"crexi/data"}, "crexi/backend", Clues{Description: "Repo: crexi/backend"}, "crexi/data", One},
+		{"a Repo line", both, "", Clues{Description: "Fix the load.\n\nRepo: crexi/data"}, "crexi/data", Named},
+		{"a repo label", both, "", Clues{Labels: []string{"repo:backend"}}, "crexi/backend", Named},
+		{"the Project's Repo", both, "crexi/backend", Clues{}, "crexi/backend", Project},
+		{"a Project's Repo that is no candidate", both, "crexi/web", Clues{}, "", ""},
+		{"Repo lines that name two candidates", both, "", Clues{Description: "Repo: crexi/data\nRepo: crexi/backend"}, "", ""},
+		{"a link, which needs the next steps", both, "", Clues{Description: "https://github.com/crexi/data/pull/1"}, "", ""},
+		{"no team Repo and a Repo line of a Linear Repo", nil, "crexi/backend", Clues{Description: "Repo: crexi/web"}, "crexi/web", Named},
+		{"no team Repo and a repo label of a Linear Repo", nil, "", Clues{Labels: []string{"repo:data"}}, "crexi/data", Named},
+		{"no team Repo and a Repo line of another Repo", nil, "", Clues{Description: "Repo: acme/site"}, "", ""},
+		{"no team Repo and the Project's Repo", nil, "acme/site", Clues{Description: "Repo: acme/site"}, "acme/site", Project},
+		{"no team Repo and nothing", nil, "", Clues{Title: "Tidy up"}, "", ""},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			if key, step := Decide(c.clues, c.cands, linear, c.project); key != c.key || step != c.step {
+				t.Fatalf("Decide = %q %q, want %q %q", key, step, c.key, c.step)
+			}
+		})
+	}
+}
+
+// Choose stops after Decide for a team on no Repo, so neither the links nor
+// the model pick among the Linear Repos (PROD-REPO-012).
+func TestChooseForATeamOnNoRepoRunsNoModel(t *testing.T) {
+	for _, c := range []struct {
+		name  string
+		clues Clues
+		key   string
+		step  Step
+	}{
+		{"a Repo line", Clues{Description: "Repo: crexi/data"}, "crexi/data", Named},
+		{"a link only", Clues{Title: "Add a model", Description: "https://github.com/crexi/data/pull/1"}, "", ""},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			asked := 0
+			key, step, err := Choose(context.Background(), Inputs{Fallback: linear,
+				Clues: func(context.Context) (Clues, error) { return c.clues, nil },
+				Judge: func(context.Context, Clues, []string) string { asked++; return "crexi/data" },
+			})
+			if err != nil || key != c.key || step != c.step || asked != 0 {
+				t.Fatalf("Choose = %q %q %v, model ran %d times, want %q %q and no model", key, step, err, asked, c.key, c.step)
+			}
+		})
+	}
+}
