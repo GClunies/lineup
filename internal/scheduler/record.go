@@ -290,6 +290,9 @@ type TaskView struct {
 	Since      time.Time      `json:"since"`
 	Live       bool           `json:"live"`
 	Tab        bool           `json:"tab,omitempty"`
+	// AdHoc is true for an ad hoc build Task and its QA Task, which have no
+	// Issue (PROD-BOARD-039).
+	AdHoc bool `json:"ad_hoc,omitempty"`
 	// WorktreeNote says why lineup keeps the Task's worktree. The note ends
 	// with it too, and a Follow-up row, whose note is the Tracker state, adds it.
 	WorktreeNote string `json:"worktree_note,omitempty"`
@@ -514,6 +517,8 @@ func (r *Record) view() TaskView {
 	}
 	if r.Issue != nil {
 		v.IssueURL, v.Project = r.Issue.URL, r.Issue.ProjectName
+	} else {
+		v.AdHoc = r.Kind == lifecycle.KindBuild || r.Kind == lifecycle.KindQA
 	}
 	if r.Project != nil {
 		v.Project = r.Project.Name
