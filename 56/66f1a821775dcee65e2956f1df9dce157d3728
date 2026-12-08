@@ -1,0 +1,58 @@
+internal/board/detail.go
+  s_32c1dd4ed2cbfd::t_247ecf2c74b22d 4,6,15-16,18-34,37,39,41-45,47-49,51
+  s_32c1dd4ed2cbfd::t_7d35bbe21c3906 1-3,5,7-14,17,35-36,38,40,46,50,52-53
+internal/board/qa_test.go
+  s_32c1dd4ed2cbfd::t_1d255ca6f3be91 113
+internal/board/model.go
+  s_32c1dd4ed2cbfd::t_8ceb3eb32f1788 625-626,630-632
+  s_32c1dd4ed2cbfd::t_3a7677e230453e 586
+internal/board/view.go
+  s_32c1dd4ed2cbfd::t_96a5617ad36399 835-838
+  s_32c1dd4ed2cbfd::t_7ea79601786946 408,410,412
+  s_32c1dd4ed2cbfd::t_e7c686236614bd 830
+  s_32c1dd4ed2cbfd::t_30c5b53f12f15f 833-834
+  s_32c1dd4ed2cbfd::t_d60a514490d2e2 403,405
+  s_32c1dd4ed2cbfd::t_b6eaef2df0465c 406
+internal/board/issuekind.go
+  s_32c1dd4ed2cbfd::t_e0102555efa9d2 233
+internal/board/board_test.go
+  s_32c1dd4ed2cbfd::t_30f45f0f8b46bc 1108,1111-1112
+  s_32c1dd4ed2cbfd::t_f8364460d3dc27 1095,1098,1100
+  s_32c1dd4ed2cbfd::t_5d20bde12ceea5 227
+  s_32c1dd4ed2cbfd::t_0e44ba9be25594 1063,1066,1068
+  s_32c1dd4ed2cbfd::t_5b7a2c4754c2cc 613,616
+  s_32c1dd4ed2cbfd::t_ba465003c3f408 1080-1081
+  s_32c1dd4ed2cbfd::t_9097314a0a03c4 225
+  s_32c1dd4ed2cbfd::t_80d919a83f9efe 583-584
+  s_32c1dd4ed2cbfd::t_9560e75f8af90c 1055
+  s_32c1dd4ed2cbfd::t_23c2c66a1134f1 48-49
+internal/board/input_test.go
+  s_32c1dd4ed2cbfd::t_6aff328885d1e0 57-58
+  s_32c1dd4ed2cbfd::t_8afe6b24b029a9 36-37
+internal/board/project_test.go
+  s_32c1dd4ed2cbfd::t_069d64d27f2e38 347-348,350
+  s_32c1dd4ed2cbfd::t_96868545e5af96 338-339
+internal/board/keymap_test.go
+  s_32c1dd4ed2cbfd::t_751c20cac8f011 162-164,175-176,178-179,185
+  s_32c1dd4ed2cbfd::t_eb15444a0edf33 170-172,174,177,180-184,186
+  s_32c1dd4ed2cbfd::t_a46a872d669efd 307-309,314-315,319-321,326-341
+  s_32c1dd4ed2cbfd::t_926b0b42952c33 342-343
+internal/board/view_test.go
+  s_32c1dd4ed2cbfd::t_e6d0867e1ebca0 321
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "5666f1a821775dcee65e2956f1df9dce157d3728",
+  "prompts": {},
+  "sessions": {
+    "s_32c1dd4ed2cbfd": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ccbac753-9513-4fd5-bb52-4e1d0ee37e15",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
