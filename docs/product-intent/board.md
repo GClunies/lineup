@@ -48,7 +48,7 @@ The rows, the strip, and the menu of a tap show a plain title. It is the first l
 
 ## PROD-BOARD-012: The keys on a Task row
 
-On a Task row, `enter` focuses the Task's tab in Rex. When the Task has no live Worker, `enter` restores the Worker, as `lineup open` does, also on a Done Task with no tab. `shift+enter` runs the next step of a Task in Needs you. `p` opens or closes the preview of the Worker's live screen. `o` opens the PR, or else the Issue, in the browser. `x` closes the Task after a confirmation. On a Done Task, `x` also removes the worktree, and archives a Task with no tab.
+On a Task row, `enter` shows the Task's ticket in the Board: the description of its Issue rendered from Markdown, or the request of an ad hoc Task. `esc` goes back. `shift+enter` runs the next step of the Task. `p` opens or closes the preview of the Worker's live screen. `o` opens the PR, or else the Issue, in the browser. `x` closes the Task after a confirmation. On a Done Task, `x` also removes the worktree, and archives a Task with no tab.
 
 ## PROD-BOARD-013: The keys on every row
 
@@ -56,7 +56,7 @@ On every row, `j` and `k` move the selection through the headings, the rows that
 
 ## PROD-BOARD-014: Mouse and touch work as the keys do
 
-The Board works by mouse and touch, for example from Rex on a phone. A tap on a heading opens or closes its group. A tap on a row selects it and opens a menu of the actions that its footer hints name. A tap on an action runs it as its key does, and `back` closes the menu. When an action asks yes or no, or passes a threshold, the question is a menu too. A tap on the description of an Issue goes back, as `esc` does. The scroll wheel moves the selection as `j` and `k` do.
+The Board works by mouse and touch, for example from Rex on a phone. A tap on a heading opens or closes its group. A tap on a row selects it and opens a menu of the actions that its footer hints name. A tap on an action runs it as its key does, and `back` closes the menu. When an action asks yes or no, or passes a threshold, the question is a menu too. A tap on the detail pane goes back, as `esc` does. The scroll wheel moves the selection as `j` and `k` do.
 
 ## PROD-BOARD-015: The filter narrows the rows
 
@@ -134,13 +134,13 @@ If the marked Issues take the `build` count past its threshold, the Board asks o
 
 After the skill picker, an Issue with no Repo mapping opens the Repo picker for that Issue only, before its add. It lists each Repo of the row's Tracker, or only the Repos that the Issue fits when it fits more than one. With several such marked Issues, the Repo picker opens for each in turn, and `esc` skips only that Issue.
 
-## PROD-BOARD-035: `shift+enter` runs the next step of a Task in Needs you
+## PROD-BOARD-035: `shift+enter` runs the next step of a Task
 
-On a Task row in Needs you, `shift+enter` runs the first choice that `lineup decide` lists for the Task. A choice that changes something asks yes or no first, for example `merge the PR for ENG-571? (y/n)`, and only `y` runs it. Restore the Worker and Open the tab run at once. When the user makes the first choice in the tab, as Answer here or Start a fix Task, `shift+enter` opens the tab. The footer names the next step first, for example `shift+enter merge the PR`. On any other Task row, `shift+enter` does nothing.
+On a Task row in Needs you, `shift+enter` runs the first choice that `lineup decide` lists for the Task. A choice that changes something asks yes or no first, for example `merge the PR for ENG-571? (y/n)`. Restore the Worker and Open the tab run at once. A choice that the user makes in the tab, as Answer here, opens the tab. On any other Task row, `shift+enter` focuses the Task's tab, or restores a Worker that is gone, as `lineup open` does. The footer names the step first, for example `shift+enter go to the Worker`.
 
 ## PROD-BOARD-036: Only `ctrl+q` quits the Board
 
-`ctrl+q` quits the Board from every mode. The modes are the rows, the help, the description of an Issue, the filter, the capture box, each picker, a menu, and a question. No other key quits the Board.
+`ctrl+q` quits the Board from every mode. The modes are the rows, the help, the detail pane, the filter, the capture box, each picker, a menu, and a question. No other key quits the Board.
 
 ## PROD-BOARD-037: The help shows every key in four groups
 
