@@ -110,13 +110,14 @@ func wordOf(t *testing.T, m Model, id string) string {
 	return regexp.MustCompile(`\s{2,}`).Split(l, -1)[2]
 }
 
-// v switches the Board between the Task view and the Project view, and the
-// header names the view that shows. The footer names the view that v
-// switches to (PROD-BOARD-001, PROD-BOARD-028).
+// v shows the next view, in the order Task view, Project view, Repo view,
+// and then the Task view again, and the header names the view that shows.
+// The footer names the view that v switches to (PROD-BOARD-001,
+// PROD-BOARD-028).
 func TestVSwitchesTheViewAndTheHeaderNamesIt(t *testing.T) {
 	m := newModel(&fakeClient{}, fixture())
 	m.width = 160
-	for _, want := range []struct{ shows, next string }{{"Task view", "Project view"}, {"Project view", "Task view"}, {"Task view", "Project view"}} {
+	for _, want := range []struct{ shows, next string }{{"Task view", "Project view"}, {"Project view", "Repo view"}, {"Repo view", "Task view"}, {"Task view", "Project view"}} {
 		if h := ansi.Strip(m.header()); !strings.HasPrefix(h, " lineup   "+want.shows+"  ") {
 			t.Fatalf("header %q, want lineup and then %s", h, want.shows)
 		}
@@ -128,33 +129,33 @@ func TestVSwitchesTheViewAndTheHeaderNamesIt(t *testing.T) {
 }
 
 // v writes the view to the view file, so a new Board opens on it. A broken
-// file or no file opens the Task view (PROD-BOARD-028).
+// file, a file that names no view, and no file open the Task view
+// (PROD-BOARD-028).
 func TestTheBoardKeepsTheViewAcrossRestarts(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "board-view.json")
 	open := func() Model { return New(fixture(), Options{Client: &fakeClient{}, ViewFile: path}) }
 	if m := open(); m.view != viewTask {
 		t.Fatalf("with no file the Board opens on %s, want the Task view", m.view)
 	}
-	m, cmd := press(open(), "v")
-	if cmd == nil {
-		t.Fatal("v wrote no file")
+	for _, want := range []string{"Project view", "Repo view", "Task view"} {
+		m, cmd := press(open(), "v")
+		if cmd == nil {
+			t.Fatal("v wrote no file")
+		}
+		if m = run(m, cmd); m.status != "" {
+			t.Fatalf("the write failed: %s", m.status)
+		}
+		if again := open(); again.view.String() != want || !strings.Contains(ansi.Strip(again.header()), want) {
+			t.Fatalf("a new Board opens on %s, want the %s", again.view, want)
+		}
 	}
-	m = run(m, cmd)
-	if m.status != "" {
-		t.Fatalf("the write failed: %s", m.status)
-	}
-	if again := open(); again.view != viewProject || !strings.Contains(ansi.Strip(again.header()), "Project view") {
-		t.Fatalf("a new Board opens on %s, want the Project view", again.view)
-	}
-	run(press(open(), "v"))
-	if again := open(); again.view != viewTask {
-		t.Fatalf("after a second v a new Board opens on %s, want the Task view", again.view)
-	}
-	if err := os.WriteFile(path, []byte("{"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if again := open(); again.view != viewTask {
-		t.Fatalf("a broken file opens %s, want the Task view", again.view)
+	for _, data := range []string{"{", `{"view": "board"}`} {
+		if err := os.WriteFile(path, []byte(data), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if again := open(); again.view != viewTask {
+			t.Fatalf("the file %s opens %s, want the Task view", data, again.view)
+		}
 	}
 }
 
@@ -312,7 +313,7 @@ func TestEnterOnAProjectHeadingClosesAndOpensIt(t *testing.T) {
 	m = openAll(m)
 	m, _ = press(m, "v")
 	m.sel = headingKey("Done")
-	m, _ = press(m, "enter", "v")
+	m, _ = press(m, "enter", "v", "v")
 	if out := screen(m); !strings.Contains(out, "ENG-560") {
 		t.Fatalf("closing the Project Done closed the Task view's Done:\n%s", out)
 	}
@@ -358,14 +359,15 @@ func TestTheKeysOfARowWorkTheSameInTheProjectView(t *testing.T) {
 	}
 }
 
-// v keeps the selected row when it is on screen in the other view, and
+// v keeps the selected row when it is on screen in the next view, and
 // selects the first row when it is not.
 func TestVKeepsTheSelectedRow(t *testing.T) {
 	m := projectBoard(t)
 	m.sel = "ENG-5"
-	m, _ = press(m, "v")
-	if m.view != viewTask || m.sel != "ENG-5" {
-		t.Fatalf("view %s, selection %s, want the Task view on ENG-5", m.view, m.sel)
+	for _, want := range []view{viewRepo, viewTask} {
+		if m, _ = press(m, "v"); m.view != want || m.sel != "ENG-5" {
+			t.Fatalf("view %s, selection %s, want the %s on ENG-5", m.view, m.sel, want)
+		}
 	}
 	m.sel = headingKey("Working")
 	m, _ = press(m, "v")

@@ -15,16 +15,22 @@ import (
 	"github.com/gclunies/lineup/internal/scheduler"
 )
 
-// This file holds the group headings of the Board, its two views, and the
+// This file holds the group headings of the Board, its three views, and the
 // layout of their sections.
 
 const (
 	groupNeedsYou = "Needs you"
 	groupFollowUp = "Follow-up"
 	groupDone     = "Done"
-	// noProject is the section of the Project view that holds the rows with
-	// no Project.
+	// noProject is the section of the rows with no Project, in the Project
+	// view and under each Repo line of the Repo view.
 	noProject = "No Project"
+	// noRepo is the Repo line of the Repo view above the rows with no Repo,
+	// adHoc the section of its ad hoc Tasks, and repoSep the part of a
+	// section key between the Repo and the Project (PROD-BOARD-039).
+	noRepo  = "No Repo"
+	adHoc   = "Ad hoc"
+	repoSep = " › "
 	// headingPrefix starts the selection key of a heading, and morePrefix the
 	// key of a more line. No Task or Issue ID has either.
 	headingPrefix = "group:"
@@ -70,40 +76,43 @@ func newSections(b config.Board) sections {
 	return sections{order: b.Order, closed: set(b.Collapsed), hidden: set(b.Hidden), full: map[string]bool{}}
 }
 
-// view is how the Board groups its rows: the Task view by group, and the
-// Project view by Project (PROD-BOARD-028).
+// view is how the Board groups its rows: the Task view by group, the
+// Project view by Project, and the Repo view by Repo and then by Project
+// (PROD-BOARD-028, PROD-BOARD-039).
 type view int
 
 const (
 	viewTask view = iota
 	viewProject
+	viewRepo
 )
 
 // viewNames name the views in the header, and viewKeys in the view file.
 var (
-	viewNames = [...]string{viewTask: "Task view", viewProject: "Project view"}
-	viewKeys  = [...]string{viewTask: "task", viewProject: "project"}
+	viewNames = [...]string{viewTask: "Task view", viewProject: "Project view", viewRepo: "Repo view"}
+	viewKeys  = [...]string{viewTask: "task", viewProject: "project", viewRepo: "repo"}
 )
 
 func (v view) String() string { return viewNames[v] }
 
-// other is the view that v switches to.
-func (v view) other() view { return 1 - v }
+// next is the view that v switches to (PROD-BOARD-028).
+func (v view) next() view { return (v + 1) % view(len(viewNames)) }
 
 // viewFile is what the view file holds.
 type viewFile struct {
 	View string `json:"view"`
 }
 
-// readView is the view that the file at path keeps. No path, no file, and a
-// broken file keep the Task view.
+// readView is the view that the file at path keeps. No path, no file, a
+// broken file, and a file that names no view keep the Task view.
 func readView(path string) view {
 	var f viewFile
-	data, err := os.ReadFile(path)
-	if err != nil || json.Unmarshal(data, &f) != nil || f.View != viewKeys[viewProject] {
-		return viewTask
+	if data, err := os.ReadFile(path); err == nil && json.Unmarshal(data, &f) == nil {
+		if i := slices.Index(viewKeys[:], f.View); i >= 0 {
+			return view(i)
+		}
 	}
-	return viewProject
+	return viewTask
 }
 
 type viewSavedMsg struct{ err error }
@@ -118,8 +127,8 @@ func (m Model) saveView() tea.Cmd {
 	return func() tea.Msg { return viewSavedMsg{config.WriteJSON(path, f)} }
 }
 
-// word is the status word of a row in the Project view. The rows of a
-// Project sort in the order of the words (PROD-BOARD-029).
+// word is the status word of a row in the Project view and the Repo view.
+// The rows of a section sort in the order of the words (PROD-BOARD-029).
 type word int
 
 const (
@@ -161,12 +170,23 @@ func issueWord(r issueRow) word {
 }
 
 // placement is where the rows go on the screen: the sections in screen
-// order, the row IDs of each section in screen order, and the section of each
-// row. setBoard makes it.
+// order, the row IDs of each section in screen order, the section of each
+// row, and the Repo line above each section of the Repo view, or "" for none
+// (PROD-BOARD-039). setBoard makes it.
 type placement struct {
 	order []string
 	rows  map[string][]string
 	at    map[string]string
+	repo  map[string]string
+}
+
+// name is the name that the heading of section s shows. A section under a
+// Repo line shows its Project only.
+func (p placement) name(s string) string {
+	if r := p.repo[s]; r != "" {
+		return strings.TrimPrefix(s, r+repoSep)
+	}
+	return s
 }
 
 // place puts the row id last in section s.
@@ -188,27 +208,28 @@ func (m Model) taskPlacement() placement {
 	return p
 }
 
-// projectPlacement puts each row that the Task view lists in the section of
-// its Project, and each row with no Project in No Project, last. A row of a
-// hidden group shows only under a filter, as in the Task view. The sections
-// with more rows that need the user come first, then the names in any case.
-// The rows of a section sort by their word, a Lead first among equals, and
-// then in their order in the Task view (PROD-BOARD-029).
-func (m Model) projectPlacement(tasks placement) placement {
-	type row struct {
-		id, project string
-		w           word
-		lead        bool
-	}
+// listedRow is a row that the Task view lists, as the Project view and the
+// Repo view place it.
+type listedRow struct {
+	id, project, repo string
+	w                 word
+	lead, adHoc       bool
+}
+
+// listedRows are the rows that the Task view lists. A row of a hidden group
+// shows only under a filter, as in the Task view. The rows sort by their
+// word, a Lead first among equals, and then in their order in the Task view
+// (PROD-BOARD-029).
+func (m Model) listedRows(tasks placement) []listedRow {
 	projects := m.rowProjects()
-	of := map[string]row{}
+	of := map[string]listedRow{}
 	for _, t := range m.tasks {
-		of[t.ID] = row{t.ID, projects[t.ID], taskWord(t), t.Kind == lifecycle.KindLead}
+		of[t.ID] = listedRow{t.ID, projects[t.ID], t.Repo, taskWord(t), t.Kind == lifecycle.KindLead, t.AdHoc}
 	}
 	for _, r := range m.issues {
-		of[r.ID] = row{r.ID, projects[r.ID], issueWord(r), false}
+		of[r.ID] = listedRow{r.ID, projects[r.ID], r.Repo, issueWord(r), false, false}
 	}
-	var rows []row
+	var rows []listedRow
 	for _, g := range tasks.order {
 		if !m.listed(g) {
 			continue
@@ -217,22 +238,61 @@ func (m Model) projectPlacement(tasks placement) placement {
 			rows = append(rows, of[id])
 		}
 	}
-	slices.SortStableFunc(rows, func(a, b row) int {
+	slices.SortStableFunc(rows, func(a, b listedRow) int {
 		return cmp.Or(cmp.Compare(a.w, b.w), cmp.Compare(last(!a.lead), last(!b.lead)))
 	})
+	return rows
+}
+
+// projectPlacement puts each listed row in the section of its Project, and
+// each row with no Project in No Project (PROD-BOARD-029).
+func (m Model) projectPlacement(tasks placement) placement {
 	p := placement{rows: map[string][]string{}, at: map[string]string{}}
 	needs := map[string]int{}
-	for _, r := range rows {
+	for _, r := range m.listedRows(tasks) {
 		s := cmp.Or(r.project, noProject)
 		p.place(s, r.id)
 		if r.w == wordNeedsYou {
 			needs[s]++
 		}
 	}
+	p.order = slices.SortedFunc(maps.Keys(p.rows), func(a, b string) int { return byProject(a, b, needs[a], needs[b]) })
+	return p
+}
+
+// repoPlacement puts each listed row that is not ad hoc in the section of its
+// Repo and its Project, under the line of its Repo, or of No Repo. The Repos
+// sort by name, and No Repo comes after them. The sections of a Repo sort as
+// in the Project view. Each ad hoc row goes in Ad hoc, last (PROD-BOARD-039).
+func (m Model) repoPlacement(tasks placement) placement {
+	p := placement{rows: map[string][]string{}, at: map[string]string{}, repo: map[string]string{}}
+	needs := map[string]int{}
+	for _, r := range m.listedRows(tasks) {
+		s := adHoc
+		if !r.adHoc {
+			repo := cmp.Or(r.repo, noRepo)
+			s = repo + repoSep + cmp.Or(r.project, noProject)
+			p.repo[s] = repo
+		}
+		p.place(s, r.id)
+		if r.w == wordNeedsYou {
+			needs[s]++
+		}
+	}
 	p.order = slices.SortedFunc(maps.Keys(p.rows), func(a, b string) int {
-		return cmp.Or(cmp.Compare(last(a == noProject), last(b == noProject)), cmp.Compare(needs[b], needs[a]), byName(a, b))
+		ra, rb := p.repo[a], p.repo[b]
+		return cmp.Or(cmp.Compare(last(a == adHoc), last(b == adHoc)), cmp.Compare(last(ra == noRepo), last(rb == noRepo)), byName(ra, rb),
+			byProject(p.name(a), p.name(b), needs[a], needs[b]))
 	})
 	return p
+}
+
+// byProject orders the sections of the Projects a and b, with na and nb rows
+// that need the user. No Project comes last, and a section with more rows
+// that need the user comes first, then the names in any case
+// (PROD-BOARD-029).
+func byProject(a, b string, na, nb int) int {
+	return cmp.Or(cmp.Compare(last(a == noProject), last(b == noProject)), cmp.Compare(nb, na), byName(a, b))
 }
 
 // rowProjects maps the ID of each Task row and Issue row to the name of its

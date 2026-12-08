@@ -126,7 +126,7 @@ type Model struct {
 	sel     string               // the ID of the selected Task or Issue row, or a heading's key
 	view    view                 // the view that shows
 	lay     sections             // the Task view's order of the groups, and which are closed or hidden
-	proj    sections             // the Project view's closed Projects
+	proj    sections             // the closed sections of the Project view and the Repo view
 	place   placement            // where the rows of the view go on the screen
 	online  bool
 	status  string
@@ -218,14 +218,22 @@ func (m *Model) setBoard(v scheduler.BoardView) {
 		m.issues = matching(q, m.issues, func(r issueRow) string { return r.ID + "  " + r.Title })
 	}
 	m.place = m.taskPlacement()
-	if m.view == viewProject {
+	switch m.view {
+	case viewProject:
 		m.place = m.projectPlacement(m.place)
+	case viewRepo:
+		m.place = m.repoPlacement(m.place)
 	}
 	m.keepSelection()
 }
 
 // keepSelection picks a new selection when the old one is not on the screen.
+// The row to select opens its section when it lands there, as a new local
+// Issue does after a capture (PROD-BOARD-005).
 func (m *Model) keepSelection() {
+	if s := m.place.at[m.want]; s != "" {
+		*m.secs() = m.secs().withClosed(s, false)
+	}
 	ids := m.rowIDs()
 	if m.want != "" && slices.Contains(ids, m.want) {
 		m.sel, m.want = m.want, ""
@@ -257,10 +265,11 @@ func (m Model) fallback(ids []string) string {
 	return ids[0]
 }
 
-// secs is the state of the sections of the view that shows. Each view keeps
-// its own, so a Project named Done never closes the Task view's Done.
+// secs is the state of the sections of the view that shows. The Task view
+// keeps its own, and the Project view and the Repo view share theirs, so a
+// Project named Done never closes the Task view's Done.
 func (m *Model) secs() *sections {
-	if m.view == viewProject {
+	if m.view != viewTask {
 		return &m.proj
 	}
 	return &m.lay
@@ -299,7 +308,7 @@ func (m Model) rowIDs() []string {
 		if len(rows) == 0 || !m.shown(g) {
 			continue
 		}
-		if (m.view == viewProject || g != groupNeedsYou) && m.query() == "" {
+		if (m.view != viewTask || g != groupNeedsYou) && m.query() == "" {
 			ids = append(ids, headingKey(g))
 		}
 		if m.open(g) {
@@ -330,7 +339,7 @@ func (m Model) showAll(g string) Model {
 }
 
 // toggleDone hides Done if it shows, and shows it, open, if it is hidden.
-// The Project view hides and shows the rows of Done too.
+// The Project view and the Repo view hide and show the rows of Done too.
 func (m Model) toggleDone() Model {
 	hide := !m.lay.hidden[groupDone]
 	m.lay = m.lay.withHidden(groupDone, hide)
@@ -341,10 +350,10 @@ func (m Model) toggleDone() Model {
 	return m
 }
 
-// switchView shows the other view, and keeps it in the view file
+// switchView shows the next view, and keeps it in the view file
 // (PROD-BOARD-028).
 func (m Model) switchView() (tea.Model, tea.Cmd) {
-	m.view = m.view.other()
+	m.view = m.view.next()
 	m.setBoard(m.board)
 	return m, m.saveView()
 }

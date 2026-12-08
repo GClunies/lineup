@@ -333,7 +333,7 @@ func hintBar(width int, hints []hint) string {
 
 // boardHints lists the keys for the selected Task, most useful first.
 func (m Model) boardHints() []hint {
-	tail := []hint{{"v", m.view.other().String()}, {"R", "refresh now"}, {"ctrl+q", "quit"}, {"?", "all keys"}}
+	tail := []hint{{"v", m.view.next().String()}, {"R", "refresh now"}, {"ctrl+q", "quit"}, {"?", "all keys"}}
 	if m.query() != "" {
 		tail = append([]hint{{"n", "new Issue"}}, tail...)
 	} else {
@@ -436,8 +436,9 @@ func (m Model) rows(w, h int) string {
 	return strings.Join(texts, "\n")
 }
 
-// rowLine is one line of the Task rows: a heading, a row, or a note. id is
-// the heading's key or the row's ID, and empty for a note.
+// rowLine is one line of the Task rows: a heading, a row, a Repo line, or a
+// note. id is the heading's key or the row's ID, and empty for a Repo line
+// and a note.
 type rowLine struct{ id, text string }
 
 // column is one column of a row. A drop of 0 never drops. A narrow row drops
@@ -616,14 +617,15 @@ func columnWidths(w int, rows []cellRow) [numCols]int {
 // rowLines is the h lines of the Task rows that keep the selection on screen.
 // The columns fit the rows among those lines only (PROD-BOARD-023).
 func (m Model) rowLines(w, h int) []rowLine {
-	// entry is a heading, a row of an open group, or the more line under the
-	// rows that the group's limit shows, with its rowLine id. heading is the
-	// group name of a heading, and empty for a row. more is the count of the
-	// rows that a more line hides, and 0 for any other entry.
+	// entry is a heading, a row of an open group, the more line under the
+	// rows that the group's limit shows, or a Repo line, with its rowLine id.
+	// heading is the group name of a heading, and empty for a row. more is the
+	// count of the rows that a more line hides, and 0 for any other entry.
+	// label is the Repo of a Repo line, and empty for any other entry.
 	type entry struct {
-		id, heading string
-		count, more int
-		row         cellRow
+		id, heading, label string
+		count, more        int
+		row                cellRow
 	}
 	tasks := map[string]scheduler.TaskView{}
 	for _, t := range m.tasks {
@@ -633,8 +635,9 @@ func (m Model) rowLines(w, h int) []rowLine {
 	for _, is := range m.issues {
 		issues[is.ID] = is
 	}
-	// cells lays out the Task or Issue row id. The Project view shows the
-	// row's plain word, and it fades a done row too (PROD-BOARD-029).
+	// cells lays out the Task or Issue row id. The Project view and the Repo
+	// view show the row's plain word, and they fade a done row too
+	// (PROD-BOARD-029).
 	cells := func(id string) cellRow {
 		r := cellRow{id: id}
 		var w word
@@ -650,7 +653,7 @@ func (m Model) rowLines(w, h int) []rowLine {
 				r.cells[i] = c.issue(is)
 			}
 		}
-		if m.view == viewProject {
+		if m.view != viewTask {
 			r.cells[colStatus], r.faded = w.String(), r.faded || w == wordDone
 		}
 		return r
@@ -658,9 +661,10 @@ func (m Model) rowLines(w, h int) []rowLine {
 	// tally is what the heading of section g with n rows shows after the
 	// name. A Project counts its merged build Tasks among its build Tasks and
 	// Issue rows, as in Billing · 3/5 merged, and shows no count without them
-	// (PROD-BOARD-029). Any other heading counts its rows.
+	// (PROD-BOARD-029). Any other heading counts its rows: a group of the
+	// Task view, No Project, and Ad hoc.
 	tally := func(g string, n int) string {
-		if m.view == viewTask || g == noProject {
+		if m.view == viewTask || m.place.name(g) == noProject || m.view == viewRepo && g == adHoc {
 			return " " + m.countText(g, n)
 		}
 		merged, total := 0, 0
@@ -682,11 +686,18 @@ func (m Model) rowLines(w, h int) []rowLine {
 		return fmt.Sprintf(" · %d/%d merged", merged, total)
 	}
 	var entries []entry
+	repo := ""
 	for _, g := range m.place.order {
 		ids := m.place.rows[g]
 		if len(ids) == 0 || !m.shown(g) {
 			continue
 		}
+		// A Repo line shows once, above the first section of its Repo
+		// (PROD-BOARD-039).
+		if r := m.place.repo[g]; r != "" && r != repo {
+			entries = append(entries, entry{label: r})
+		}
+		repo = m.place.repo[g]
 		rows := make([]cellRow, len(ids))
 		for i, id := range ids {
 			rows[i] = cells(id)
@@ -708,7 +719,7 @@ func (m Model) rowLines(w, h int) []rowLine {
 	entries = entries[start:min(start+h, len(entries))]
 	var onScreen []cellRow
 	for _, e := range entries {
-		if e.heading == "" && e.more == 0 {
+		if e.heading == "" && e.more == 0 && e.label == "" {
 			onScreen = append(onScreen, e.row)
 		}
 	}
@@ -741,16 +752,21 @@ func (m Model) rowLines(w, h int) []rowLine {
 		return ansi.Truncate(style.Render(" "+marker)+mark+strings.Join(parts, style.Render("  ")), w, "…")
 	}
 	// A heading shows the group's name, its count in the dim style, and a
-	// closed group's mark.
+	// closed group's mark. A section under a Repo line shows its Project,
+	// indented (PROD-BOARD-039).
 	heading := func(g string, n int) string {
 		count := tally(g, n)
 		if !m.open(g) {
 			count += " …"
 		}
-		if m.sel != headingKey(g) {
-			return ansi.Truncate(headRow.Render(" "+g)+dim.Render(count), w, "…")
+		name := m.place.name(g)
+		if m.place.repo[g] != "" {
+			name = "  " + name
 		}
-		name := "▸" + g
+		if m.sel != headingKey(g) {
+			return ansi.Truncate(headRow.Render(" "+name)+dim.Render(count), w, "…")
+		}
+		name = "▸" + name
 		return ansi.Truncate(selRow.Render(name)+dim.Inherit(selRow).Render(pad(count, max(w-lipgloss.Width(name), 0))), w, "…")
 	}
 	// A more line counts the n rows that it hides, in the dim style.
@@ -764,6 +780,8 @@ func (m Model) rowLines(w, h int) []rowLine {
 	var out []rowLine
 	for _, e := range entries {
 		switch {
+		case e.label != "":
+			out = append(out, rowLine{"", ansi.Truncate(headRow.Render(" "+e.label), w, "…")})
 		case e.heading != "":
 			out = append(out, rowLine{e.id, heading(e.heading, e.count)})
 		case e.more > 0:
@@ -846,7 +864,8 @@ const boardHelp = `
  View
    p            open or close the live preview of the Worker's screen
    d            show or hide Done
-   v            switch between the Task view and the Project view
+   v            show the next view: the Task view, then the Project view,
+                then the Repo view
 
  App
    ?            this help
