@@ -1,0 +1,25 @@
+internal/config/config_test.go
+  s_c7a35a34a75c9e::t_af52c6bc007f6b 500-502
+  s_c7a35a34a75c9e::t_af25c9710efd2e 993-997
+  s_c7a35a34a75c9e::t_cbebc33a5833f5 5
+internal/config/config.go
+  s_c7a35a34a75c9e::t_a91c165179e89c 1359-1369
+internal/config/choices.go
+  s_c7a35a34a75c9e::t_585f13f1c8349d 48-54
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "31a8bd592b76709740496583b996b8b627a694fb",
+  "prompts": {},
+  "sessions": {
+    "s_c7a35a34a75c9e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6be820e6-7cb7-4f10-9e33-a74127182e8d",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}

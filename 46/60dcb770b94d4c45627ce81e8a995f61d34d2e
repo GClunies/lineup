@@ -1,0 +1,22 @@
+cmd/lineup/route_test.go
+  s_c7a35a34a75c9e::t_b39622c8ac9c0f 202-239
+cmd/lineup/wire.go
+  s_c7a35a34a75c9e::t_e64a4770c4a71d 1103-1111,1117-1118,1120-1122,1124-1125
+  s_c7a35a34a75c9e::t_4ea523e8d964fd 1047-1048
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "4660dcb770b94d4c45627ce81e8a995f61d34d2e",
+  "prompts": {},
+  "sessions": {
+    "s_c7a35a34a75c9e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6be820e6-7cb7-4f10-9e33-a74127182e8d",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
