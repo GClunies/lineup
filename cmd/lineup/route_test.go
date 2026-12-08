@@ -199,6 +199,44 @@ func TestATeamOnNoRepoKeepsTheProjectsRepo(t *testing.T) {
 	}
 }
 
+// A team on no Repo takes the Repo line or the repo label of its Issue among
+// the Repos whose Tracker is Linear, before the Project's Repo, and writes
+// nothing (PROD-REPO-012).
+func TestATeamOnNoRepoTakesTheRepoThatItsIssueNames(t *testing.T) {
+	s := newSharedTeam(t)
+	s.verdict = "crexi/backend"
+	s.p.choices.Set("p1", s.backend)
+	for _, c := range []struct {
+		name    string
+		issue   linear.Issue
+		project string
+		want    string // "backend", "data", or "" for no Repo mapping
+	}{
+		{"a Repo line", linear.Issue{Description: "Fix it.\n\nRepo: crexi/data"}, "", "data"},
+		{"a repo label", linear.Issue{Labels: []string{"repo:data"}}, "", "data"},
+		{"a Repo line beats the Project", linear.Issue{Description: "Repo: crexi/data"}, "p1", "data"},
+		{"a Repo line of a Repo with no checkout", linear.Issue{Description: "Repo: crexi/web"}, "", ""},
+		{"a link only", linear.Issue{Description: "https://github.com/crexi/data/pull/1"}, "", ""},
+		{"nothing", linear.Issue{Title: "Tidy up"}, "", ""},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			is := s.add("OPS-1", c.issue)
+			is.ProjectID = c.project
+			repo, err := s.p.RepoForIssue(context.Background(), is)
+			if c.want == "" {
+				if !errors.Is(err, scheduler.ErrNoRepo) {
+					t.Fatalf("repo %q %v, want ErrNoRepo", repo, err)
+				}
+			} else if want := map[string]string{"backend": s.backend, "data": s.data}[c.want]; err != nil || repo != want {
+				t.Fatalf("repo %q %v, want %s", repo, err, want)
+			}
+			if len(s.lin.writes) != 0 || s.judged != 0 {
+				t.Fatalf("writes %q, judged %d, want none", s.lin.writes, s.judged)
+			}
+		})
+	}
+}
+
 // fakeClaude puts a claude on PATH that saves its arguments and its input in
 // dir, then prints out.
 func fakeClaude(t *testing.T, out string, code int) (dir string) {
