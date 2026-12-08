@@ -263,12 +263,19 @@ func (m Model) selection() (title, facts string) {
 	join := func(fs ...string) string {
 		return strings.Join(slices.DeleteFunc(fs, func(f string) bool { return f == "" }), " · ")
 	}
-	if g, ok := headingName(m.sel); ok {
-		count := m.countText(g, len(m.place.rows[g]))
+	rows := func(count string) string {
 		if count == "1" {
-			return g, "1 row"
+			return "1 row"
 		}
-		return g, count + " rows"
+		return count + " rows"
+	}
+	if g, ok := headingName(m.sel); ok {
+		return g, rows(m.countText(g, len(m.place.rows[g])))
+	}
+	// On a Repo line, the strip shows the Repo and its row count
+	// (PROD-BOARD-041).
+	if r, ok := repoName(m.sel); ok {
+		return r, rows(strconv.Itoa(m.place.repoRows(r)))
 	}
 	if g, ok := moreName(m.sel); ok {
 		n := len(m.place.rows[g])
@@ -376,12 +383,17 @@ func stepName(c scheduler.Choice) string { return strings.ToLower(c.Title[:1]) +
 
 // ownActions lists the keys that act on the selected row itself.
 func (m Model) ownActions() []hint {
-	if g, ok := headingName(m.sel); ok {
-		verb := "close"
-		if !m.open(g) {
-			verb = "open"
+	toggle := func(open bool) []hint {
+		if open {
+			return []hint{{"enter", "close"}}
 		}
-		return []hint{{"enter", verb}}
+		return []hint{{"enter", "open"}}
+	}
+	if g, ok := headingName(m.sel); ok {
+		return toggle(m.open(g))
+	}
+	if r, ok := repoName(m.sel); ok {
+		return toggle(m.repoOpen(r))
 	}
 	if _, ok := moreName(m.sel); ok {
 		return []hint{{"enter", "show all"}}
@@ -437,8 +449,8 @@ func (m Model) rows(w, h int) string {
 }
 
 // rowLine is one line of the Task rows: a heading, a row, a Repo line, or a
-// note. id is the heading's key or the row's ID, and empty for a Repo line
-// and a note.
+// note. id is the key of a heading or a Repo line, or the row's ID, and empty
+// for a note.
 type rowLine struct{ id, text string }
 
 // column is one column of a row. A drop of 0 never drops. A narrow row drops
@@ -619,9 +631,10 @@ func columnWidths(w int, rows []cellRow) [numCols]int {
 func (m Model) rowLines(w, h int) []rowLine {
 	// entry is a heading, a row of an open group, the more line under the
 	// rows that the group's limit shows, or a Repo line, with its rowLine id.
-	// heading is the group name of a heading, and empty for a row. more is the
-	// count of the rows that a more line hides, and 0 for any other entry.
-	// label is the Repo of a Repo line, and empty for any other entry.
+	// heading is the group name of a heading, and empty for a row. count is
+	// the row count of a heading or a Repo line. more is the count of the rows
+	// that a more line hides, and 0 for any other entry. label is the Repo of
+	// a Repo line, and empty for any other entry.
 	type entry struct {
 		id, heading, label string
 		count, more        int
@@ -692,12 +705,16 @@ func (m Model) rowLines(w, h int) []rowLine {
 		if len(ids) == 0 || !m.shown(g) {
 			continue
 		}
-		// A Repo line shows once, above the first section of its Repo
-		// (PROD-BOARD-039).
-		if r := m.place.repo[g]; r != "" && r != repo {
-			entries = append(entries, entry{label: r})
+		// A Repo line shows once, above the first section of its Repo, and a
+		// closed Repo hides its sections (PROD-BOARD-039, PROD-BOARD-041).
+		r := m.place.repo[g]
+		if r != "" && r != repo {
+			entries = append(entries, entry{id: repoKey(r), label: r, count: m.place.repoRows(r)})
 		}
-		repo = m.place.repo[g]
+		repo = r
+		if !m.repoOpen(r) {
+			continue
+		}
 		rows := make([]cellRow, len(ids))
 		for i, id := range ids {
 			rows[i] = cells(id)
@@ -751,23 +768,27 @@ func (m Model) rowLines(w, h int) []rowLine {
 		}
 		return ansi.Truncate(style.Render(" "+marker)+mark+strings.Join(parts, style.Render("  ")), w, "…")
 	}
-	// A heading shows the group's name, its count in the dim style, and a
-	// closed group's mark. A section under a Repo line shows its Project,
-	// indented (PROD-BOARD-039).
-	heading := func(g string, n int) string {
-		count := tally(g, n)
-		if !m.open(g) {
+	// headLine is the line of a heading or a Repo line, with the selection
+	// key id: the name, the count in the dim style, and the mark of a closed
+	// group or Repo (PROD-BOARD-003, PROD-BOARD-041).
+	headLine := func(id, name, count string, open bool) string {
+		if !open {
 			count += " …"
 		}
-		name := m.place.name(g)
-		if m.place.repo[g] != "" {
-			name = "  " + name
-		}
-		if m.sel != headingKey(g) {
+		if m.sel != id {
 			return ansi.Truncate(headRow.Render(" "+name)+dim.Render(count), w, "…")
 		}
 		name = "▸" + name
 		return ansi.Truncate(selRow.Render(name)+dim.Inherit(selRow).Render(pad(count, max(w-lipgloss.Width(name), 0))), w, "…")
+	}
+	// A section under a Repo line shows its Project, indented
+	// (PROD-BOARD-039).
+	heading := func(g string, n int) string {
+		name := m.place.name(g)
+		if m.place.repo[g] != "" {
+			name = "  " + name
+		}
+		return headLine(headingKey(g), name, tally(g, n), m.open(g))
 	}
 	// A more line counts the n rows that it hides, in the dim style.
 	more := func(id string, n int) string {
@@ -781,7 +802,7 @@ func (m Model) rowLines(w, h int) []rowLine {
 	for _, e := range entries {
 		switch {
 		case e.label != "":
-			out = append(out, rowLine{"", ansi.Truncate(headRow.Render(" "+e.label), w, "…")})
+			out = append(out, rowLine{e.id, headLine(e.id, e.label, " "+strconv.Itoa(e.count), m.repoOpen(e.label))})
 		case e.heading != "":
 			out = append(out, rowLine{e.id, heading(e.heading, e.count)})
 		case e.more > 0:
@@ -849,7 +870,7 @@ const boardHelp = `
 
  Act
    enter        look: show the ticket of a Task or an Issue, open or close
-                a group
+                a group or a Repo
    shift+enter  run the next step: start an Issue after the skill pick,
                 the first choice of a Task that needs you, or else go to
                 the Worker or restore it; a choice that changes something
@@ -874,6 +895,7 @@ const boardHelp = `
 
    tap a row       a menu of its actions; tap one to run it
    tap a heading   open or close the group
+   tap a Repo      open or close the Repo
    wheel           move the selection
 
  press any key to go back

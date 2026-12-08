@@ -31,9 +31,11 @@ const (
 	noRepo  = "No Repo"
 	adHoc   = "Ad hoc"
 	repoSep = " › "
-	// headingPrefix starts the selection key of a heading, and morePrefix the
-	// key of a more line. No Task or Issue ID has either.
+	// headingPrefix starts the selection key of a heading, repoPrefix the key
+	// of a Repo line, and morePrefix the key of a more line. No Task or Issue
+	// ID has any of them, so a Repo and a Project of one name keep apart keys.
 	headingPrefix = "group:"
+	repoPrefix    = "repo:"
 	morePrefix    = "more:"
 	// teamRows is the most rows that an open Team shows above its more line
 	// (PROD-BOARD-024).
@@ -45,6 +47,12 @@ func headingKey(g string) string { return headingPrefix + g }
 
 // headingName returns the group that a heading's selection key names.
 func headingName(id string) (string, bool) { return strings.CutPrefix(id, headingPrefix) }
+
+// repoKey is the selection key of the line of Repo r.
+func repoKey(r string) string { return repoPrefix + r }
+
+// repoName returns the Repo that a Repo line's selection key names.
+func repoName(id string) (string, bool) { return strings.CutPrefix(id, repoPrefix) }
 
 // moreKey is the selection key of the more line of group g.
 func moreKey(g string) string { return morePrefix + g }
@@ -189,6 +197,18 @@ func (p placement) name(s string) string {
 	return s
 }
 
+// repoRows is the count of the rows under the line of Repo r
+// (PROD-BOARD-041).
+func (p placement) repoRows(r string) int {
+	n := 0
+	for s, sr := range p.repo {
+		if sr == r {
+			n += len(p.rows[s])
+		}
+	}
+	return n
+}
+
 // place puts the row id last in section s.
 func (p *placement) place(s, id string) {
 	p.rows[s] = append(p.rows[s], id)
@@ -262,8 +282,10 @@ func (m Model) projectPlacement(tasks placement) placement {
 
 // repoPlacement puts each listed row that is not ad hoc in the section of its
 // Repo and its Project, under the line of its Repo, or of No Repo. The Repos
-// sort by name, and No Repo comes after them. The sections of a Repo sort as
-// in the Project view. Each ad hoc row goes in Ad hoc, last (PROD-BOARD-039).
+// of repo_order come first in its order, the other Repos follow by name, and
+// No Repo comes after them. The sections of a Repo sort as in the Project
+// view. Each ad hoc row goes in Ad hoc, last (PROD-BOARD-039,
+// PROD-BOARD-040).
 func (m Model) repoPlacement(tasks placement) placement {
 	p := placement{rows: map[string][]string{}, at: map[string]string{}, repo: map[string]string{}}
 	needs := map[string]int{}
@@ -279,10 +301,17 @@ func (m Model) repoPlacement(tasks placement) placement {
 			needs[s]++
 		}
 	}
+	listed := m.opts.Board.RepoOrder
+	rank := func(r string) int {
+		if i := slices.Index(listed, r); i >= 0 {
+			return i
+		}
+		return len(listed)
+	}
 	p.order = slices.SortedFunc(maps.Keys(p.rows), func(a, b string) int {
 		ra, rb := p.repo[a], p.repo[b]
-		return cmp.Or(cmp.Compare(last(a == adHoc), last(b == adHoc)), cmp.Compare(last(ra == noRepo), last(rb == noRepo)), byName(ra, rb),
-			byProject(p.name(a), p.name(b), needs[a], needs[b]))
+		return cmp.Or(cmp.Compare(last(a == adHoc), last(b == adHoc)), cmp.Compare(last(ra == noRepo), last(rb == noRepo)),
+			cmp.Compare(rank(ra), rank(rb)), byName(ra, rb), byProject(p.name(a), p.name(b), needs[a], needs[b]))
 	})
 	return p
 }

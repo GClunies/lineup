@@ -20,7 +20,7 @@ The `[board]` table in the config sets the layout of the groups `needs_you`, `fo
 
 ## PROD-BOARD-005: The user opens and closes groups for one run
 
-`enter` or a tap on a heading opens or closes its group for this run only. Needs you never closes. `d` shows and opens a hidden Done, and hides a shown Done, for this run only, whatever `hidden` says. When a closed group or the Team limit hides the selected row, the selection goes to that heading or the `+ N more rows` line. Any other lost selection goes to the first row, or to the first heading when every group is closed. A capture into a closed or hidden Backlog shows and opens it for this run, and selects the new row.
+`enter` or a tap on a heading opens or closes its group for this run only. Needs you never closes. `d` shows and opens a hidden Done, and hides a shown Done, for this run only, whatever `hidden` says. When a closed group or the Team limit hides the selected row, the selection goes to that heading or the `+ N more rows` line. Any other lost selection goes to the first row, or else to the first heading or Repo line. A capture into a closed or hidden Backlog shows and opens it for this run, and selects the new row.
 
 ## PROD-BOARD-006: Each row shows one status word
 
@@ -40,7 +40,7 @@ The header shows `lineup` and its pink alerts at the left: `reviews paused` whil
 
 ## PROD-BOARD-010: A band marks the selected row
 
-The selected row has the `▸` marker and a dark teal band over the full width of its pane. The band covers the marker, each cell, the separators, and the spaces to the end of the pane. A selected heading and a selected item in a picker or a menu get the same band. A pink status word and the dim count of a heading keep their color on the band.
+The selected row has the `▸` marker and a dark teal band over the full width of its pane. The band covers the marker, each cell, the separators, and the spaces to the end of the pane. A selected heading, a selected Repo line, and a selected item in a picker or a menu get the same band. A pink status word and the dim count of a heading or a Repo line keep their color on the band.
 
 ## PROD-BOARD-011: A title shows as one plain line
 
@@ -52,7 +52,7 @@ On a Task row, `enter` shows the Task's ticket in the Board: the description of 
 
 ## PROD-BOARD-013: The keys on every row
 
-On every row, `j` and `k` move the selection through the headings, the rows that show, and the `+ N more rows` line. `g` moves it to the first of them, and `G` to the last. `d` shows or hides Done, `/` opens the filter, and `n` captures a new Issue. `R` makes the Scheduler poll GitHub for every started Task at once. `?` shows all keys. A key that does not apply to the selected row does nothing. The footer hints name the keys of the selected row, drop hints from the end to fit, and always keep `? all keys`.
+On every row, `j` and `k` move the selection through the headings, the Repo lines, the rows that show, and the `+ N more rows` line. `g` moves it to the first of them, and `G` to the last. `d` shows or hides Done, `/` opens the filter, and `n` captures a new Issue. `R` makes the Scheduler poll GitHub for every started Task at once. `?` shows all keys. A key that does not apply to the selected row does nothing. The footer hints name the keys of the selected row, drop hints from the end to fit, and always keep `? all keys`.
 
 ## PROD-BOARD-014: Mouse and touch work as the keys do
 
@@ -60,7 +60,7 @@ The Board works by mouse and touch, for example from Rex on a phone. A tap on a 
 
 ## PROD-BOARD-015: The filter narrows the rows
 
-`/` opens a filter line above the rows. The filter fuzzy-matches the ID and the title of each Task row and Issue row. While it holds text, only the matching rows show, and every group with a match shows open, also a closed or hidden group. Each heading counts its matches, and `j` and `k` skip the headings. Letters and digits are filter text. `enter` keeps the filter and gives the keys back. `esc` clears it and gives back the rows and the selection from before. lineup does not save the filter.
+`/` opens a filter line above the rows. The filter fuzzy-matches the ID and the title of each Task row and Issue row. While it holds text, only the matching rows show, and every group and Repo with a match shows open, also a closed or hidden one. Each heading and Repo line counts its matches, and `j` and `k` skip them. Letters and digits are filter text. `enter` keeps the filter and gives the keys back. `esc` clears it and gives back the rows and the selection from before. lineup does not save the filter.
 
 ## PROD-BOARD-016: The skill picker opens before a start
 
@@ -152,4 +152,12 @@ On a Task row in Needs you, `shift+enter` runs the first choice that `lineup dec
 
 ## PROD-BOARD-039: The Repo view groups the Projects by Repo
 
-The Repo view shows each Repo, in alphabetical order, on a line of its own. Under each Repo, it has one group for each Project with rows in that Repo, and the group holds only the rows of that Repo. So a Project with rows in 2 Repos shows under each of the 2 Repos. The groups, their order in a Repo, the rows, and the status words are as in the Project view. Rows with no Repo show under `No Repo`, after the Repos. Each ad hoc Task and its QA Task show in one `Ad hoc` group, last.
+The Repo view shows each Repo on a line that the user can select, in the order of `repo_order` and then in alphabetical order. Under each Repo, it has one group for each Project with rows in that Repo, with only those rows. So a Project with rows in 2 Repos shows under both. The groups, their order in a Repo, the rows, and the status words are as in the Project view. Rows with no Repo show under `No Repo`, after the Repos. Each ad hoc Task and its QA Task show in one `Ad hoc` group, last.
+
+## PROD-BOARD-040: The user sets the Repo order in the config
+
+`repo_order` in the `[board]` table lists Repos by the names that the Board shows, for example `repo_order = ["web", "data"]`. The Repo view shows the listed Repos first, in the order of the list. Each other Repo follows in alphabetical order, and then `No Repo` and `Ad hoc`. A listed Repo with no rows shows nothing. An absent or empty list gives the alphabetical order. A Repo that the list names twice gives the default layout and an error line that stays until the Board quits.
+
+## PROD-BOARD-041: The user opens and closes a Repo for one run
+
+A Repo line shows the Repo name and its row count in the dim style, for example `data 4`. `enter` or a tap on a Repo line, `No Repo` too, opens or closes the Repo for this run only. A closed Repo adds ` …` to its line and hides each group and row under it, and each group keeps its own open or closed state. When a closed Repo hides the selected row, the selection goes to that Repo line. On a Repo line, the strip shows the Repo name and row count. A capture into a closed Repo opens it.

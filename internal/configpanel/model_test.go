@@ -502,7 +502,7 @@ func TestGroupsStartClosedWithASummaryOfTheirSettings(t *testing.T) {
 		"▸ Folders and skills ~/repos · none mixed",
 		"▸ Local Tracker false · ~/.local/share/lineup/issues built-in",
 		"▸ GitHub labels 0 of 6 set built-in",
-		"▸ Board and Hub layout 0 of 5 set built-in",
+		"▸ Board and Hub layout 0 of 6 set built-in",
 		"▸ Thresholds 0 of 4 set built-in",
 		"▸ Defaults for every Repo 2 of 37 set mixed",
 	} {

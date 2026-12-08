@@ -26,8 +26,8 @@ import (
 // WEB-1, and the local Issue LOCAL-1 and the merged WEB-2 have no Project.
 // The Issue rows ENG-4 of Billing and LOCAL-2 have no Repo. AH-86 in data
 // and AH-87 in snowcap are ad hoc build Tasks, and QA-AH-86 is the QA Task
-// of AH-86.
-func repoBoard(t *testing.T) Model {
+// of AH-86. order is the repo_order of the [board] table.
+func repoBoard(t *testing.T, order ...string) Model {
 	t.Helper()
 	adHoc := func(t scheduler.TaskView) scheduler.TaskView {
 		t.AdHoc = true
@@ -49,6 +49,7 @@ func repoBoard(t *testing.T) Model {
 		adHoc(tv("AH-87", lifecycle.Working, "snowcap", "Clean the grants", "", time.Hour)),
 	}}
 	m := newModel(&fakeClient{}, v)
+	m.opts.Board.RepoOrder = order
 	m.width, m.height = 120, 40
 	m.layout()
 	web := localIssue(1, localissues.Todo)
@@ -67,7 +68,8 @@ func repoBoard(t *testing.T) Model {
 func outline(m Model) []string {
 	var out []string
 	for _, l := range m.rowLines(m.width, m.bodyHeight()) {
-		if _, heading := headingName(l.id); heading || l.id == "" {
+		_, heading := headingName(l.id)
+		if _, repo := repoName(l.id); heading || repo || l.id == "" {
 			out = append(out, strings.TrimRight(ansi.Strip(l.text), " "))
 			continue
 		}
@@ -77,31 +79,19 @@ func outline(m Model) []string {
 }
 
 // The Repo view shows each Repo once, in alphabetical order, and No Repo
-// after them. Under each Repo, each Project with rows in that Repo has its
-// own group, with only those rows, so Billing shows under data, web, and No
-// Repo. The groups of a Repo sort as in the Project view. The ad hoc Tasks
-// and their QA Task show in Ad hoc, last, so snowcap, which holds only an ad
-// hoc Task, has no line (PROD-BOARD-039).
+// after them. Each Repo line counts the rows under it. Under each Repo, each
+// Project with rows in that Repo has its own group, with only those rows, so
+// Billing shows under data, web, and No Repo. The groups of a Repo sort as in
+// the Project view. The ad hoc Tasks and their QA Task show in Ad hoc, last,
+// so snowcap, which holds only an ad hoc Task, has no line (PROD-BOARD-039,
+// PROD-BOARD-041).
 func TestTheRepoViewGroupsTheProjectsByRepo(t *testing.T) {
 	m := repoBoard(t)
 	if h := ansi.Strip(m.header()); !strings.HasPrefix(h, " lineup   Repo view  ") {
 		t.Fatalf("header %q, want lineup and then Repo view", h)
 	}
-	want := []string{
-		" data",
-		"   Billing · 0/2 merged", "ENG-2", "ENG-1",
-		"   audit · 0/1 merged", "AUD-2",
-		"   No Project 1", "ENG-9",
-		" web",
-		"   Billing · 0/1 merged", "WEB-1",
-		"   No Project 2", "LOCAL-1", "WEB-2",
-		" No Repo",
-		"   Billing · 0/1 merged", "ENG-4",
-		"   No Project 1", "LOCAL-2",
-		" Ad hoc 3", "AH-86", "AH-87", "QA-AH-86",
-	}
-	if got := outline(m); !slices.Equal(got, want) {
-		t.Fatalf("the Repo view shows\n%s\nwant\n%s\n\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"), screen(m))
+	if got := outline(m); !slices.Equal(got, repoOutline) {
+		t.Fatalf("the Repo view shows\n%s\nwant\n%s\n\n%s", strings.Join(got, "\n"), strings.Join(repoOutline, "\n"), screen(m))
 	}
 	for id, w := range map[string]string{"ENG-2": "needs you", "ENG-1": "working", "LOCAL-1": "next", "WEB-2": "done", "QA-AH-86": "QA"} {
 		if got := wordOf(t, m, id); got != w {
@@ -110,15 +100,41 @@ func TestTheRepoViewGroupsTheProjectsByRepo(t *testing.T) {
 	}
 }
 
-// A Repo line is no selection stop: j goes from the last row of a Repo to the
-// first heading of the next Repo. The strip on a heading names the Repo and
-// the Project (PROD-BOARD-013, PROD-BOARD-039).
-func TestJSkipsTheRepoLine(t *testing.T) {
+// repoOutline is the outline of repoBoard (PROD-BOARD-039).
+var repoOutline = []string{
+	" data 4",
+	"   Billing · 0/2 merged", "ENG-2", "ENG-1",
+	"   audit · 0/1 merged", "AUD-2",
+	"   No Project 1", "ENG-9",
+	" web 3",
+	"   Billing · 0/1 merged", "WEB-1",
+	"   No Project 2", "LOCAL-1", "WEB-2",
+	" No Repo 2",
+	"   Billing · 0/1 merged", "ENG-4",
+	"   No Project 1", "LOCAL-2",
+	" Ad hoc 3", "AH-86", "AH-87", "QA-AH-86",
+}
+
+// j stops on a Repo line: it goes from the last row of a Repo to the line of
+// the next Repo, and then to the first heading under it. The strip on a Repo
+// line names the Repo and counts its rows, and the strip on a heading names
+// the Repo and the Project (PROD-BOARD-013, PROD-BOARD-039, PROD-BOARD-041).
+func TestJStopsOnTheRepoLine(t *testing.T) {
 	m := repoBoard(t)
 	m.sel = "ENG-9"
 	m, _ = press(m, "j")
+	if m.sel != repoKey("web") {
+		t.Fatalf("j from ENG-9 selects %q, want the line of web", m.sel)
+	}
+	if f := footerAt(m, 120); !strings.Contains(f, "\n web\n 3 rows\n enter close   j/k move") {
+		t.Fatalf("the strip on the Repo line:\n%s", f)
+	}
+	if out := screen(m); !strings.Contains(out, "\n▸web 3") {
+		t.Fatalf("the selected Repo line does not show:\n%s", out)
+	}
+	m, _ = press(m, "j")
 	if m.sel != headingKey("web › Billing") {
-		t.Fatalf("j from ENG-9 selects %q, want the heading of Billing in web", m.sel)
+		t.Fatalf("j from the line of web selects %q, want the heading of Billing in web", m.sel)
 	}
 	if f := footerAt(m, 120); !strings.Contains(f, "\n web › Billing\n 1 row\n") {
 		t.Fatalf("the strip on the heading:\n%s", f)
@@ -132,6 +148,96 @@ func TestJSkipsTheRepoLine(t *testing.T) {
 	}
 	if got := rowsOf(m, "data › Billing"); !slices.Equal(got, []string{"ENG-2", "ENG-1"}) {
 		t.Fatalf("closing Billing in web changed Billing in data to %v", got)
+	}
+	if m, _ = press(m, "G"); m.sel != "QA-AH-86" {
+		t.Fatalf("G selects %q, want the last row", m.sel)
+	}
+	if m, _ = press(m, "g"); m.sel != repoKey("data") {
+		t.Fatalf("g selects %q, want the line of data", m.sel)
+	}
+}
+
+// enter on a Repo line closes the Repo for this run: its line adds " …" and
+// hides every heading and row under it, and the other Repos stay as they
+// were. A second enter opens it, and each group under it keeps its own state,
+// so Billing, which the user closed before, stays closed and audit stays open
+// (PROD-BOARD-041).
+func TestEnterOnARepoLineClosesAndOpensTheRepo(t *testing.T) {
+	m := repoBoard(t)
+	m.sel = headingKey("data › Billing")
+	m, _ = press(m, "enter", "k")
+	if m.sel != repoKey("data") {
+		t.Fatalf("k from the heading of Billing in data selects %q, want the line of data", m.sel)
+	}
+	m, _ = press(m, "enter")
+	closed := append([]string{"▸data 4 …"}, repoOutline[8:]...)
+	if got := outline(m); !slices.Equal(got, closed) {
+		t.Fatalf("enter on the line of data shows\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(closed, "\n"))
+	}
+	if f := footerAt(m, 120); !strings.Contains(f, "\n data\n 4 rows\n enter open   j/k move") {
+		t.Fatalf("the strip on the closed Repo line:\n%s", f)
+	}
+	t.Logf("the Repo view with data closed:\n%s", screen(m))
+	m, _ = press(m, "enter")
+	open := append([]string{"▸data 4", "   Billing · 0/2 merged …"}, repoOutline[4:]...)
+	if got := outline(m); !slices.Equal(got, open) {
+		t.Fatalf("a second enter shows\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(open, "\n"))
+	}
+}
+
+// A tap on a Repo line closes and opens the Repo, as enter does, and opens no
+// menu (PROD-BOARD-041).
+func TestATapOnARepoLineClosesAndOpensTheRepo(t *testing.T) {
+	m := repoBoard(t)
+	m, _ = tap(t, m, " web 3")
+	if m.sel != repoKey("web") || len(m.menu.items) > 0 || shows(m, "WEB-1") || !shows(m, "▸web 3 …") {
+		t.Fatalf("a tap on the line of web selects %q with the menu %v:\n%s", m.sel, m.menu.items, screen(m))
+	}
+	if !shows(m, "ENG-1") || !shows(m, "LOCAL-2") {
+		t.Fatalf("closing web hid the rows of another Repo:\n%s", screen(m))
+	}
+	m, _ = tap(t, m, "▸web 3 …")
+	if !shows(m, "WEB-1") || !shows(m, "LOCAL-1") || shows(m, "web 3 …") {
+		t.Fatalf("a second tap did not open web:\n%s", screen(m))
+	}
+}
+
+// When a closed Repo hides the selected row, the selection goes to the line
+// of that Repo. Here the user closes data, selects ENG-1 in the Task view, and
+// comes back to the Repo view (PROD-BOARD-041).
+func TestAClosedRepoMovesTheSelectionToItsLine(t *testing.T) {
+	m := repoBoard(t)
+	m.sel = repoKey("data")
+	m, _ = press(m, "enter", "v")
+	m.sel = "ENG-1"
+	m, _ = press(m, "v", "v")
+	if m.sel != repoKey("data") || !shows(m, "▸data 4 …") {
+		t.Fatalf("the selection is %q, want the line of the closed data:\n%s", m.sel, screen(m))
+	}
+}
+
+// Under the filter, every Repo with a match shows open, also a closed one, and
+// its line counts the matches. j and k skip the Repo lines and the headings
+// (PROD-BOARD-015).
+func TestTheFilterOpensEveryRepoWithAMatch(t *testing.T) {
+	m := repoBoard(t)
+	m.sel = repoKey("data")
+	m, _ = press(m, "enter", "/", "invoice")
+	if got, want := outline(m), []string{" data 2", "   Billing · 0/2 merged", "ENG-2", "ENG-1"}; !slices.Equal(got, want) {
+		t.Fatalf("the filter shows\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+	if ids := m.rowIDs(); !slices.Equal(ids, []string{"ENG-2", "ENG-1"}) {
+		t.Fatalf("the stops under the filter are %v, want the matching rows", ids)
+	}
+}
+
+// repo_order puts web before data. A listed Repo with no rows shows nothing,
+// and No Repo and Ad hoc stay last (PROD-BOARD-040).
+func TestRepoOrderPutsTheListedReposFirst(t *testing.T) {
+	m := repoBoard(t, "gone", "web")
+	want := slices.Concat(repoOutline[8:14], repoOutline[:8], repoOutline[14:])
+	if got := outline(m); !slices.Equal(got, want) {
+		t.Fatalf("repo_order web shows\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
 }
 
@@ -151,16 +257,19 @@ func TestTheRepoViewFitsANarrowPane(t *testing.T) {
 	t.Logf("the Repo view in 60 columns:\n%s", screen(narrow))
 }
 
-// A capture in the Repo view opens the group where the new local Issue
-// lands, and selects the new row (PROD-BOARD-005).
-func TestNInTheRepoViewOpensTheGroupOfTheNewRow(t *testing.T) {
+// A capture in the Repo view opens the group and the Repo where the new
+// local Issue lands, and selects the new row (PROD-BOARD-005,
+// PROD-BOARD-041).
+func TestNInTheRepoViewOpensTheGroupAndTheRepoOfTheNewRow(t *testing.T) {
 	e, _ := captureEnv(t)
 	e.m = feed(e.m, boardMsg(fixture()))
 	e.press("v", "v")
 	e.m.sel = headingKey("No Repo › No Project")
 	e.press("enter")
-	if out := screen(e.m); strings.Contains(out, "LOCAL-1") {
-		t.Fatalf("enter did not close No Project in No Repo:\n%s", out)
+	e.m.sel = repoKey("No Repo")
+	e.press("enter")
+	if out := screen(e.m); strings.Contains(out, "LOCAL-1") || e.m.sel != repoKey("No Repo") || !strings.Contains(out, "▸No Repo 3 …") {
+		t.Fatalf("enter did not close No Project and then No Repo:\n%s", out)
 	}
 	e.press("n", "Retry failed loads", "enter")
 	if out := screen(e.m); e.m.sel != "LOCAL-2" || !strings.Contains(out, "Retry failed loads") {
@@ -168,10 +277,12 @@ func TestNInTheRepoViewOpensTheGroupOfTheNewRow(t *testing.T) {
 	}
 }
 
-// For any rows, the Repo view lists the rows that the Project view lists,
-// each once. A row that is not ad hoc shows under the line of its Repo, or
-// of No Repo, and an ad hoc row shows in Ad hoc. The Repos show once each, in
-// alphabetical order, then No Repo, and Ad hoc comes last (PROD-BOARD-039).
+// For any rows and any repo_order, the Repo view lists the rows that the
+// Project view lists, each once. A row that is not ad hoc shows under the
+// line of its Repo, or of No Repo, and an ad hoc row shows in Ad hoc. The
+// Repos show once each: the Repos of repo_order in its order, then the other
+// Repos in alphabetical order, then No Repo, and Ad hoc comes last
+// (PROD-BOARD-039, PROD-BOARD-040).
 func TestTheRepoViewListsTheRowsOfTheProjectView(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
 		stages := []lifecycle.Stage{lifecycle.Working, lifecycle.CIRunning, lifecycle.ReadyToLand, lifecycle.Done, lifecycle.QAWaiting, lifecycle.Shaping}
@@ -213,7 +324,9 @@ func TestTheRepoViewListsTheRowsOfTheProjectView(t *testing.T) {
 			loc = append(loc, is)
 		}
 		hidden := rapid.SliceOfDistinct(rapid.SampledFrom([]string{"Follow-up", "Backlog", "Up next", "Working", "Waiting", "Done"}), func(g string) string { return g }).Draw(t, "hidden")
+		order := rapid.SliceOfDistinct(rapid.SampledFrom([]string{"data", "Data", "web", "gone", "No Repo"}), func(r string) string { return r }).Draw(t, "repo order")
 		m := newModel(&fakeClient{}, scheduler.BoardView{Thresholds: builds(0, 5), Tasks: tasks})
+		m.opts.Board.RepoOrder = order
 		m.height = 1000
 		m.mine.lin[acme.ID] = lin
 		m.mine.loc = loc
@@ -222,7 +335,8 @@ func TestTheRepoViewListsTheRowsOfTheProjectView(t *testing.T) {
 		rows := func(m Model) []string {
 			return slices.DeleteFunc(m.rowIDs(), func(id string) bool {
 				_, heading := headingName(id)
-				return heading
+				_, repo := repoName(id)
+				return heading || repo
 			})
 		}
 		m, _ = press(m, "v")
@@ -238,15 +352,17 @@ func TestTheRepoViewListsTheRowsOfTheProjectView(t *testing.T) {
 		var repoLines, headings []string
 		under := ""
 		for _, l := range m.rowLines(m.width, m.bodyHeight()) {
-			switch g, heading := headingName(l.id); {
+			g, heading := headingName(l.id)
+			r, repo := repoName(l.id)
+			switch {
 			case heading:
 				headings = append(headings, g)
 				if g == adHoc {
 					under = "Ad hoc"
 				}
-			case l.id == "":
-				under = strings.TrimSpace(ansi.Strip(l.text))
-				repoLines = append(repoLines, under)
+			case repo:
+				under = r
+				repoLines = append(repoLines, r)
 			case under != want[l.id]:
 				t.Fatalf("%s shows under %q, want %q:\n%s", l.id, under, want[l.id], screen(m))
 			}
@@ -258,8 +374,12 @@ func TestTheRepoViewListsTheRowsOfTheProjectView(t *testing.T) {
 		if i := slices.Index(repoLines, "No Repo"); i >= 0 && i != len(repoLines)-1 {
 			t.Fatalf("No Repo is not the last Repo in %v", repoLines)
 		}
-		if !slices.IsSortedFunc(named, func(a, b string) int { return strings.Compare(strings.ToLower(a), strings.ToLower(b)) }) || len(slices.Compact(slices.Sorted(slices.Values(repoLines)))) != len(repoLines) {
-			t.Fatalf("the Repos show as %v, want each once in alphabetical order", repoLines)
+		listed := slices.DeleteFunc(slices.Clone(order), func(r string) bool { return !slices.Contains(named, r) })
+		rest := named[len(listed):]
+		if !slices.Equal(named[:len(listed)], listed) || slices.ContainsFunc(rest, func(r string) bool { return slices.Contains(order, r) }) ||
+			!slices.IsSortedFunc(rest, func(a, b string) int { return strings.Compare(strings.ToLower(a), strings.ToLower(b)) }) ||
+			len(slices.Compact(slices.Sorted(slices.Values(repoLines)))) != len(repoLines) {
+			t.Fatalf("the Repos show as %v, want each once, the Repos of %v first and then the rest in alphabetical order", repoLines, order)
 		}
 	})
 }

@@ -28,7 +28,7 @@ Not: old names, such as `ready` and `queued` in `[board]`, kept as aliases of th
 
 ## ARCH-CONFIG-005: A bad Board layout never stops the Scheduler
 
-The loader checks the `[board]` table apart from the rest of the file. An unknown group, a duplicate in one list, `needs_you` in `collapsed` or `hidden`, and the old keys `ready` and `queued` are Board errors, not load errors. The load succeeds, and the Scheduler starts. The Board then uses the default layout and shows the error on its own line. If the whole load fails, the Board runs with defaults and shows the load error on that line.
+The loader checks the `[board]` table apart from the rest of the file. An unknown group, a duplicate in one list such as a Repo twice in `repo_order`, `needs_you` in `collapsed` or `hidden`, and the old keys `ready` and `queued` are Board errors, not load errors. The load succeeds, and the Scheduler starts. The Board then uses the default layout and shows the error on its own line. If the whole load fails, the Board runs with defaults and shows the load error on that line.
 
 ## ARCH-CONFIG-006: The review bot table sits in the table of the Repo
 

@@ -84,6 +84,10 @@ func rowsOf(m Model, g string) []string {
 			in = h == g
 			continue
 		}
+		if _, ok := repoName(l.id); ok {
+			in = false
+			continue
+		}
 		if in && l.id != "" {
 			out = append(out, l.id)
 		}
