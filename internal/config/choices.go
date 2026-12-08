@@ -45,6 +45,13 @@ func (c *RepoChoices) Get(projectID string) (string, bool, error) {
 	return repo, ok, err
 }
 
+// All returns every pick, by Project ID.
+func (c *RepoChoices) All() (map[string]string, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.read()
+}
+
 func (c *RepoChoices) Set(projectID, repoPath string) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()

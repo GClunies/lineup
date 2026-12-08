@@ -688,6 +688,28 @@ func runPreview(args []string) error {
 	return board.RunPreview(args[0], pid, scheduler.Client{Path: socketPath()}, os.Stdout, size)
 }
 
+// repoRoutes reads the Repo that the user picked for each Linear Project, as
+// its key, and the keys of the Repos whose Tracker is Linear. A pick holds a
+// checkout path, a key, or a folder name, so it resolves as lineup add --repo
+// does, and a pick that names no checkout is left out (PROD-BOARD-043).
+func repoRoutes(g *config.Global) (board.RepoRoutes, error) {
+	path, err := config.DefaultRepoChoicesPath()
+	if err != nil {
+		return board.RepoRoutes{}, err
+	}
+	picks, err := config.NewRepoChoices(path).All()
+	if err != nil {
+		return board.RepoRoutes{}, err
+	}
+	r := board.RepoRoutes{Projects: map[string]string{}, Linear: g.KeysFor(scheduler.KindLinear)}
+	for id, name := range picks {
+		if repo, err := g.FindCheckout(name); err == nil {
+			r.Projects[id], _ = g.RepoTracker(repo)
+		}
+	}
+	return r, nil
+}
+
 // boardOptions reads the config file for the Board. A file that does not load
 // means defaults, and ConfigErr says why.
 func boardOptions(path string) board.Options {
@@ -703,6 +725,7 @@ func boardOptions(path string) board.Options {
 	opts.LocalPrefixes = g.Prefixes()
 	opts.Teams = g.TeamKeys()
 	opts.TeamRepos = g.ReposForTeam
+	opts.RepoRoutes = func() (board.RepoRoutes, error) { return repoRoutes(g) }
 	opts.GitHub = board.GitHub{
 		Login:     func() (string, bool, error) { return github.TrackerLogin(stateDir()) },
 		Backlog:   g.GitHubBacklogLabel(),

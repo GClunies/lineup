@@ -116,6 +116,28 @@ var repoOutline = []string{
 	" Ad hoc 3", "AH-86", "AH-87", "QA-AH-86",
 }
 
+// A Linear Issue row that takes the Repo of its Project shows under the line
+// of that Repo, not under No Repo, so ENG-4 of Billing joins Billing in data
+// (PROD-BOARD-043).
+func TestARowWithTheRepoOfItsProjectShowsUnderThatRepo(t *testing.T) {
+	m := feed(repoBoard(t), mineRoutesMsg{routes: RepoRoutes{Projects: map[string]string{"p-Billing": "acme/data"}}})
+	want := []string{
+		" data 5",
+		"   Billing · 0/3 merged", "ENG-2", "ENG-1", "ENG-4",
+		"   audit · 0/1 merged", "AUD-2",
+		"   No Project 1", "ENG-9",
+		" web 3",
+		"   Billing · 0/1 merged", "WEB-1",
+		"   No Project 2", "LOCAL-1", "WEB-2",
+		" No Repo 1",
+		"   No Project 1", "LOCAL-2",
+		" Ad hoc 3", "AH-86", "AH-87", "QA-AH-86",
+	}
+	if got := outline(m); !slices.Equal(got, want) {
+		t.Fatalf("the Repo view shows\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+}
+
 // j stops on a Repo line: it goes from the last row of a Repo to the line of
 // the next Repo, and then to the first heading under it. The strip on a Repo
 // line names the Repo and counts its rows, and the strip on a heading names

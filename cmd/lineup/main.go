@@ -61,6 +61,9 @@ const usage = `usage: lineup [command]
                                run a Project whose split you approved, by its name, ID, URL,
                                or Lead: start each Issue when its dependencies merge. Past
                                the build threshold an Issue waits. --stop starts no more
+  lineup project repo <project> <repo>
+                               set the Repo of a Linear Project, by its name, ID, or URL,
+                               as a pick in the Board's Repo picker does. It starts no Task
   lineup next-id [<repo>]      print the ID of the Repo's next Local Issue, for example HOD-4
   lineup review [--over-threshold] <PR URL>
                                review someone else's PR; it posts only what you decide.
@@ -160,6 +163,8 @@ func run(args []string) error {
 		return cmdConfig(args[1:], os.Stdout, runConfigPanel)
 	case "repo":
 		return cmdRepo(context.Background(), args[1:], os.Stdout, realRepoEnv())
+	case "project":
+		return cmdProject(context.Background(), args[1:], os.Stdout, realProjectEnv())
 	case "trackers":
 		on, err := currentTrackers()
 		if err != nil {

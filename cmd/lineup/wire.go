@@ -1044,8 +1044,8 @@ func (l localTracker) Description(_ context.Context, is scheduler.Issue) (string
 type configPort struct {
 	cfg     *config.Global
 	choices *config.RepoChoices
-	// linear reads and writes the Linear Issues whose team is on more than
-	// one Repo.
+	// linear reads and writes the Linear Issues whose team is on no Repo or
+	// on more than one.
 	linear linearIssues
 	judge  route.Judge
 }
@@ -1096,29 +1096,33 @@ func (p configPort) RepoForIssue(ctx context.Context, is scheduler.Issue) (strin
 		return repo, nil
 	}
 	project := p.projectRepo(is.ProjectID)
-	cands := p.cfg.ReposForTeam(is.TeamKey)
-	if len(cands) == 0 {
-		if project == "" {
-			return "", noRepo
-		}
-		return project, nil
-	}
-	var full linear.Issue
 	projectKey := ""
 	if project != "" {
 		projectKey, _ = p.cfg.RepoTracker(project)
 	}
-	key, step, err := route.Choose(ctx, route.Inputs{Candidates: cands, Project: projectKey, Judge: p.judge,
+	// A team on no Repo takes the Repo line or label of its Issue among the
+	// Repos whose Tracker is Linear, then the Project's Repo (PROD-REPO-012).
+	cands := p.cfg.ReposForTeam(is.TeamKey)
+	var fallback []string
+	if len(cands) == 0 {
+		fallback = p.cfg.KeysFor(scheduler.KindLinear)
+	}
+	var full linear.Issue
+	key, step, err := route.Choose(ctx, route.Inputs{Candidates: cands, Fallback: fallback, Project: projectKey, Judge: p.judge,
 		Clues: func(ctx context.Context) (route.Clues, error) {
 			var err error
 			full, err = p.linear.issue(ctx, is.Workspace, is.Identifier)
 			return clues(full), err
 		}})
-	if err != nil {
+	switch {
+	case err != nil:
 		return "", err
-	}
-	if key == "" {
+	case key == "" && len(cands) == 0:
+		return "", noRepo
+	case key == "":
 		return "", &scheduler.RepoAsk{Issue: is.Identifier, Repos: cands}
+	case step == route.Project && len(cands) == 0:
+		return project, nil
 	}
 	repo, ok := p.cfg.CheckoutFor(key)
 	if !ok {
