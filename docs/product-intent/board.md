@@ -52,7 +52,7 @@ On a Task row, `enter` shows the Task's ticket in the Board: the description of 
 
 ## PROD-BOARD-013: The keys on every row
 
-On every row, `j` and `k` move the selection through the headings, the Repo lines, the rows that show, and the `+ N more rows` line. `g` moves it to the first of them, and `G` to the last. `d` shows or hides Done, `/` opens the filter, and `n` captures a new Issue. `R` makes the Scheduler poll GitHub for every started Task at once. `?` shows all keys. A key that does not apply to the selected row does nothing. The footer hints name the keys of the selected row, drop hints from the end to fit, and always keep `? all keys`.
+On every row, `j` and `k` move the selection through the headings, the Repo lines, the rows that show, and the `+ N more rows` line. `g` moves it to the first of them, and `G` to the last. `d` shows or hides the done rows, `/` opens the filter, and `n` captures a new Issue. `R` polls GitHub for every started Task at once. `?` shows all keys. A key that does not apply to the selected row does nothing. The footer hints name the keys of the selected row, drop hints from the end to fit, and always keep `? all keys`.
 
 ## PROD-BOARD-014: Mouse and touch work as the keys do
 
@@ -165,3 +165,7 @@ A Repo line shows the Repo name and its row count in the dim style, for example 
 ## PROD-BOARD-042: A Project Task names its Project in the Task view
 
 In the Task view, the row of a Task of a Project shows `◆` after its ID. The strip names the Project as `◆ <Project>`, for example `ENG-5 · Working · data · ◆ Billing`. This holds for each build Task of a Project and for each of its QA Tasks.
+
+## PROD-BOARD-043: `d` hides the done rows of the Project view and the Repo view
+
+In the Project view and the Repo view, `d` hides each row with the word `done`, and a second `d` shows them again, for this run only. `d` in each view changes one state, so the done rows stay hidden while Done is hidden in the Task view. A Project heading keeps its count, for example `Billing · 3/5 merged`, while its done rows are hidden. A Project or a Repo with only done rows shows nothing. A selected row that hides gives the selection to the first row. The filter shows each done row that matches.
