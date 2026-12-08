@@ -1,0 +1,29 @@
+docs/architecture-intent/worktrees.md
+  s_13cd611afbdc0e::t_f0e69efafac047 7
+  s_13cd611afbdc0e::t_22040521575f4e 9-10
+docs/product-intent/tabs.md
+  s_13cd611afbdc0e::t_26a24cf379727a 47
+internal/worktree/worktree.go
+  s_13cd611afbdc0e::t_e37618738325f4 35-38,41-44,46
+  s_13cd611afbdc0e::t_e6a3a16c5a7867 45
+internal/worktree/worktree_test.go
+  s_13cd611afbdc0e::t_bddf8d0823efbe 269
+  s_13cd611afbdc0e::t_10d03962ee2800 262-268,270-296
+  s_13cd611afbdc0e::t_853104e9c5dfa3 6
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "1abc7409ebb997c0e955842d37ee9e5c76ac7c25",
+  "prompts": {},
+  "sessions": {
+    "s_13cd611afbdc0e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2b9dd927-bb0b-465b-8ff3-fff3cfc8dac1",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
