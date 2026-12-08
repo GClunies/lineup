@@ -105,16 +105,29 @@ const labelPrefix = "repo:"
 // NamedRepo is the one candidate that the Issue's Repo lines and repo:<name>
 // labels name, or "". A label names a Repo by its key or by its repo name.
 func NamedRepo(c Clues, candidates []string) string {
-	var names []string
-	for _, m := range repoLine.FindAllStringSubmatch(c.Description, -1) {
-		names = append(names, m[1])
-	}
+	names := lineNames(c.Description)
 	for _, l := range c.Labels {
 		if len(l) > len(labelPrefix) && strings.EqualFold(l[:len(labelPrefix)], labelPrefix) {
 			names = append(names, strings.TrimSpace(l[len(labelPrefix):]))
 		}
 	}
 	return only(candidates, names)
+}
+
+// lineNames are the keys that the Repo lines of the description name. Only a
+// line that starts with "repo:", in any case and after blanks, can match
+// repoLine, so the regular expression skips every other line. The Board
+// reads each row's description at each repaint (PROD-BOARD-017).
+func lineNames(description string) []string {
+	var names []string
+	for line := range strings.Lines(description) {
+		if t := strings.TrimLeft(line, " \t"); len(t) >= 5 && strings.EqualFold(t[:5], "repo:") {
+			if m := repoLine.FindStringSubmatch(line); m != nil {
+				names = append(names, m[1])
+			}
+		}
+	}
+	return names
 }
 
 var githubURL = regexp.MustCompile(`(?i)https?://(?:www\.)?github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)`)

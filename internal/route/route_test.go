@@ -4,7 +4,10 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
+
+	"pgregory.net/rapid"
 )
 
 var both = []string{"crexi/backend", "crexi/data"}
@@ -176,4 +179,23 @@ func TestChooseForATeamOnNoRepoRunsNoModel(t *testing.T) {
 			}
 		})
 	}
+}
+
+// lineNames finds the same Repo lines as repoLine over the whole description.
+func TestLineNamesFindsWhatTheRegularExpressionFinds(t *testing.T) {
+	parts := []string{"Repo:", "repo: ", "REPO:", "Repos:", " ", "\t", "\n", "\r\n", "crexi/data", "Crexi/Web", "`", "x", "/", "é"}
+	rapid.Check(t, func(t *rapid.T) {
+		var b strings.Builder
+		for _, i := range rapid.SliceOfN(rapid.IntRange(0, len(parts)-1), 0, 30).Draw(t, "parts") {
+			b.WriteString(parts[i])
+		}
+		d := b.String()
+		var want []string
+		for _, m := range repoLine.FindAllStringSubmatch(d, -1) {
+			want = append(want, m[1])
+		}
+		if got := lineNames(d); !slices.Equal(got, want) {
+			t.Fatalf("lineNames(%q) = %q, want %q", d, got, want)
+		}
+	})
 }
