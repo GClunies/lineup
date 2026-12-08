@@ -131,13 +131,14 @@ func (m Model) repoKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		}
 		l := st.queue[0].launch
 		l.add.Repo = st.repos[vis[st.repoCur]]
-		tr, start := m.tracker(l.row), m.startTask(l)
+		tr, start, routes := m.tracker(l.row), m.startTask(l), m.loadRoutes()
 		m2, next := m.nextRepo()
+		// The other rows of the Project take the pick at once (PROD-BOARD-043).
 		return m2, tea.Batch(func() tea.Msg {
 			if err := tr.rememberRepo(l.add.Repo); err != nil {
 				return opMsg{label: "remember Repo", task: l.row.ID, err: err}
 			}
-			return start()
+			return tea.BatchMsg{start, routes}
 		}, next)
 	default:
 		var cmd tea.Cmd

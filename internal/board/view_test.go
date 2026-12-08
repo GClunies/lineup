@@ -1,7 +1,9 @@
 package board
 
 import (
+	"errors"
 	"fmt"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -9,6 +11,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/colorprofile"
 	"github.com/charmbracelet/x/ansi"
@@ -502,5 +505,141 @@ func TestAColumnThatNoRowFillsTakesNoCells(t *testing.T) {
 		if l := lineOf(t, out, id); !strings.HasSuffix(strings.TrimRight(l, " "), "up next  snowcap") {
 			t.Errorf("the %s row must show its Repo 2 cells after its status: %q", id, l)
 		}
+	}
+}
+
+// routeEnv is a work view of acme whose My Issues are issues, with team PD on
+// the Repos of pd and the Project picks and Linear Repos of *routes, which the
+// hook reads at each call.
+func routeEnv(t *testing.T, pd []string, routes *RepoRoutes, issues ...linear.Issue) *workEnv {
+	t.Helper()
+	e := newWorkEnv(t, acme)
+	e.m.opts.TeamRepos = func(team string) []string {
+		if team == "PD" {
+			return pd
+		}
+		return nil
+	}
+	e.m.opts.RepoRoutes = func() (RepoRoutes, error) { return *routes, nil }
+	e.api.issues = issues
+	e.m = drain(e.m, e.m.loadMine())
+	return e
+}
+
+// pdIssue is a PD Issue in Up next, in the Billing Project p1.
+func pdIssue(id string) linear.Issue {
+	is := mineIssue(id, "unstarted", 2)
+	is.Team = linear.Team{ID: "t2", Key: "PD"}
+	return is
+}
+
+// rowRepo is the Repo that the row of id names on screen, or "".
+func rowRepo(t *testing.T, m Model, id string) string {
+	t.Helper()
+	fields := strings.Fields(lineOf(t, screen(m), id+" "))
+	for _, repo := range []string{"backend", "data", "web"} {
+		if fields[len(fields)-1] == repo {
+			return repo
+		}
+	}
+	return ""
+}
+
+// A Linear row whose team is on two Repos, or on none, names the Repo that a
+// start takes from its Repo line, its repo label, or its Project
+// (PROD-ISSUE-001).
+func TestALinearRowNamesTheRepoThatAStartTakes(t *testing.T) {
+	two := []string{"crexi/backend", "crexi/data"}
+	linearRepos := []string{"crexi/backend", "crexi/data", "crexi/web"}
+	for _, c := range []struct {
+		name    string
+		pd      []string
+		project string
+		issue   func(linear.Issue) linear.Issue
+		want    string
+	}{
+		{"a Repo line", two, "", func(is linear.Issue) linear.Issue { is.Description = "Fix it.\n\nRepo: crexi/data"; return is }, "data"},
+		{"a repo label", two, "", func(is linear.Issue) linear.Issue { is.Labels = []string{"repo:data"}; return is }, "data"},
+		{"the Project's Repo", two, "crexi/data", func(is linear.Issue) linear.Issue { return is }, "data"},
+		{"a Repo line beats the Project", two, "crexi/backend", func(is linear.Issue) linear.Issue { is.Description = "Repo: crexi/data"; return is }, "data"},
+		{"a Project's Repo that the team is not on", two, "crexi/web", func(is linear.Issue) linear.Issue { return is }, ""},
+		{"nothing", two, "", func(is linear.Issue) linear.Issue { return is }, ""},
+		{"a team on no Repo and a Repo line", nil, "", func(is linear.Issue) linear.Issue { is.Description = "Repo: crexi/web"; return is }, "web"},
+		{"a team on no Repo and the Project's Repo", nil, "crexi/data", func(is linear.Issue) linear.Issue { return is }, "data"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			routes := RepoRoutes{Projects: map[string]string{}, Linear: linearRepos}
+			if c.project != "" {
+				routes.Projects["p1"] = c.project
+			}
+			e := routeEnv(t, c.pd, &routes, c.issue(pdIssue("PD-1")))
+			if got := rowRepo(t, e.m, "PD-1"); got != c.want {
+				t.Fatalf("PD-1 names %q, want %q:\n%s", got, c.want, screen(e.m))
+			}
+		})
+	}
+}
+
+// A new pick reaches the Board at the next minute tick, with no new Model
+// (PROD-BOARD-043).
+func TestANewProjectPickMovesTheRowAtTheTick(t *testing.T) {
+	routes := RepoRoutes{Projects: map[string]string{}}
+	e := routeEnv(t, []string{"crexi/backend", "crexi/data"}, &routes, pdIssue("PD-1"))
+	if got := rowRepo(t, e.m, "PD-1"); got != "" {
+		t.Fatalf("PD-1 names %q before the pick, want none", got)
+	}
+	routes = RepoRoutes{Projects: map[string]string{"p1": "crexi/data"}}
+	_, cmd := e.m.Update(mineTick{})
+	e.m = drain(e.m, cmd().(tea.BatchMsg)[0])
+	if got := rowRepo(t, e.m, "PD-1"); got != "data" {
+		t.Fatalf("PD-1 names %q after the tick, want data:\n%s", got, screen(e.m))
+	}
+}
+
+// A failed read of the Project picks names itself in the status line and keeps
+// the last picks. The next good read clears the line.
+func TestAFailedReadOfTheProjectPicksKeepsTheLastPicks(t *testing.T) {
+	routes := RepoRoutes{Projects: map[string]string{"p1": "crexi/data"}}
+	e := routeEnv(t, []string{"crexi/backend", "crexi/data"}, &routes, pdIssue("PD-1"))
+	e.m.opts.RepoRoutes = func() (RepoRoutes, error) { return RepoRoutes{}, errors.New("repos.json: bad JSON") }
+	e.m = drain(e.m, e.m.loadRoutes())
+	if e.m.status != "Project Repos: repos.json: bad JSON" || !e.m.statusE || rowRepo(t, e.m, "PD-1") != "data" {
+		t.Fatalf("status %q error %v, PD-1 names %q, want the error and data", e.m.status, e.m.statusE, rowRepo(t, e.m, "PD-1"))
+	}
+	e.m.opts.RepoRoutes = func() (RepoRoutes, error) { return routes, nil }
+	e.m = drain(e.m, e.m.loadRoutes())
+	if e.m.status != "" {
+		t.Fatalf("status %q after a good read, want none", e.m.status)
+	}
+}
+
+// A pick in the Repo picker moves the other rows of its Project at once, also
+// when the start fails (PROD-BOARD-043).
+func TestARepoPickMovesTheOtherRowsOfItsProject(t *testing.T) {
+	e, _ := mineEnv(t)
+	e.m.opts.RepoRoutes = func() (RepoRoutes, error) {
+		r := RepoRoutes{Projects: map[string]string{}}
+		for id, path := range e.remem {
+			r.Projects[id] = "acme/" + filepath.Base(path)
+		}
+		return r, nil
+	}
+	e.m = openAll(e.m)
+	e.m.sel = "ENG-9"
+	if got := rowRepo(t, e.m, "ENG-20"); got != "" {
+		t.Fatalf("ENG-20 names %q before the pick, want none", got)
+	}
+	e.sched.errs["add"] = errors.New(noMapping + " for ENG-9: pass a repo")
+	e.press("shift+enter", "enter")
+	if e.m.mode != modeRepo {
+		t.Fatalf("mode %d, status %q, want the Repo picker", e.m.mode, e.m.status)
+	}
+	e.sched.errs["add"] = errors.New("repo not set up: acme/data")
+	e.press("enter")
+	if e.remem["p1"] != "/Users/g/repos/acme/data" {
+		t.Fatalf("remembered %v, want acme/data for Billing", e.remem)
+	}
+	if got := rowRepo(t, e.m, "ENG-20"); got != "data" {
+		t.Fatalf("ENG-20 names %q after the pick, want data:\n%s", got, screen(e.m))
 	}
 }
