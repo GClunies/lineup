@@ -19,7 +19,7 @@ Before each turn, the Orchestrator gets the output of `lineup ready`: one line f
 
 ## PROD-ORCH-005: A start past a threshold goes to the user
 
-Before each turn, the Orchestrator gets the count and the threshold of each kind of work. When the user asks it to start work past a threshold, it first asks the user with `AskUserQuestion`: start anyway, or do not start. It asks the same question when `lineup add`, `lineup shape`, `lineup run`, `lineup review`, or `lineup reviews start` fails with `over threshold`. The Orchestrator never passes `--over-threshold` without the user's pick.
+Before each turn, the Orchestrator gets the count and the threshold of each kind of work. When the user asks it to start work past a threshold, it first asks the user with `AskUserQuestion`: start anyway, or do not start. It asks the same question when `lineup add`, `lineup project`, `lineup run`, `lineup review`, or `lineup reviews start` fails with `over threshold`. The Orchestrator never passes `--over-threshold` without the user's pick.
 
 ## PROD-ORCH-006: The Orchestrator plans in the Trackers that are on
 
@@ -27,7 +27,7 @@ The Orchestrator shapes the backlog in each Tracker that is on. It reads Issues,
 
 ## PROD-ORCH-007: Only the user's start or run starts a Task
 
-A plan starts no Task, in any Tracker. Only the user's start of an Issue, or the user's `lineup run` of a Project, starts one. The Orchestrator starts a Task or runs a Project only when the user asks for it. lineup moves each Issue through its lifecycle, and the Orchestrator never sets those statuses or labels. Its settings deny `linear issue start` and `linear issue pull-request`. To start work, the user presses `shift+enter` on an Issue row of the Board, runs a Project, or asks the Orchestrator.
+A plan starts no Task, in any Tracker. Only the user's start of an Issue, or a run of a Project that the user asks for, starts one. The Orchestrator and the Lead start a Task or run a Project only when the user asks for it. lineup moves each Issue through its lifecycle, and the Orchestrator never sets those statuses or labels. Its settings deny `linear issue start` and `linear issue pull-request`. To start work, the user presses `shift+enter` on an Issue row of the Board, runs a Project, or asks the Orchestrator or a Lead.
 
 ## PROD-ORCH-008: The Orchestrator names the Destination before it writes an Issue
 
@@ -61,10 +61,14 @@ The Orchestrator and the Lead judge each link by the work that the two Issues de
 
 Before the Orchestrator writes an Issue, it shows the user one table. Each row holds a candidate, its link kind, the evidence, and the record that the Orchestrator will write. Under the table, it names each place that it searched, with a count, also a count of 0. It writes the Issues and the links only after the user approves the table.
 
-## PROD-ORCH-016: The Orchestrator shapes and runs a Project only through lineup
+## PROD-ORCH-016: The Orchestrator hands each Project to its Lead
 
-The Orchestrator maps "shape Billing" to `lineup shape`, "run Billing" to `lineup run`, and "stop Billing" to `lineup run --stop`. It never grills the user about a Project itself, and it never answers the question of a Project's Worker. The Lead of the Project does both.
+The Orchestrator maps "spin up a Project for XYZ" to `lineup project --new`, after it names the Destination. It maps "shape Billing" or "open Billing" to `lineup project`, "run Billing" to `lineup run`, and "stop Billing" to `lineup run --stop`. It never grills the user about a Project, never plans its Issues, and never answers the question of a Project's Worker. The Lead of the Project does each of them.
 
 ## PROD-ORCH-017: The Orchestrator runs `/make-ticket` and `/ticket` itself
 
 `/make-ticket` and `/ticket` are Orchestrator jobs. For `/make-ticket`, the Orchestrator follows the skill, with the skill's Links table and its **Write** or **Write nothing** question. For `/ticket <ID>`, it runs `lineup add <ID>`, as for "start <ID>", and it follows none of the skill's steps. Every other slash command becomes a Task that runs the skill, and the Orchestrator never follows that skill itself.
+
+## PROD-ORCH-018: The Orchestrator asks for the Tracker of a new Project
+
+Before `lineup project --new`, the Orchestrator picks the Tracker of the new Project. If Linear and GitHub are both on, it asks the user which one. If only the Local Tracker is on, it creates no Project, and it tells the user that a Project needs Linear or GitHub. For Linear, the team comes from the `teams` of the Repo. If the Repo has more than one team, it asks the user which one.

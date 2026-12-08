@@ -74,3 +74,17 @@ The Worker command passes `--settings` with a status line that runs `lineup stat
 
 Because: Claude Code runs the status line of each Worker every 10 s, and a Tracker read at each run spends the Tracker's rate limit.
 Not: a Tracker read for each status line; a read of the store, which only the Scheduler opens.
+
+## ARCH-HARNESS-013: A Lead runs with its own allow list
+
+A Lead starts with an allow list of `lineup ask`, `lineup answer`, `lineup run`, `lineup steer`, `lineup decide`, `lineup merge`, `lineup ls`, and `lineup show`, and of the reads and writes of its Tracker. Its deny list holds `Edit`, `Write`, `NotebookEdit`, `EnterWorktree`, `Agent`, `Task`, `lineup add`, `lineup project`, and `lineup review`. It also denies each Tracker command that starts, deletes, or closes work.
+
+Because: the Lead acts on its Project only through lineup, so every Task change goes through the Scheduler.
+Not: a Lead that starts Tasks with `lineup add`, which skips the order of the run.
+
+## ARCH-HARNESS-014: A prompt hook gives the Lead the live facts of its Project
+
+The `UserPromptSubmit` hook of a Lead runs a `lineup` command before each turn. The command prints each Task of the Lead's Project with its Stage and its flag, and each PR of the Project in Ready to land. Each run prints the full current list, and the hook keeps no state. The Scheduler types into a Lead only the question of a Worker of its Project.
+
+Because: a hook costs no agent turn, and Claude reads its instructions only when a session starts.
+Not: an alert wake-up of the Lead for each change of its Project.

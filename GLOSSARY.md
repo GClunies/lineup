@@ -46,6 +46,14 @@ _Avoid_: Area, epic, repo, milestone
 The Markdown that defines a Project, in its Tracker: the overview of a Linear Project, or the readme of a GitHub Project. Its headings are Goal, Non-goals, Done when, Decisions, Constraints, A PR I would reject, Checks, and Skill. The Lead answers Workers only from it.
 _Avoid_: Spec, PRD, charter
 
+**Done Issue**:
+An Issue of a Project whose work is complete: its build Task merged, the user picked Done at the close of its Task, or its Tracker closed it as completed. Its dependents can start.
+_Avoid_: Finished, resolved
+
+**Dropped Issue**:
+An Issue of a Project that ends without its work: the user picked Drop at the close of its Task, or its Tracker canceled it or closed it as not planned. Its dependents stay blocked.
+_Avoid_: Abandoned, won't do
+
 **Shaped**:
 An Issue with acceptance criteria and no open dependency, so a Worker can start it.
 _Avoid_: Ready, groomed
@@ -135,7 +143,7 @@ The long-lived agent that the user talks to in the `LINEUP` pane of the Hub's `m
 _Avoid_: Coordinator, manager agent
 
 **Lead**:
-The Task of the Kind `lead` that holds one Project for its whole life. It grills the user, writes the Brief and the split, answers its Workers from the Brief, and asks the user the rest. It writes only to the Tracker and starts no agent.
+The Task of the Kind `lead` that holds one Project for its whole life, and the user's command center for it. It grills the user, writes the Brief and the split, answers its Workers from the Brief, and asks the user the rest. When the user asks, it runs and stops the Project, steers its Workers, decides its Tasks, and merges its ready PRs, always through lineup. It writes only to the Tracker, writes no code, and starts no agent.
 _Avoid_: Project manager, sub-orchestrator, supervisor
 
 **Worker**:
@@ -173,7 +181,7 @@ A flag on a Task, in any Stage, that says the user must act and gives the reason
 - a PR that closed without a merge
 - a Draft reply
 - a start of lineup's own past a threshold
-- a dependency of a running Project that closed with no merge
+- a dropped dependency of a running Project
 _Avoid_: Blocked, waiting, attention state
 
 **Choice**:
