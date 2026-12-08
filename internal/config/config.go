@@ -1356,3 +1356,14 @@ func (g *Global) CheckoutsFor(kind string) []string {
 	}
 	return out
 }
+
+// KeysFor lists the Repo keys of the checkouts whose Tracker is the kind.
+func (g *Global) KeysFor(kind string) []string {
+	var out []string
+	for _, c := range g.Checkouts() {
+		if g.tracker(c.Key) == kind {
+			out = append(out, c.Key)
+		}
+	}
+	return out
+}
