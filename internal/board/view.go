@@ -340,7 +340,16 @@ func hintBar(width int, hints []hint) string {
 
 // boardHints lists the keys for the selected Task, most useful first.
 func (m Model) boardHints() []hint {
-	tail := []hint{{"v", m.view.next().String()}, {"R", "refresh now"}, {"ctrl+q", "quit"}, {"?", "all keys"}}
+	// d hides or shows Done in the Task view, and each done row in the
+	// Project view and the Repo view (PROD-BOARD-043).
+	done := "hide Done"
+	if m.lay.hidden[groupDone] {
+		done = "show Done"
+	}
+	if m.view != viewTask {
+		done = strings.ToLower(done)
+	}
+	tail := []hint{{"v", m.view.next().String()}, {"d", done}, {"R", "refresh now"}, {"ctrl+q", "quit"}, {"?", "all keys"}}
 	if m.query() != "" {
 		tail = append([]hint{{"n", "new Issue"}}, tail...)
 	} else {

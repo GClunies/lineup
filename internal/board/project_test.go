@@ -125,8 +125,8 @@ func TestVSwitchesTheViewAndTheHeaderNamesIt(t *testing.T) {
 		if h := ansi.Strip(m.header()); !strings.HasPrefix(h, " lineup   "+want.shows+"  ") {
 			t.Fatalf("header %q, want lineup and then %s", h, want.shows)
 		}
-		if f := footerAt(m, 160); !strings.Contains(f, "v "+want.next+"   R refresh now") {
-			t.Fatalf("footer %q, want v %s, then R", f, want.next)
+		if f := footerAt(m, 160); !strings.Contains(f, "v "+want.next+"   d ") {
+			t.Fatalf("footer %q, want v %s, then d", f, want.next)
 		}
 		m, _ = press(m, "v")
 	}
@@ -350,6 +350,25 @@ func TestTheFilterFindsAHiddenDoneRowInTheProjectView(t *testing.T) {
 	m, _ = press(m, "esc")
 	if ids := m.rowIDs(); slices.Contains(ids, "ENG-7") || slices.Contains(ids, headingKey("Ledger")) {
 		t.Fatalf("ENG-7 shows after esc cleared the filter: %v", ids)
+	}
+}
+
+// The footer names d after v, by what the next d does: it hides or shows
+// Done in the Task view, and each done row in the Project view and the Repo
+// view (PROD-BOARD-005, PROD-BOARD-013, PROD-BOARD-043).
+func TestTheFooterNamesD(t *testing.T) {
+	m := newModel(&fakeClient{}, fixture())
+	for _, want := range []struct{ next, hide, show string }{
+		{"Project view", "hide Done", "show Done"}, {"Repo view", "hide done", "show done"}, {"Task view", "hide done", "show done"},
+	} {
+		if f := footerAt(m, 250); !strings.Contains(f, "v "+want.next+"   d "+want.hide+"   R refresh now") {
+			t.Fatalf("%s: footer %q, want d %s after v", m.view, f, want.hide)
+		}
+		m, _ = press(m, "d")
+		if f := footerAt(m, 250); !strings.Contains(f, "v "+want.next+"   d "+want.show+"   R refresh now") {
+			t.Fatalf("%s after d: footer %q, want d %s after v", m.view, f, want.show)
+		}
+		m, _ = press(m, "d", "v")
 	}
 }
 
