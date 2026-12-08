@@ -26,8 +26,9 @@ const (
 	// view and under each Repo line of the Repo view.
 	noProject = "No Project"
 	// noRepo is the Repo line of the Repo view above the rows with no Repo,
-	// adHoc the section of its ad hoc Tasks, and repoSep the part of a
-	// section key between the Repo and the Project (PROD-BOARD-039).
+	// adHoc the name of the section of the ad hoc Tasks under each Repo line,
+	// and repoSep the part of a section key between the Repo and the Project
+	// (PROD-BOARD-039).
 	noRepo  = "No Repo"
 	adHoc   = "Ad hoc"
 	repoSep = " › "
@@ -50,6 +51,11 @@ func headingName(id string) (string, bool) { return strings.CutPrefix(id, headin
 
 // repoKey is the selection key of the line of Repo r.
 func repoKey(r string) string { return repoPrefix + r }
+
+// adHocKey is the section of the ad hoc Tasks of Repo r in the Repo view. Its
+// Project part is empty, which no other section has, so a Project with the
+// name Ad hoc keeps a section of its own (PROD-BOARD-039).
+func adHocKey(r string) string { return r + repoSep }
 
 // repoName returns the Repo that a Repo line's selection key names.
 func repoName(id string) (string, bool) { return strings.CutPrefix(id, repoPrefix) }
@@ -191,10 +197,10 @@ type placement struct {
 }
 
 // name is the name that the heading of section s shows. A section under a
-// Repo line shows its Project only.
+// Repo line shows its Project only, or Ad hoc.
 func (p placement) name(s string) string {
 	if r := p.repo[s]; r != "" {
-		return strings.TrimPrefix(s, r+repoSep)
+		return cmp.Or(strings.TrimPrefix(s, r+repoSep), adHoc)
 	}
 	return s
 }
@@ -299,22 +305,22 @@ func (m Model) projectPlacement(tasks placement) placement {
 	return p
 }
 
-// repoPlacement puts each listed row that is not ad hoc in the section of its
-// Repo and its Project, under the line of its Repo, or of No Repo. The Repos
-// of repo_order come first in its order, the other Repos follow by name, and
-// No Repo comes after them. The sections of a Repo sort as in the Project
-// view. Each ad hoc row goes in Ad hoc, last (PROD-BOARD-039,
-// PROD-BOARD-040).
+// repoPlacement puts each listed row under the line of its Repo, or of No
+// Repo: an ad hoc row in the Ad hoc section of that Repo, and any other row in
+// the section of its Project there. The Repos of repo_order come first in its
+// order, the other Repos follow by name, and No Repo comes after them. The
+// sections of a Repo sort as in the Project view, and Ad hoc comes last
+// (PROD-BOARD-039, PROD-BOARD-040).
 func (m Model) repoPlacement(tasks placement) placement {
 	p := placement{rows: map[string][]string{}, at: map[string]string{}, repo: map[string]string{}, hidden: map[string][]string{}}
 	needs := map[string]int{}
 	for _, r := range m.listedRows(tasks) {
-		s := adHoc
+		repo := cmp.Or(r.repo, noRepo)
+		s := adHocKey(repo)
 		if !r.adHoc {
-			repo := cmp.Or(r.repo, noRepo)
 			s = repo + repoSep + cmp.Or(r.project, noProject)
-			p.repo[s] = repo
 		}
+		p.repo[s] = repo
 		p.put(s, r)
 		if r.w == wordNeedsYou {
 			needs[s]++
@@ -329,8 +335,8 @@ func (m Model) repoPlacement(tasks placement) placement {
 	}
 	p.order = slices.SortedFunc(maps.Keys(p.rows), func(a, b string) int {
 		ra, rb := p.repo[a], p.repo[b]
-		return cmp.Or(cmp.Compare(last(a == adHoc), last(b == adHoc)), cmp.Compare(last(ra == noRepo), last(rb == noRepo)),
-			cmp.Compare(rank(ra), rank(rb)), byName(ra, rb), byProject(p.name(a), p.name(b), needs[a], needs[b]))
+		return cmp.Or(cmp.Compare(last(ra == noRepo), last(rb == noRepo)), cmp.Compare(rank(ra), rank(rb)), byName(ra, rb),
+			cmp.Compare(last(a == adHocKey(ra)), last(b == adHocKey(rb))), byProject(p.name(a), p.name(b), needs[a], needs[b]))
 	})
 	return p
 }

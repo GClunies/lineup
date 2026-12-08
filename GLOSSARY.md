@@ -117,7 +117,7 @@ The view of the Board that has one group for each Project and a plain status wor
 _Avoid_: Tree view, project board
 
 **Repo view**:
-The view of the Board that shows each Repo, and under it one group for each Project with rows in that Repo. Each ad hoc Task shows in one Ad hoc group, last. `v` switches to it from the Project view, and from it to the Task view.
+The view of the Board that shows each Repo, and under it one group for each Project with rows in that Repo. Each ad hoc Task shows under its own Repo, in an Ad hoc group after No Project. `v` switches to it from the Project view, and from it to the Task view.
 _Avoid_: Repo board, by-Repo view
 
 **Archived**:

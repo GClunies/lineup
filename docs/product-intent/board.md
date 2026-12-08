@@ -152,11 +152,11 @@ On a Task row in Needs you, `shift+enter` runs the first choice that `lineup dec
 
 ## PROD-BOARD-039: The Repo view groups the Projects by Repo
 
-The Repo view shows each Repo on a line that the user can select, in the order of `repo_order` and then in alphabetical order. Under each Repo, each Project with rows there has one group with only those rows. So a Project with rows in 2 Repos shows under both. The groups, their order, the rows, and the status words are as in the Project view, and each row shows one level in from its heading. Rows with no Repo show under `No Repo`, after the Repos. Each ad hoc Task and its QA Task show in one `Ad hoc` group, last.
+The Repo view shows each Repo on a line that the user can select, in the order of `repo_order` and then in alphabetical order. Under each Repo, each Project with rows there has one group with only those rows, so a Project can show under 2 Repos. The groups, their order, rows, and status words are as in the Project view, and each row shows one level in from its heading. Rows with no Repo show under `No Repo`, after the Repos. Each ad hoc Task and its QA Task show in an `Ad hoc` group under the Task's Repo, after `No Project`.
 
 ## PROD-BOARD-040: The user sets the Repo order in the config
 
-`repo_order` in the `[board]` table lists Repos by the names that the Board shows, for example `repo_order = ["web", "data"]`. The Repo view shows the listed Repos first, in the order of the list. Each other Repo follows in alphabetical order, and then `No Repo` and `Ad hoc`. A listed Repo with no rows shows nothing. An absent or empty list gives the alphabetical order. A Repo that the list names twice gives the default layout and an error line that stays until the Board quits.
+`repo_order` in the `[board]` table lists Repos by the names that the Board shows, for example `repo_order = ["web", "data"]`. The Repo view shows the listed Repos first, in the order of the list. Each other Repo follows in alphabetical order, and then `No Repo`. A Repo with only ad hoc Tasks takes its place as any other Repo does. A listed Repo with no rows shows nothing. An absent or empty list gives the alphabetical order. A Repo that the list names twice gives the default layout and an error line that stays until the Board quits.
 
 ## PROD-BOARD-041: The user opens and closes a Repo for one run
 

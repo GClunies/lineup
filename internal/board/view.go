@@ -269,8 +269,14 @@ func (m Model) selection() (title, facts string) {
 		}
 		return count + " rows"
 	}
+	// On a heading under a Repo line, the strip names the Repo and the
+	// heading (PROD-BOARD-039).
 	if g, ok := headingName(m.sel); ok {
-		return g, rows(m.countText(g, len(m.place.rows[g])))
+		name := m.place.name(g)
+		if r := m.place.repo[g]; r != "" {
+			name = r + repoSep + name
+		}
+		return name, rows(m.countText(g, len(m.place.rows[g])))
 	}
 	// On a Repo line, the strip shows the Repo and its row count
 	// (PROD-BOARD-041).
@@ -687,9 +693,9 @@ func (m Model) rowLines(w, h int) []rowLine {
 	// Issue rows, as in Billing · 3/5 merged, and shows no count without them
 	// (PROD-BOARD-029). The count holds the done rows that d hides
 	// (PROD-BOARD-044). Any other heading counts the rows that show: a group
-	// of the Task view, No Project, and Ad hoc.
+	// of the Task view, No Project, and Ad hoc in a Repo.
 	tally := func(g string, n int) string {
-		if m.view == viewTask || m.place.name(g) == noProject || m.view == viewRepo && g == adHoc {
+		if m.view == viewTask || m.place.name(g) == noProject || m.view == viewRepo && g == adHocKey(m.place.repo[g]) {
 			return " " + m.countText(g, n)
 		}
 		merged, total := 0, 0
