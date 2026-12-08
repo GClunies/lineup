@@ -4,7 +4,7 @@ This document states the current intended experience for what the Board shows an
 
 ## PROD-BOARD-001: The Board is one view of the user's build Tasks and Issues
 
-The Board is one pane at the top of the `my-lineup` tab. It lists the user's build Tasks, QA Tasks, and Leads, the user's own Issues that have no Task, and the unassigned Issues of the user's teams. So the user sees all of their own work on one Board, from a captured idea to a merged PR. The Board lists no review Task. It has two views, the Task view and the Project view, and the header names the view that shows. `1`, `2`, and `3` do nothing.
+The Board is one pane at the top of the `my-lineup` tab. It lists the user's build Tasks, QA Tasks, and Leads, the user's own Issues that have no Task, and the unassigned Issues of the user's teams. So the user sees all of their own work on one Board, from a captured idea to a merged PR. The Board lists no review Task. It has three views, the Task view, the Project view, and the Repo view, and the header names the view that shows. `1`, `2`, and `3` do nothing.
 
 ## PROD-BOARD-002: The groups and their default order
 
@@ -110,9 +110,9 @@ Each toast from the Board names lineup once. Its banner shows the `my-lineup` se
 
 The status word of a Follow-up row is its Tracker state in lowercase, but a word in all capitals stays as it is. If the word is wider than 12 cells, it drops one lead of `waiting for`, `ready for`, or `in`. If it is still wider, it ends with `…` at 12 cells. For example, `Waiting for Code Review` shows `code review`, and `Waiting for QA` shows `QA`. The strip shows the full Tracker state in place of the note.
 
-## PROD-BOARD-028: `v` switches between the Task view and the Project view
+## PROD-BOARD-028: `v` shows the next view
 
-`v` switches the Board between the Task view and the Project view, on every row. The Board keeps the view across restarts, until the user presses `v` again. The keys of each row, the strip, and the filter work the same in both views.
+`v` shows the next view, on every row, in the order Task view, Project view, Repo view, and then the Task view again. The Board keeps the view across restarts, until the user presses `v` again. The keys of each row, the strip, and the filter work the same in each view.
 
 ## PROD-BOARD-029: The Project view groups the rows by Project
 
@@ -149,3 +149,7 @@ On a Task row in Needs you, `shift+enter` runs the first choice that `lineup dec
 ## PROD-BOARD-038: The preview floats over the tab
 
 `p` on a Task row with a live Worker opens one Rex floating layer over the top of the `my-lineup` tab. The layer shows the Worker's live screen under a line that names the Task. `p` or `esc` closes it. While it is open, a move to another Task row shows that row's Worker in the same layer. On a row with no live Worker, `p` opens no layer, and the Board says why. The layer closes when the Board quits.
+
+## PROD-BOARD-039: The Repo view groups the Projects by Repo
+
+The Repo view shows each Repo, in alphabetical order, on a line of its own. Under each Repo, it has one group for each Project with rows in that Repo, and the group holds only the rows of that Repo. So a Project with rows in 2 Repos shows under each of the 2 Repos. The groups, their order in a Repo, the rows, and the status words are as in the Project view. Rows with no Repo show under `No Repo`, after the Repos. Each ad hoc Task and its QA Task show in one `Ad hoc` group, last.
