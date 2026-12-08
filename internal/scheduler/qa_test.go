@@ -85,8 +85,8 @@ func (h *harness) qaSpecs() []WorkerSpec {
 }
 
 // The view of an ad hoc build Task and of its QA Task says ad hoc, so that
-// the Board puts both in Ad hoc. A Task of an Issue, its QA Task, a Lead, and
-// a review Task are not ad hoc (PROD-BOARD-039).
+// the Board puts both in the Ad hoc group of their Repo. A Task of an Issue,
+// its QA Task, a Lead, and a review Task are not ad hoc (PROD-BOARD-039).
 func TestAnAdHocTaskAndItsQATaskAreAdHoc(t *testing.T) {
 	h, _ := newQA(t, qaConfig{})
 	h.checking()

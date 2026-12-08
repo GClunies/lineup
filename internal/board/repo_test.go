@@ -83,9 +83,9 @@ func outline(m Model) []string {
 // after them. Each Repo line counts the rows under it. Under each Repo, each
 // Project with rows in that Repo has its own group, with only those rows, so
 // Billing shows under data, web, and No Repo. The groups of a Repo sort as in
-// the Project view. The ad hoc Tasks and their QA Task show in Ad hoc, last,
-// so snowcap, which holds only an ad hoc Task, has no line (PROD-BOARD-039,
-// PROD-BOARD-041).
+// the Project view. Each ad hoc Task and its QA Task show in the Ad hoc group
+// of their Repo, last in that Repo, so snowcap, which holds only an ad hoc
+// Task, has its own line (PROD-BOARD-039, PROD-BOARD-041).
 func TestTheRepoViewGroupsTheProjectsByRepo(t *testing.T) {
 	m := repoBoard(t)
 	if h := ansi.Strip(m.header()); !strings.HasPrefix(h, " lineup   Repo view  ") {
@@ -103,17 +103,19 @@ func TestTheRepoViewGroupsTheProjectsByRepo(t *testing.T) {
 
 // repoOutline is the outline of repoBoard (PROD-BOARD-039).
 var repoOutline = []string{
-	" data 4",
+	" data 6",
 	"   Billing · 0/2 merged", "ENG-2", "ENG-1",
 	"   audit · 0/1 merged", "AUD-2",
 	"   No Project 1", "ENG-9",
+	"   Ad hoc 2", "AH-86", "QA-AH-86",
+	" snowcap 1",
+	"   Ad hoc 1", "AH-87",
 	" web 3",
 	"   Billing · 0/1 merged", "WEB-1",
 	"   No Project 2", "LOCAL-1", "WEB-2",
 	" No Repo 2",
 	"   Billing · 0/1 merged", "ENG-4",
 	"   No Project 1", "LOCAL-2",
-	" Ad hoc 3", "AH-86", "AH-87", "QA-AH-86",
 }
 
 // A Linear Issue row that takes the Repo of its Project shows under the line
@@ -121,18 +123,13 @@ var repoOutline = []string{
 // (PROD-BOARD-043).
 func TestARowWithTheRepoOfItsProjectShowsUnderThatRepo(t *testing.T) {
 	m := feed(repoBoard(t), mineRoutesMsg{routes: RepoRoutes{Projects: map[string]string{"p-Billing": "acme/data"}}})
-	want := []string{
-		" data 5",
+	want := slices.Concat([]string{
+		" data 7",
 		"   Billing · 0/3 merged", "ENG-2", "ENG-1", "ENG-4",
-		"   audit · 0/1 merged", "AUD-2",
-		"   No Project 1", "ENG-9",
-		" web 3",
-		"   Billing · 0/1 merged", "WEB-1",
-		"   No Project 2", "LOCAL-1", "WEB-2",
+	}, repoOutline[4:20], []string{
 		" No Repo 1",
 		"   No Project 1", "LOCAL-2",
-		" Ad hoc 3", "AH-86", "AH-87", "QA-AH-86",
-	}
+	})
 	if got := outline(m); !slices.Equal(got, want) {
 		t.Fatalf("the Repo view shows\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
@@ -144,10 +141,10 @@ func TestARowWithTheRepoOfItsProjectShowsUnderThatRepo(t *testing.T) {
 // the Repo and the Project (PROD-BOARD-013, PROD-BOARD-039, PROD-BOARD-041).
 func TestJStopsOnTheRepoLine(t *testing.T) {
 	m := repoBoard(t)
-	m.sel = "ENG-9"
+	m.sel = "AH-87"
 	m, _ = press(m, "j")
 	if m.sel != repoKey("web") {
-		t.Fatalf("j from ENG-9 selects %q, want the line of web", m.sel)
+		t.Fatalf("j from AH-87 selects %q, want the line of web", m.sel)
 	}
 	if f := footerAt(m, 120); !strings.Contains(f, "\n web\n 3 rows\n enter close   j/k move") {
 		t.Fatalf("the strip on the Repo line:\n%s", f)
@@ -172,7 +169,7 @@ func TestJStopsOnTheRepoLine(t *testing.T) {
 	if got := rowsOf(m, "data › Billing"); !slices.Equal(got, []string{"ENG-2", "ENG-1"}) {
 		t.Fatalf("closing Billing in web changed Billing in data to %v", got)
 	}
-	if m, _ = press(m, "G"); m.sel != "QA-AH-86" {
+	if m, _ = press(m, "G"); m.sel != "LOCAL-2" {
 		t.Fatalf("G selects %q, want the last row", m.sel)
 	}
 	if m, _ = press(m, "g"); m.sel != repoKey("data") {
@@ -193,16 +190,16 @@ func TestEnterOnARepoLineClosesAndOpensTheRepo(t *testing.T) {
 		t.Fatalf("k from the heading of Billing in data selects %q, want the line of data", m.sel)
 	}
 	m, _ = press(m, "enter")
-	closed := append([]string{"▸data 4 …"}, repoOutline[8:]...)
+	closed := append([]string{"▸data 6 …"}, repoOutline[11:]...)
 	if got := outline(m); !slices.Equal(got, closed) {
 		t.Fatalf("enter on the line of data shows\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(closed, "\n"))
 	}
-	if f := footerAt(m, 120); !strings.Contains(f, "\n data\n 4 rows\n enter open   j/k move") {
+	if f := footerAt(m, 120); !strings.Contains(f, "\n data\n 6 rows\n enter open   j/k move") {
 		t.Fatalf("the strip on the closed Repo line:\n%s", f)
 	}
 	t.Logf("the Repo view with data closed:\n%s", screen(m))
 	m, _ = press(m, "enter")
-	open := append([]string{"▸data 4", "   Billing · 0/2 merged …"}, repoOutline[4:]...)
+	open := append([]string{"▸data 6", "   Billing · 0/2 merged …"}, repoOutline[4:]...)
 	if got := outline(m); !slices.Equal(got, open) {
 		t.Fatalf("a second enter shows\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(open, "\n"))
 	}
@@ -229,18 +226,19 @@ func withDoneRepos(m Model) Model {
 func TestDHidesEachDoneRowInTheRepoView(t *testing.T) {
 	m := withDoneRepos(repoBoard(t))
 	all := slices.Concat([]string{
-		" data 5", "   Billing · 1/3 merged", "ENG-2", "ENG-1", "ENG-3", "   audit · 0/1 merged", "AUD-2", "   No Project 1", "ENG-9",
+		" data 7", "   Billing · 1/3 merged", "ENG-2", "ENG-1", "ENG-3",
+	}, repoOutline[4:11], []string{
 		" ops 1", "   No Project 1", "OPS-1",
-		" web 3", "   Billing · 0/1 merged", "WEB-1", "   No Project 2", "LOCAL-1", "WEB-2",
-	}, repoOutline[14:])
+	}, repoOutline[11:])
 	if got := outline(m); !slices.Equal(got, all) {
 		t.Fatalf("before d the Repo view shows\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(all, "\n"))
 	}
 	m, _ = press(m, "d")
 	hidden := slices.Concat([]string{
-		" data 4", "   Billing · 1/3 merged", "ENG-2", "ENG-1", "   audit · 0/1 merged", "AUD-2", "   No Project 1", "ENG-9",
+		" data 6", "   Billing · 1/3 merged", "ENG-2", "ENG-1",
+	}, repoOutline[4:14], []string{
 		" web 2", "   Billing · 0/1 merged", "WEB-1", "   No Project 1", "LOCAL-1",
-	}, repoOutline[14:])
+	}, repoOutline[20:])
 	if got := outline(m); !slices.Equal(got, hidden) {
 		t.Fatalf("after d the Repo view shows\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(hidden, "\n"))
 	}
@@ -304,7 +302,7 @@ func TestAClosedRepoMovesTheSelectionToItsLine(t *testing.T) {
 	m, _ = press(m, "enter", "v")
 	m.sel = "ENG-1"
 	m, _ = press(m, "v", "v")
-	if m.sel != repoKey("data") || !shows(m, "▸data 4 …") {
+	if m.sel != repoKey("data") || !shows(m, "▸data 6 …") {
 		t.Fatalf("the selection is %q, want the line of the closed data:\n%s", m.sel, screen(m))
 	}
 }
@@ -324,13 +322,66 @@ func TestTheFilterOpensEveryRepoWithAMatch(t *testing.T) {
 	}
 }
 
-// repo_order puts web before data. A listed Repo with no rows shows nothing,
-// and No Repo and Ad hoc stay last (PROD-BOARD-040).
+// repo_order puts web before data, and snowcap, whose only row is an ad hoc
+// Task, before data too. A listed Repo with no rows shows nothing, and No Repo
+// stays last (PROD-BOARD-040).
 func TestRepoOrderPutsTheListedReposFirst(t *testing.T) {
-	m := repoBoard(t, "gone", "web")
-	want := slices.Concat(repoOutline[8:14], repoOutline[:8], repoOutline[14:])
+	for _, c := range []struct {
+		order []string
+		want  []string
+	}{
+		{[]string{"gone", "web"}, slices.Concat(repoOutline[14:20], repoOutline[:14], repoOutline[20:])},
+		{[]string{"snowcap"}, slices.Concat(repoOutline[11:14], repoOutline[:11], repoOutline[14:])},
+	} {
+		if got := outline(repoBoard(t, c.order...)); !slices.Equal(got, c.want) {
+			t.Errorf("repo_order %v shows\n%s\nwant\n%s", c.order, strings.Join(got, "\n"), strings.Join(c.want, "\n"))
+		}
+	}
+}
+
+// An ad hoc Task with no Repo shows under No Repo, in its Ad hoc group, last
+// (PROD-BOARD-039).
+func TestAnAdHocTaskWithNoRepoShowsUnderNoRepo(t *testing.T) {
+	m := repoBoard(t)
+	v := m.board
+	loose := tv("AH-88", lifecycle.Working, "", "Try the idea", "", time.Hour)
+	loose.AdHoc = true
+	v.Tasks = append(slices.Clone(v.Tasks), loose)
+	m = feed(m, boardMsg(v))
+	want := slices.Concat(repoOutline[:20], []string{" No Repo 3"}, repoOutline[21:], []string{"   Ad hoc 1", "AH-88"})
 	if got := outline(m); !slices.Equal(got, want) {
-		t.Fatalf("repo_order web shows\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+		t.Fatalf("the Repo view shows\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+}
+
+// enter on the Ad hoc heading of a Repo closes and opens that group only, as
+// on any heading, and the strip names the Repo and Ad hoc. When the closed
+// group hides the selected row, the selection goes to its heading. Here the
+// user closes Ad hoc in data, selects AH-86 in the Task view, and comes back
+// (PROD-BOARD-005, PROD-BOARD-039).
+func TestEnterOnAnAdHocHeadingClosesAndOpensIt(t *testing.T) {
+	m := repoBoard(t)
+	m.sel = "ENG-9"
+	m, _ = press(m, "j")
+	if f := footerAt(m, 120); !strings.Contains(f, "\n data › Ad hoc\n 2 rows\n enter close   j/k move") {
+		t.Fatalf("j from ENG-9 selects %q, want the Ad hoc heading of data with its strip:\n%s", m.sel, f)
+	}
+	head := m.sel
+	m, _ = press(m, "enter")
+	closed := slices.Concat(repoOutline[:8], []string{"▸  Ad hoc 2 …"}, repoOutline[11:])
+	if got := outline(m); !slices.Equal(got, closed) {
+		t.Fatalf("enter on the Ad hoc heading of data shows\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(closed, "\n"))
+	}
+	m, _ = press(m, "v")
+	m.sel = "AH-86"
+	m, _ = press(m, "v", "v")
+	if m.sel != head || !shows(m, "▸  Ad hoc 2 …") {
+		t.Fatalf("the selection is %q, want the heading of the closed Ad hoc in data:\n%s", m.sel, screen(m))
+	}
+	m, _ = press(m, "enter")
+	open := slices.Concat(repoOutline[:8], []string{"▸  Ad hoc 2"}, repoOutline[9:])
+	if got := outline(m); !slices.Equal(got, open) {
+		t.Fatalf("a second enter shows\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(open, "\n"))
 	}
 }
 
@@ -371,27 +422,28 @@ func TestNInTheRepoViewOpensTheGroupAndTheRepoOfTheNewRow(t *testing.T) {
 }
 
 // For any rows and any repo_order, the Repo view lists the rows that the
-// Project view lists, each once. A row that is not ad hoc shows under the
-// line of its Repo, or of No Repo, and an ad hoc row shows in Ad hoc. The
-// Repos show once each: the Repos of repo_order in its order, then the other
-// Repos in alphabetical order, then No Repo, and Ad hoc comes last
+// Project view lists, each once. Each row shows under the line of its Repo,
+// or of No Repo. An ad hoc row shows in the Ad hoc group of that Repo, which
+// is the last group of the Repo, and no other row does, also of a Project
+// named Ad hoc. The Repos show once each: the Repos of repo_order in its
+// order, then the other Repos in alphabetical order, then No Repo
 // (PROD-BOARD-039, PROD-BOARD-040).
 func TestTheRepoViewListsTheRowsOfTheProjectView(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
 		stages := []lifecycle.Stage{lifecycle.Working, lifecycle.CIRunning, lifecycle.ReadyToLand, lifecycle.Done, lifecycle.QAWaiting, lifecycle.Shaping}
 		projects := []string{"", "Billing", "billing", "No Project", "Ad hoc"}
 		repos := []string{"", "data", "Data", "web"}
-		want := map[string]string{} // the Repo that each row shows under, or Ad hoc
+		want := map[string]string{} // the Repo that each row shows under
+		adHocRows := map[string]bool{}
 		var tasks []scheduler.TaskView
 		var lin []linear.Issue
 		for i := range rapid.IntRange(0, 10).Draw(t, "tasks") {
 			task := tv(fmt.Sprintf("ENG-%d", i), rapid.SampledFrom(stages).Draw(t, "stage"), rapid.SampledFrom(repos).Draw(t, "Task repo"), "t", "", 0)
 			task.Kind = rapid.SampledFrom([]lifecycle.Kind{lifecycle.KindBuild, lifecycle.KindQA, lifecycle.KindLead, lifecycle.KindReview}).Draw(t, "kind")
 			task.AdHoc = (task.Kind == lifecycle.KindBuild || task.Kind == lifecycle.KindQA) && rapid.Bool().Draw(t, "ad hoc")
-			want[task.ID] = cmp.Or(task.Repo, "No Repo")
+			want[task.ID], adHocRows[task.ID] = cmp.Or(task.Repo, "No Repo"), task.AdHoc
 			switch p := rapid.SampledFrom(projects).Draw(t, "Task project"); {
 			case task.AdHoc:
-				want[task.ID] = "Ad hoc"
 			case task.Kind == lifecycle.KindLead:
 				task.Project = p
 			case p != "":
@@ -442,26 +494,24 @@ func TestTheRepoViewListsTheRowsOfTheProjectView(t *testing.T) {
 		if len(inRepos) == 0 {
 			return
 		}
-		var repoLines, headings []string
-		under := ""
+		var repoLines []string
+		under, inAdHoc := "", false
 		for _, l := range m.rowLines(m.width, m.bodyHeight()) {
 			g, heading := headingName(l.id)
 			r, repo := repoName(l.id)
 			switch {
+			case heading && inAdHoc:
+				t.Fatalf("the group %q shows after Ad hoc in %s:\n%s", g, under, screen(m))
 			case heading:
-				headings = append(headings, g)
-				if g == adHoc {
-					under = "Ad hoc"
-				}
+				inAdHoc = g == adHocKey(under)
 			case repo:
-				under = r
+				under, inAdHoc = r, false
 				repoLines = append(repoLines, r)
 			case under != want[l.id]:
 				t.Fatalf("%s shows under %q, want %q:\n%s", l.id, under, want[l.id], screen(m))
+			case inAdHoc != adHocRows[l.id]:
+				t.Fatalf("%s shows in Ad hoc: %v, want %v:\n%s", l.id, inAdHoc, adHocRows[l.id], screen(m))
 			}
-		}
-		if i := slices.Index(headings, adHoc); i >= 0 && i != len(headings)-1 {
-			t.Fatalf("Ad hoc is not the last group in %v", headings)
 		}
 		named := slices.DeleteFunc(slices.Clone(repoLines), func(r string) bool { return r == "No Repo" })
 		if i := slices.Index(repoLines, "No Repo"); i >= 0 && i != len(repoLines)-1 {
@@ -511,8 +561,8 @@ func fieldsOf(l string) (cells []int, texts []string) {
 // In the Repo view, each row shows one level in from the heading of its
 // group: its ID starts 2 cells right of the heading's name. The marker ▸ of
 // the selected row shows in the column of the name, and the mark ✓ in the
-// next cell. A heading under a Repo line keeps its name in cell 3, and Ad
-// hoc, which has no Repo line, keeps its name in cell 1 (PROD-BOARD-039).
+// next cell. Each heading is under a Repo line and keeps its name in cell 3
+// (PROD-BOARD-039).
 func TestEachRowShowsOneLevelInFromItsHeading(t *testing.T) {
 	m := repoBoard(t)
 	m.sel = "LOCAL-1"
@@ -524,13 +574,8 @@ func TestEachRowShowsOneLevelInFromItsHeading(t *testing.T) {
 		case l.repo:
 			head = -1
 		case l.heading:
-			head = textCell(l.text)
-			want := 3
-			if g, _ := headingName(l.id); g == adHoc {
-				want = 1
-			}
-			if head != want {
-				t.Errorf("the heading %q shows its name in cell %d, want %d", l.text, head, want)
+			if head = textCell(l.text); head != 3 {
+				t.Errorf("the heading %q shows its name in cell %d, want 3", l.text, head)
 			}
 		case l.id != "":
 			rows++
