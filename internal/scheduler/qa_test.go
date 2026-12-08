@@ -84,6 +84,31 @@ func (h *harness) qaSpecs() []WorkerSpec {
 	return slices.DeleteFunc(slices.Clone(h.hn.specs), func(w WorkerSpec) bool { return w.Kind != lifecycle.KindQA })
 }
 
+// The view of an ad hoc build Task and of its QA Task says ad hoc, so that
+// the Board puts both in Ad hoc. A Task of an Issue, its QA Task, a Lead, and
+// a review Task are not ad hoc (PROD-BOARD-039).
+func TestAnAdHocTaskAndItsQATaskAreAdHoc(t *testing.T) {
+	h, _ := newQA(t, qaConfig{})
+	h.checking()
+	h.do(Request{Op: "add", Repo: "data", Text: "Fix the docs"})
+	h.rex.exits(h.waitTab("wt lineup/ah-1-fix-the-docs"), 0)
+	eventually(t, "AH-1 live", func() bool { return h.task("AH-1").Live })
+	h.merge(PRKey{Repo: "acme/data", Branch: "lineup/ah-1-fix-the-docs"}, 43)
+	eventually(t, "QA-AH-1 on the Board", func() bool {
+		return slices.Contains(boardIDs(h.do(Request{Op: "ls"}).(BoardView)), "QA-AH-1")
+	})
+	for id, want := range map[string]bool{"AH-1": true, "QA-AH-1": true, "ENG-1": false, "QA-ENG-1": false} {
+		if got := h.task(id).AdHoc; got != want {
+			t.Errorf("%s ad hoc %v, want %v", id, got, want)
+		}
+	}
+	for _, k := range []lifecycle.Kind{lifecycle.KindLead, lifecycle.KindReview} {
+		if (&Record{Task: lifecycle.Task{ID: "X-1", Kind: k}}).view().AdHoc {
+			t.Errorf("a %v with no Issue is ad hoc", k)
+		}
+	}
+}
+
 // A Repo with QA off ends the work at the merge (PROD-QA-001).
 func TestWithQAOffAMergeAddsNoQATask(t *testing.T) {
 	h := newHarness(t, filepath.Join(t.TempDir(), "state.db"), nil)
