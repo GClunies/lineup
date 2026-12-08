@@ -1,0 +1,26 @@
+docs/product-intent/board.md
+  s_c7a35a34a75c9e::t_3741a217b8545f 168-171
+docs/product-intent/issues.md
+  s_c7a35a34a75c9e::t_7f7e01288f9fb9 7
+docs/product-intent/repos.md
+  s_c7a35a34a75c9e::t_aacf7eea8a27f1 56-59
+  s_c7a35a34a75c9e::t_ac583ae38264c1 51
+  s_c7a35a34a75c9e::t_f54e327fd36910 49
+  s_c7a35a34a75c9e::t_e524b96615f2e6 39
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "eab0dcbd992cee794b57098a32ca00379eaa25cb",
+  "prompts": {},
+  "sessions": {
+    "s_c7a35a34a75c9e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6be820e6-7cb7-4f10-9e33-a74127182e8d",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
