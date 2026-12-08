@@ -1,0 +1,19 @@
+internal/board/project_test.go
+  s_dce4d32ba63bbc::t_f12583725db870 268-327
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "efe56523e85a43c15caadf868c697863da5995cc",
+  "prompts": {},
+  "sessions": {
+    "s_dce4d32ba63bbc": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "cd5e43a4-69ac-48cd-8ea9-f46cd8646830",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
