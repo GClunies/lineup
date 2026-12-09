@@ -412,20 +412,8 @@ func repoTableKey(header string) string {
 
 // trailingComment is the comment at the end of a line, from its #, or "".
 func trailingComment(line string) string {
-	var quote byte
-	for i := 0; i < len(line); i++ {
-		switch {
-		case quote != 0:
-			if quote == '"' && line[i] == '\\' {
-				i++
-			} else if line[i] == quote {
-				quote = 0
-			}
-		case line[i] == '"' || line[i] == '\'':
-			quote = line[i]
-		case line[i] == '#':
-			return line[i:]
-		}
+	if i := indexUnquoted(line, '#'); i >= 0 {
+		return line[i:]
 	}
 	return ""
 }
@@ -668,29 +656,24 @@ func splitHeader(line string) (name, after string, array, ok bool) {
 	if strings.HasPrefix(s, "[[") {
 		open, array = 2, true
 	}
-	var quote byte
-	for i := open; i < len(s); i++ {
-		switch {
-		case quote != 0:
-			if quote == '"' && s[i] == '\\' {
-				i++
-			} else if s[i] == quote {
-				quote = 0
-			}
-		case s[i] == '"' || s[i] == '\'':
-			quote = s[i]
-		case s[i] == ']':
-			if array && !strings.HasPrefix(s[i:], "]]") {
-				return "", "", false, false
-			}
-			return s[open:i], s[i+open:], array, true
-		}
+	end := indexUnquoted(s[min(open, len(s)):], ']') + open
+	if end < open || array && !strings.HasPrefix(s[end:], "]]") {
+		return "", "", false, false
 	}
-	return "", "", false, false
+	return s[open:end], s[end+open:], array, true
 }
 
 // valueStart is the index just after the = of a key line, or -1.
 func valueStart(line string) int {
+	if i := indexUnquoted(line, '='); i >= 0 {
+		return i + 1
+	}
+	return -1
+}
+
+// indexUnquoted is the index of the first c in line outside a TOML string,
+// or -1.
+func indexUnquoted(line string, c byte) int {
 	var quote byte
 	for i := 0; i < len(line); i++ {
 		switch {
@@ -702,8 +685,8 @@ func valueStart(line string) int {
 			}
 		case line[i] == '"' || line[i] == '\'':
 			quote = line[i]
-		case line[i] == '=':
-			return i + 1
+		case line[i] == c:
+			return i
 		}
 	}
 	return -1
@@ -829,11 +812,7 @@ func rewrite(items []item, repos []oldRepo, roots []string) (string, error) {
 	}
 
 	if len(roots) > 0 {
-		quoted := make([]string, len(roots))
-		for i, r := range roots {
-			quoted[i] = strconv.Quote(r)
-		}
-		rootComments = append(rootComments, "roots = ["+strings.Join(quoted, ", ")+"]")
+		rootComments = append(rootComments, "roots = "+listText(roots))
 	}
 	if rootComments != nil {
 		if rootsAt < 0 {

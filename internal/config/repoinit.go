@@ -45,15 +45,13 @@ func tomlInt(s string) (string, error) {
 
 // tomlList takes items with commas between them, as in teams=PD,ENG.
 func tomlList(s string) (string, error) {
-	var items []string
-	for _, it := range strings.Split(s, ",") {
-		it = strings.TrimSpace(it)
-		if it == "" {
+	items := strings.Split(s, ",")
+	for i := range items {
+		if items[i] = strings.TrimSpace(items[i]); items[i] == "" {
 			return "", fmt.Errorf("%q has an empty item", s)
 		}
-		items = append(items, strconv.Quote(it))
 	}
-	return "[" + strings.Join(items, ", ") + "]", nil
+	return listText(items), nil
 }
 
 // parseSetup reads the key=value arguments into one TOML value for each
