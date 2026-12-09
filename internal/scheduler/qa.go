@@ -260,15 +260,12 @@ func (s *Scheduler) fileFix(ctx context.Context, id string) (string, error) {
 	}
 	defer s.call(func() { delete(s.fixing, r.ID) })
 	key, _ := s.d.Config.RepoTracker(r.Repo)
-	is, err := s.d.Tracker.CreateFix(ctx, r.Issue, key, fixTitle(r), fixBody(r))
+	title := "Fix QA of " + strings.TrimPrefix(r.ID, qaPrefix) + ": " + r.Title
+	is, err := s.d.Tracker.CreateFix(ctx, r.Issue, key, title, fixBody(r))
 	if err != nil {
 		return "", fmt.Errorf("file the fix Issue: %w", err)
 	}
 	return is.Identifier, s.signal(r.ID, lifecycle.QAFixFiled{Issue: is.Identifier})
-}
-
-func fixTitle(r Record) string {
-	return "Fix QA of " + strings.TrimPrefix(r.ID, qaPrefix) + ": " + r.Title
 }
 
 // fixBody holds the findings and the links to the Issue, the PR, and the

@@ -123,12 +123,8 @@ func (s *Scheduler) restore(ctx context.Context, id string, focus bool) (OpenRes
 			}
 		}
 	}
-	return s.opened(res, id), nil
-}
-
-func (s *Scheduler) opened(res OpenResult, id string) OpenResult {
 	if r, ok := s.snapshot(id); ok {
 		res.TaskView = r.view()
 	}
-	return res
+	return res, nil
 }

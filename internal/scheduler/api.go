@@ -341,12 +341,8 @@ func (s *Scheduler) find(id string) (*Record, bool) {
 // workerAt is the Task whose Worker block is block, else the newest Task
 // whose worktree holds dir, or nil. Only the loop calls it.
 func (s *Scheduler) workerAt(block, dir string) *Record {
-	if block != "" {
-		for _, r := range s.recs {
-			if r.BlockID == block {
-				return r
-			}
-		}
+	if r := s.byBlock(block); r != nil {
+		return r
 	}
 	dir = filepath.Clean(dir)
 	var found *Record

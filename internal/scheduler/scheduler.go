@@ -380,13 +380,10 @@ func (s *Scheduler) enqueue(id string, f func(context.Context)) {
 }
 
 // snapshot returns a copy of the Record for a lane to read.
-func (s *Scheduler) snapshot(id string) (Record, bool) {
-	var r Record
-	var ok bool
+func (s *Scheduler) snapshot(id string) (r Record, ok bool) {
 	s.call(func() {
-		var p *Record
-		if p, ok = s.recs[id]; ok {
-			r = *p
+		if p, found := s.recs[id]; found {
+			r, ok = *p, true
 		}
 	})
 	return r, ok
@@ -679,8 +676,11 @@ func (s *Scheduler) removeSession(ctx context.Context, r Record) {
 }
 
 func (s *Scheduler) byBlock(block string) *Record {
+	if block == "" {
+		return nil
+	}
 	for _, r := range s.recs {
-		if r.BlockID == block && block != "" {
+		if r.BlockID == block {
 			return r
 		}
 	}
@@ -822,10 +822,6 @@ func (s *Scheduler) forgetTab(r *Record) {
 	if window == "" {
 		return
 	}
-	s.closeLater(id, session, window)
-}
-
-func (s *Scheduler) closeLater(id, session, window string) {
 	s.enqueue(id, func(ctx context.Context) {
 		if err := s.d.Rex.CloseWindow(ctx, session, window); err != nil {
 			s.d.Log.Warn("close tab", "task", id, "err", err)
