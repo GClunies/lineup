@@ -5,12 +5,14 @@ package linear
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -464,31 +466,10 @@ func (c *Client) TeamStates(ctx context.Context, teamID string) ([]State, error)
 		return nil, err
 	}
 	states := res.Team.States.Nodes
-	sort.SliceStable(states, func(i, j int) bool {
-		if a, b := lifecycleRank(states[i].Type), lifecycleRank(states[j].Type); a != b {
-			return a < b
-		}
-		return states[i].Position < states[j].Position
+	slices.SortStableFunc(states, func(a, b State) int {
+		return cmp.Or(rankOf(stateRank, a.Type)-rankOf(stateRank, b.Type), cmp.Compare(a.Position, b.Position))
 	})
 	return states, nil
-}
-
-func lifecycleRank(t string) int {
-	switch t {
-	case "triage":
-		return 0
-	case "backlog":
-		return 1
-	case "unstarted":
-		return 2
-	case "started":
-		return 3
-	case "completed":
-		return 4
-	case "canceled":
-		return 5
-	}
-	return 6
 }
 
 // ViewerID is the signed-in user's ID.
