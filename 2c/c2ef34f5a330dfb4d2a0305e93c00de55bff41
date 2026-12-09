@@ -1,0 +1,26 @@
+internal/rex/events_test.go
+  s_6f800cfffa8178::t_6a4253e099d723 21,24,27
+internal/rex/client_test.go
+  s_6f800cfffa8178::t_7738f90202191c 228-236
+internal/rex/events.go
+  s_6f800cfffa8178::t_bc269674711588 76-78,82
+internal/rex/client.go
+  s_6f800cfffa8178::t_3a0144fe474695 398,403
+  s_6f800cfffa8178::t_18c97faad5e9ee 38-42
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "2cc2ef34f5a330dfb4d2a0305e93c00de55bff41",
+  "prompts": {},
+  "sessions": {
+    "s_6f800cfffa8178": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b7cd6050-fc93-4016-a9bb-c404748eeceb",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
