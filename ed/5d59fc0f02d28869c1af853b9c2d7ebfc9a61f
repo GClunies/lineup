@@ -1,0 +1,25 @@
+internal/worktree/evict_test.go
+  s_4166a0a1f7b04c::t_7a3910d351e53a 1-161
+internal/worktree/worktree.go
+  s_4166a0a1f7b04c::t_f933b6d8de0265 138-140,143,145-158
+internal/worktree/evict.go
+  s_4166a0a1f7b04c::t_6b398c3805996b 1-69,73-78,80-115
+  s_4166a0a1f7b04c::t_541be82dd4f3a8 70-72
+  s_4166a0a1f7b04c::t_b6ea4cd0cf8cc4 79
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "ed5d59fc0f02d28869c1af853b9c2d7ebfc9a61f",
+  "prompts": {},
+  "sessions": {
+    "s_4166a0a1f7b04c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1c3137f7-ae36-4cbf-b05b-d14123c6cb90",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
