@@ -1,0 +1,59 @@
+internal/scheduler/ports.go
+  s_6f800cfffa8178::t_1cf9ad7a756c03 167
+  s_6f800cfffa8178::t_c1118119185d87 57
+  s_6f800cfffa8178::t_2afdd6b7f229c1 473,475-476
+  s_6f800cfffa8178::t_92b8197ba04794 92
+  s_6f800cfffa8178::t_efe36733e94e33 439
+  s_6f800cfffa8178::t_b26a663e799259 171-172
+  s_6f800cfffa8178::t_43fb3220eb2871 21
+  s_6f800cfffa8178::t_e6867d17b731fb 69
+  s_6f800cfffa8178::t_7825023f642f03 278-279
+  s_6f800cfffa8178::t_96af538cc6bebd 39-40,42-43
+  s_6f800cfffa8178::t_3a4953c69f9c04 347
+  s_6f800cfffa8178::t_ccbef1d833010a 403
+  s_6f800cfffa8178::t_02dc5a5f4d74a2 140,142-143
+  s_6f800cfffa8178::t_ac5d0ff682ee55 24-25
+  s_6f800cfffa8178::t_c25ccae0572f0d 151
+  s_6f800cfffa8178::t_3e932b467468b2 85-86,88
+internal/scheduler/queue.go
+  s_6f800cfffa8178::t_9c4feaaa5ee167 164-165
+internal/scheduler/scheduler.go
+  s_6f800cfffa8178::t_dec4ecb5f6ea72 59,62,64-66
+  s_6f800cfffa8178::t_8f0ef247877209 127-129
+  s_6f800cfffa8178::t_7049d66e638ecc 69-70
+  s_6f800cfffa8178::t_413249a0eb96a3 27
+  s_6f800cfffa8178::t_f273f65f7c13e4 78-79
+internal/scheduler/client.go
+  s_6f800cfffa8178::t_4689e38fa677ba 22-25
+internal/scheduler/qa.go
+  s_6f800cfffa8178::t_1bf5c749472468 243-244
+internal/scheduler/record.go
+  s_6f800cfffa8178::t_9597e96f3c5647 20,22-24
+  s_6f800cfffa8178::t_d2d153ac432077 403-404
+internal/scheduler/review.go
+  s_6f800cfffa8178::t_fe7a128ee4d974 94
+internal/scheduler/api.go
+  s_6f800cfffa8178::t_8366e01eda5899 66-67
+  s_6f800cfffa8178::t_d27fe690939cd8 78
+  s_6f800cfffa8178::t_2103652b0d872c 90
+  s_6f800cfffa8178::t_75b744fc141a8e 104
+internal/scheduler/open.go
+  s_6f800cfffa8178::t_620c0812f3b46f 12,15
+  s_6f800cfffa8178::t_ac03aafb350c5d 22
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "f8f472094b2fdbed9df264d6c7d6a522960c24bd",
+  "prompts": {},
+  "sessions": {
+    "s_6f800cfffa8178": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b7cd6050-fc93-4016-a9bb-c404748eeceb",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
