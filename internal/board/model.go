@@ -211,10 +211,14 @@ func (m *Model) setBoard(v scheduler.BoardView) {
 		}
 	}
 	for _, g := range m.lay.order {
+		start := len(m.tasks)
 		for _, t := range own {
 			if t.Group == g {
 				m.tasks = append(m.tasks, t)
 			}
+		}
+		if g == lifecycle.GroupWorking.String() || g == lifecycle.GroupWaiting.String() {
+			slices.SortStableFunc(m.tasks[start:], byLifecycle)
 		}
 	}
 	m.issues = m.issueRows(v.Tasks)

@@ -8,7 +8,7 @@ The Board is one pane at the top of the `my-lineup` tab. It lists the user's bui
 
 ## PROD-BOARD-002: The groups and their default order
 
-In the Task view, the Board puts each row in one of eight groups. By default the groups show in this order: Needs you, Follow-up, Backlog, Team, Up next, Working, Waiting, and Done. Needs you comes first with the rows that wait for the user, and Follow-up comes next. The other groups follow the development cycle, from an idea to a merged PR. Backlog, Team, and Up next hold Issue rows. Needs you, Working, Waiting, and Done hold build Task rows, QA Task rows, and Lead rows. Follow-up holds build Task rows.
+In the Task view, the Board puts each row in one of eight groups. By default the groups show in this order: Needs you, Follow-up, Working, Waiting, Up next, Backlog, Team, and Done. So the active work comes first, then the Issues to start, and Done last. Backlog, Team, and Up next hold Issue rows. Needs you, Working, Waiting, and Done hold build Task rows, QA Task rows, and Lead rows. Follow-up holds build Task rows.
 
 ## PROD-BOARD-003: A group heading shows the name and the count
 
@@ -178,6 +178,6 @@ In the Project view and the Repo view, `d` hides each row with the word `done`, 
 
 In the Project view, the Task rows with `needs you`, `working`, `waiting`, or `QA` show first, in that order. The Issue rows follow, `next` before `blocked`, and the `done` rows come last. Among the Issue rows of one word, a lower dependency level comes first, then priority, urgent first and no priority last, then natural ID order. So each Issue row shows above each Issue row that it blocks. An Issue has level 0 when the Board reads none of its open blockers, and any other Issue is one level above its highest such blocker.
 
-## PROD-BOARD-046: The Task rows of one word show in the order of the lifecycle
+## PROD-BOARD-046: The Task rows show in the order of the lifecycle
 
-In the Project view, the Lead comes first among the Task rows of one status word. The other Task rows of that word follow the order of their Stages in the lifecycle, for example `CI running` before `in review`, and `QA waiting` before `verifying`.
+In the Task view, the Lead comes first among the Task rows of Working and of Waiting. In the Project view and the Repo view, the Lead comes first among the Task rows of one status word. The other Task rows follow the order of their Stages in the lifecycle, for example `CI running` before `in review`, and `QA waiting` before `verifying`.

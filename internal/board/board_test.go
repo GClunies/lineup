@@ -181,7 +181,7 @@ func TestGroupOrderAndSelection(t *testing.T) {
 	for _, x := range m.tasks {
 		ids = append(ids, x.ID)
 	}
-	if !slices.Equal(ids[:2], []string{"ENG-588", "ENG-590"}) || ids[2] != "ENG-601" || ids[3] != "WEB-12" || ids[5] != "ENG-571" || ids[6] != "ENG-560" {
+	if !slices.Equal(ids, []string{"ENG-588", "ENG-590", "ENG-601", "ENG-592", "WEB-12", "ENG-571", "ENG-560"}) {
 		t.Fatalf("order = %v", ids)
 	}
 	if m.sel != "ENG-588" {

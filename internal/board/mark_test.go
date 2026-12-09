@@ -79,7 +79,7 @@ func TestEscClearsTheFilterThenTheMarks(t *testing.T) {
 	e := markEnv(t, 0)
 	e.mark("ENG-20", "ENG-9")
 	e.press("/", "ENG-9", "enter", "esc")
-	if v := screen(e.m); strings.Contains(v, "/ ENG-9") || !slices.Equal(markedOnScreen(e.m), []string{"ENG-20", "ENG-9"}) {
+	if v := screen(e.m); strings.Contains(v, "/ ENG-9") || !slices.Equal(markedOnScreen(e.m), []string{"ENG-9", "ENG-20"}) {
 		t.Fatalf("the first esc must clear only the filter:\n%s", v)
 	}
 	e.press("esc")
@@ -142,8 +142,8 @@ func TestShiftEnterWithMarkedRowsStartsEveryMarkedIssueWithOneSkillPick(t *testi
 		}
 		e.press("down", "enter")
 		adds := addsOf(e)
-		if got := issuesOf(adds); len(e.sched.calls) != 2 || !slices.Equal(got, []string{"ENG-20", "LOCAL-1"}) {
-			t.Fatalf("shift+enter on %s: ops %v adds %v, want the adds of ENG-20, then LOCAL-1", sel, e.sched.ops(), got)
+		if got := issuesOf(adds); len(e.sched.calls) != 2 || !slices.Equal(got, []string{"LOCAL-1", "ENG-20"}) {
+			t.Fatalf("shift+enter on %s: ops %v adds %v, want the adds of LOCAL-1, then ENG-20", sel, e.sched.ops(), got)
 		}
 		for _, c := range adds {
 			if !maps.Equal(c.Set, map[string]string{"skill": "kit:test-first"}) || c.OverThreshold {
@@ -153,7 +153,7 @@ func TestShiftEnterWithMarkedRowsStartsEveryMarkedIssueWithOneSkillPick(t *testi
 		if got := markedOnScreen(e.m); len(got) != 0 {
 			t.Errorf("shift+enter on %s: marked rows %v after the start, want none", sel, got)
 		}
-		if want := "start ENG-20, LOCAL-1 ok · kit:test-first"; e.m.status != want || e.m.statusE {
+		if want := "start LOCAL-1, ENG-20 ok · kit:test-first"; e.m.status != want || e.m.statusE {
 			t.Errorf("shift+enter on %s: status %q, want %q", sel, e.m.status, want)
 		}
 	}
@@ -194,8 +194,8 @@ func TestAStartOfMarkedRowsPastTheThresholdAsksOnce(t *testing.T) {
 	e := ask(t)
 	e.press("y")
 	adds := addsOf(e)
-	if got := issuesOf(adds); len(e.sched.calls) != 2 || !slices.Equal(got, []string{"ENG-20", "ENG-9"}) {
-		t.Fatalf("y: ops %v adds %v, want the adds of ENG-20, then ENG-9", e.sched.ops(), got)
+	if got := issuesOf(adds); len(e.sched.calls) != 2 || !slices.Equal(got, []string{"ENG-9", "ENG-20"}) {
+		t.Fatalf("y: ops %v adds %v, want the adds of ENG-9, then ENG-20", e.sched.ops(), got)
 	}
 	for _, c := range adds {
 		if !c.OverThreshold {
@@ -208,7 +208,7 @@ func TestAStartOfMarkedRowsPastTheThresholdAsksOnce(t *testing.T) {
 	for _, k := range []string{"n", "esc"} {
 		e := ask(t)
 		e.press(k)
-		if got := markedOnScreen(e.m); len(e.sched.calls) != 0 || e.m.status != "start cancelled" || !slices.Equal(got, []string{"ENG-20", "ENG-9"}) {
+		if got := markedOnScreen(e.m); len(e.sched.calls) != 0 || e.m.status != "start cancelled" || !slices.Equal(got, []string{"ENG-9", "ENG-20"}) {
 			t.Errorf("%s: ops %v, status %q, marked rows %v, want no add, start cancelled, and both marks", k, e.sched.ops(), e.m.status, got)
 		}
 	}
@@ -235,20 +235,20 @@ func TestTheRepoPickerOpensForEachMarkedIssueWithNoRepoMappingInTurn(t *testing.
 	e.sched.errs["add LOCAL-1"] = errors.New(noMapping + " for LOCAL-1: pass a repo")
 	e.mark("ENG-20", "ENG-9", "LOCAL-1")
 	e.press("shift+enter", "down", "enter")
-	if got := issuesOf(addsOf(e)); !slices.Equal(got, []string{"ENG-20", "ENG-9", "LOCAL-1"}) {
+	if got := issuesOf(addsOf(e)); !slices.Equal(got, []string{"ENG-9", "LOCAL-1", "ENG-20"}) {
 		t.Fatalf("adds %v, want one add of each marked Issue", got)
 	}
-	if v := screen(e.m); !strings.Contains(v, "Which Repo for ENG-20?") || !strings.Contains(v, "start ENG-9 ok · kit:test-first") {
-		t.Fatalf("want the Repo picker for ENG-20 under the start of ENG-9:\n%s", v)
+	if v := screen(e.m); !strings.Contains(v, "Which Repo for LOCAL-1?") || !strings.Contains(v, "start ENG-9 ok · kit:test-first") {
+		t.Fatalf("want the Repo picker for LOCAL-1 under the start of ENG-9:\n%s", v)
 	}
 	e.press("esc")
-	if v := screen(e.m); !strings.Contains(v, "Which Repo for LOCAL-1?") || !strings.Contains(v, "start ENG-20 cancelled") {
-		t.Fatalf("esc must skip only ENG-20:\n%s", v)
+	if v := screen(e.m); !strings.Contains(v, "Which Repo for ENG-20?") || !strings.Contains(v, "start LOCAL-1 cancelled") {
+		t.Fatalf("esc must skip only LOCAL-1:\n%s", v)
 	}
 	e.press("enter")
 	c := lastAdd(t, e)
-	if len(addsOf(e)) != 4 || c.Issue != "LOCAL-1" || c.Repo != "/Users/g/repos/acme/data" || c.Set["skill"] != "kit:test-first" || e.m.mode != modeNormal {
-		t.Fatalf("adds %v, last %+v, mode %d, want the add of LOCAL-1 with the Repo and the skill, then the keys back", issuesOf(addsOf(e)), c, e.m.mode)
+	if len(addsOf(e)) != 4 || c.Issue != "ENG-20" || c.Repo != "/Users/g/repos/acme/data" || c.Set["skill"] != "kit:test-first" || e.m.mode != modeNormal {
+		t.Fatalf("adds %v, last %+v, mode %d, want the add of ENG-20 with the Repo and the skill, then the keys back", issuesOf(addsOf(e)), c, e.m.mode)
 	}
 }
 

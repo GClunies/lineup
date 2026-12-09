@@ -275,11 +275,7 @@ func (m Model) listedRows(tasks placement) []listedRow {
 	projects := m.rowProjects()
 	of := map[string]listedRow{}
 	for _, t := range m.tasks {
-		st, err := lifecycle.ParseStage(t.StageKey)
-		if err != nil {
-			st = lifecycle.Stage(len(lifecycle.Stages()))
-		}
-		of[t.ID] = listedRow{id: t.ID, project: projects[t.ID], repo: t.Repo, w: taskWord(t), stage: st, lead: t.Kind == lifecycle.KindLead, adHoc: t.AdHoc}
+		of[t.ID] = listedRow{id: t.ID, project: projects[t.ID], repo: t.Repo, w: taskWord(t), stage: stageOf(t), lead: t.Kind == lifecycle.KindLead, adHoc: t.AdHoc}
 	}
 	for i, r := range m.issues {
 		of[r.ID] = listedRow{id: r.ID, project: projects[r.ID], repo: r.Repo, w: issueWord(r), issue: &m.issues[i]}
@@ -300,6 +296,23 @@ func (m Model) listedRows(tasks placement) []listedRow {
 		return cmp.Or(cmp.Compare(a.w, b.w), cmp.Compare(last(!a.lead), last(!b.lead)), cmp.Compare(a.stage, b.stage), byWork(a.issue, b.issue))
 	})
 	return rows
+}
+
+// stageOf is the Stage of the Task row t, past every Stage for a key that
+// does not parse.
+func stageOf(t scheduler.TaskView) lifecycle.Stage {
+	st, err := lifecycle.ParseStage(t.StageKey)
+	if err != nil {
+		return lifecycle.Stage(len(lifecycle.Stages()))
+	}
+	return st
+}
+
+// byLifecycle orders the Task rows a and b of one group of the Task view: a
+// Lead first, then the order of their Stages in the lifecycle
+// (PROD-BOARD-046).
+func byLifecycle(a, b scheduler.TaskView) int {
+	return cmp.Or(cmp.Compare(last(a.Kind != lifecycle.KindLead), last(b.Kind != lifecycle.KindLead)), cmp.Compare(stageOf(a), stageOf(b)))
 }
 
 // byWork orders the Issue rows a and b in the order of the work: a lower

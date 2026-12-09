@@ -145,8 +145,8 @@ func TestJAndKStopOnEachHeadingExceptNeedsYouAndSkipClosedRows(t *testing.T) {
 		seen = append(seen, e.m.sel)
 		e.press("j")
 	}
-	want := []string{"ENG-588", "ENG-590", "group:Backlog", "group:Up next", "ENG-9", "LOCAL-1", "group:Working", "ENG-601",
-		"WEB-12", "ENG-592", "group:Waiting", "ENG-571", "group:Done", "group:Done", "group:Done", "group:Done"}
+	want := []string{"ENG-588", "ENG-590", "group:Working", "ENG-601", "ENG-592", "WEB-12", "group:Waiting", "ENG-571",
+		"group:Up next", "ENG-9", "LOCAL-1", "group:Backlog", "group:Done", "group:Done", "group:Done", "group:Done"}
 	if !slices.Equal(seen, want) {
 		t.Fatalf("j moved through %v, want %v", seen, want)
 	}
@@ -154,8 +154,8 @@ func TestJAndKStopOnEachHeadingExceptNeedsYouAndSkipClosedRows(t *testing.T) {
 		t.Fatalf("the selected heading has no marker:\n%s", screen(e.m))
 	}
 	e.press("k")
-	if e.m.sel != "ENG-571" {
-		t.Fatalf("k went to %s, want ENG-571", e.m.sel)
+	if e.m.sel != "group:Backlog" {
+		t.Fatalf("k went to %s, want the Backlog heading", e.m.sel)
 	}
 }
 
@@ -308,8 +308,8 @@ func TestTheHeaderCountsNoGroupButWorking(t *testing.T) {
 	}
 }
 
-func TestTheDefaultOrderIsNeedsYouThenFollowUpThenTheDevelopmentCycle(t *testing.T) {
-	want := []string{groupNeedsYou, "Follow-up", groupBacklog, "Team", groupUpNext, "Working", "Waiting", groupDone}
+func TestTheDefaultOrderIsTheActiveGroupsThenTheIssueGroupsThenDone(t *testing.T) {
+	want := []string{groupNeedsYou, "Follow-up", "Working", "Waiting", groupUpNext, groupBacklog, "Team", groupDone}
 	if got := newSections(config.Board{}).order; !slices.Equal(got, want) {
 		t.Fatalf("default order %v, want %v", got, want)
 	}
@@ -429,5 +429,36 @@ func TestTheHelpListsD(t *testing.T) {
 	e.press("?")
 	if out := screen(e.m); !strings.Contains(out, "   d            show or hide Done, or each done row of the Project view\n                and the Repo view\n") {
 		t.Fatalf("help lacks d:\n%s", out)
+	}
+}
+
+// In the Task view, the Task rows of Working and of Waiting show the Lead
+// first, then the order of their Stages in the lifecycle, and a Stage that
+// does not parse last (PROD-BOARD-046).
+func TestTheTaskRowsOfWorkingAndWaitingShowInTheOrderOfTheLifecycle(t *testing.T) {
+	task := func(id string, st lifecycle.Stage) scheduler.TaskView {
+		return tv(id, st, "data", "Title of "+id, "", time.Hour)
+	}
+	unknown := task("ENG-18", lifecycle.InReview)
+	unknown.StageKey = "new_stage"
+	qa := task("QA-ENG-16", lifecycle.QAWaiting)
+	qa.Kind = lifecycle.KindQA
+	// Each group lists its rows here against the order of the lifecycle.
+	m := newModel(&fakeClient{}, scheduler.BoardView{Thresholds: builds(0, 5), Tasks: []scheduler.TaskView{
+		qa, unknown, task("ENG-11", lifecycle.Responding), task("ENG-15", lifecycle.InReview),
+		task("ENG-12", lifecycle.CIDebug), task("ENG-14", lifecycle.CIRunning), task("ENG-13", lifecycle.Working), lead(lifecycle.Shaping),
+	}})
+	m.width, m.height = 120, 40
+	m.layout()
+	for _, c := range []struct {
+		group string
+		want  []string
+	}{
+		{"Working", []string{"LEAD-1", "ENG-13", "ENG-12", "ENG-11"}},
+		{"Waiting", []string{"ENG-14", "ENG-15", "QA-ENG-16", "ENG-18"}},
+	} {
+		if got := rowsOf(m, c.group); !slices.Equal(got, c.want) {
+			t.Errorf("%s holds %v, want %v:\n%s", c.group, got, c.want, screen(m))
+		}
 	}
 }
