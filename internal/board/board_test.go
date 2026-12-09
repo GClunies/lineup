@@ -757,14 +757,7 @@ func TestAnIssueRowsTitleIsNotPushedRightByALongTaskState(t *testing.T) {
 func TestTheBoardToastsEachNewAlertOnce(t *testing.T) {
 	var toasts []string
 	m := New(fixture(), Options{Client: &fakeClient{}, Notify: func(s string) { toasts = append(toasts, s) }})
-	send := func(v scheduler.BoardView) {
-		t2, cmd := m.Update(boardMsg(v))
-		m = t2.(Model)
-		if cmd != nil {
-			cmd()
-		}
-	}
-	send(fixture())
+	m = show(m, fixture())
 	if len(toasts) != 0 {
 		t.Fatalf("the view the Board opened on toasted %q", toasts)
 	}
@@ -772,8 +765,8 @@ func TestTheBoardToastsEachNewAlertOnce(t *testing.T) {
 	merged := tv("ENG-571", lifecycle.Done, "data", "Rate limit login", "#4636 merged", 0)
 	merged.Outcome = "merged"
 	v.Tasks[2] = merged
-	send(v)
-	send(v)
+	m = show(m, v)
+	m = show(m, v)
 	if want := []string{"ENG-571 #4636 merged | Rate limit login"}; !slices.Equal(toasts, want) {
 		t.Fatalf("toasts %q, want %q", toasts, want)
 	}
@@ -984,16 +977,9 @@ func TestTheBoardToastsTheFirstUpNextIssueWhenASlotFrees(t *testing.T) {
 		if c.issues {
 			m = feed(m, upNext)
 		}
-		send := func(v scheduler.BoardView) {
-			t2, cmd := m.Update(boardMsg(v))
-			m = t2.(Model)
-			if cmd != nil {
-				cmd()
-			}
-		}
-		send(c.before)
-		send(c.then)
-		send(c.then)
+		m = show(m, c.before)
+		m = show(m, c.then)
+		m = show(m, c.then)
 		var hints []string
 		for _, s := range toasts {
 			if strings.Contains(s, "free, next") {

@@ -15,12 +15,12 @@ func (e *workEnv) typeText(s string) {
 	e.m = drain(t.(Model), cmd)
 }
 
-// screenIDs lists the Task and Issue IDs on the screen, top to bottom.
-func screenIDs(m Model, known []string) []string {
+// bodyIDs lists the IDs of the rows above the strip that keep takes, top to
+// bottom.
+func bodyIDs(m Model, keep func(id string) bool) []string {
 	var ids []string
 	for _, l := range strings.Split(bodyOf(m), "\n") {
-		f := strings.Fields(strings.TrimPrefix(strings.TrimSpace(l), "▸"))
-		if len(f) > 0 && slices.Contains(known, f[0]) {
+		if f := strings.Fields(strings.TrimLeft(l, " ▸")); len(f) > 0 && keep(f[0]) {
 			ids = append(ids, f[0])
 		}
 	}
@@ -142,7 +142,7 @@ func TestTheFilterNeverShowsARowThatDoesNotMatchAndEscRestoresTheScreen(t *testi
 		if rapid.Bool().Draw(rt, "enter first") {
 			e.press("enter")
 		}
-		got := screenIDs(e.m, ids)
+		got := bodyIDs(e.m, func(id string) bool { return slices.Contains(ids, id) })
 		slices.Sort(got)
 		slices.Sort(want)
 		if !slices.Equal(got, want) {

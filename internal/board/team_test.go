@@ -229,13 +229,7 @@ func pdIDs(from, to int) []string {
 
 // pdRows lists the PD rows above the strip, in screen order.
 func pdRows(m Model) []string {
-	var ids []string
-	for _, l := range strings.Split(bodyOf(m), "\n") {
-		if f := strings.Fields(strings.TrimLeft(l, " ▸")); len(f) > 0 && strings.HasPrefix(f[0], "PD-") {
-			ids = append(ids, f[0])
-		}
-	}
-	return ids
+	return bodyIDs(m, func(id string) bool { return strings.HasPrefix(id, "PD-") })
 }
 
 // An open Team shows its first 10 rows and a more line. j stops on the more
