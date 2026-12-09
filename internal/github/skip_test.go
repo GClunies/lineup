@@ -1,7 +1,6 @@
 package github
 
 import (
-	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -118,7 +117,7 @@ func TestPropertyASkipIgnoresDuplicatesAndHeads(t *testing.T) {
 		}
 		pushed := slices.Clone(prs)
 		for i := range pushed {
-			pushed[i].Head += fmt.Sprint("-pushed")
+			pushed[i].Head += "-pushed"
 		}
 		for _, c := range Rank(pushed, h) {
 			if slices.ContainsFunc(h.Skips, func(s Skip) bool { return strings.EqualFold(s.URL, c.PR.URL) }) {

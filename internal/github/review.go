@@ -60,8 +60,7 @@ func (f Filter) KeepsTitle(title string) bool {
 // teams is empty. With no author: qualifier the search would match every
 // author, so it must not run.
 func (f Filter) Query(members map[string][]string) (q string, ok bool) {
-	parts := []string{f.Base}
-	parts = append(parts, "is:open")
+	parts := []string{f.Base, "is:open"}
 	for _, r := range f.Repo {
 		parts = append(parts, "repo:"+r)
 	}
@@ -157,11 +156,7 @@ func (c *Client) SearchPRs(ctx context.Context, viewer string, searches []Search
 	errs := make([]error, len(searches))
 	var wg sync.WaitGroup
 	for i, s := range searches {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			lists[i], errs[i] = c.searchOne(ctx, viewer, s)
-		}()
+		wg.Go(func() { lists[i], errs[i] = c.searchOne(ctx, viewer, s) })
 	}
 	wg.Wait()
 	if err := errors.Join(errs...); err != nil {

@@ -48,7 +48,7 @@ func (pr *PR) Facts(viewer string) lifecycle.PRFacts {
 	}
 	f.ChangesRequested = pr.ReviewDecision == "CHANGES_REQUESTED"
 	for _, r := range pr.LatestReviews {
-		if r.Bot || r.Author == "" || r.Author == viewer || slices.Contains(ReviewBots[pr.Bot].Logins, r.Author) {
+		if r.Bot || r.Author == "" || r.Author == viewer || slices.Contains(bot, r.Author) {
 			continue
 		}
 		f.Reviewed = true
@@ -61,15 +61,6 @@ var decisions = map[string]lifecycle.Decision{
 	"REVIEW_REQUIRED":   lifecycle.DecisionRequired,
 	"APPROVED":          lifecycle.DecisionApproved,
 	"CHANGES_REQUESTED": lifecycle.DecisionChanges,
-}
-
-// requiredChecks are the base branch's required checks. They name a check
-// with no PR number, so the first poll of a PR has them.
-func (g gqlPR) requiredChecks() []string {
-	if g.BaseRef == nil {
-		return nil
-	}
-	return g.BaseRef.required()
 }
 
 // required is the union of the classic branch protection's required
@@ -94,7 +85,12 @@ func (r gqlRefRules) required() []string {
 // checkRuns marks each head check that the base branch requires, and adds
 // each required check that GitHub has not made yet as pending.
 func (g gqlPR) checkRuns() []lifecycle.Check {
-	required := g.requiredChecks()
+	// The base branch's required checks name a check with no PR number, so
+	// the first poll of a PR has them.
+	var required []string
+	if g.BaseRef != nil {
+		required = g.BaseRef.required()
+	}
 	var out []lifecycle.Check
 	if n := len(g.Head.Nodes); n > 0 && g.Head.Nodes[n-1].Commit.StatusCheckRollup != nil {
 		for _, c := range g.Head.Nodes[n-1].Commit.StatusCheckRollup.Contexts.Nodes {

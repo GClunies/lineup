@@ -190,9 +190,6 @@ func TestMerged(t *testing.T) {
 	check(t, Signals(open, merged, "v"), sigs(lifecycle.PRMerged{}))
 	check(t, Signals(merged, merged, "v"), nil)
 
-	closed := clone(open)
-	closed.State = "CLOSED"
-
 	// A merge brings other changes in the same poll. Only PRMerged matters.
 	changed := clone(merged)
 	changed.HeadSHA = "new"
