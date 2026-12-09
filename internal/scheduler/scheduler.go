@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"os"
 	"slices"
 	"strconv"
@@ -963,7 +964,7 @@ func (s *Scheduler) pollTasks(ctx context.Context, ids []string) {
 	if len(keys) == 0 {
 		return
 	}
-	res, err := s.d.GitHub.Poll(ctx, slices.Collect(mapKeys(keys)))
+	res, err := s.d.GitHub.Poll(ctx, slices.Collect(maps.Keys(keys)))
 	if err != nil {
 		s.d.Log.Error("github poll", "err", err)
 		return
@@ -997,16 +998,6 @@ func (s *Scheduler) pollTasks(ctx context.Context, ids []string) {
 // minutes. Passed checks and no score after this long mean the bot is not
 // reviewing, for example in a Repo where it is not installed.
 const botReviewWait = 15 * time.Minute
-
-func mapKeys[K comparable, V any](m map[K]V) func(func(K) bool) {
-	return func(yield func(K) bool) {
-		for k := range m {
-			if !yield(k) {
-				return
-			}
-		}
-	}
-}
 
 func prURL(p *PRSnapshot) string {
 	if p == nil {
@@ -1231,30 +1222,14 @@ func (s *Scheduler) keepWorktree(r *Record, detail string) {
 
 // list returns the Records in a stable order: oldest first.
 func (s *Scheduler) list() []*Record {
-	out := slices.Collect(func(yield func(*Record) bool) {
-		for _, r := range s.recs {
-			if !yield(r) {
-				return
-			}
-		}
-	})
+	out := slices.Collect(maps.Values(s.recs))
 	slices.SortFunc(out, func(a, b *Record) int {
 		if c := a.CreatedAt.Compare(b.CreatedAt); c != 0 {
 			return c
 		}
-		return cmpString(a.ID, b.ID)
+		return strings.Compare(a.ID, b.ID)
 	})
 	return out
-}
-
-func cmpString(a, b string) int {
-	switch {
-	case a < b:
-		return -1
-	case a > b:
-		return 1
-	}
-	return 0
 }
 
 // doneShownFor is how long a Done Task that keeps no tab and no worktree
