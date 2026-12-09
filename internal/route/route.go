@@ -19,12 +19,13 @@ type Clues struct {
 // Step is the step of the routing that picked the Repo.
 type Step string
 
+// The Steps that can pick a Repo.
 const (
-	One     Step = "one candidate"
-	Named   Step = "the Issue names it"
-	Project Step = "the Project's Repo"
-	Linked  Step = "links"
-	Content Step = "content"
+	One     Step = "one candidate"      // the Issue's team has one candidate
+	Named   Step = "the Issue names it" // a Repo line or a repo label of the Issue
+	Project Step = "the Project's Repo" // the Repo that the user picked for the Issue's Project
+	Linked  Step = "links"              // the GitHub links of the Issue name one candidate
+	Content Step = "content"            // the Judge named a candidate
 )
 
 // Writes reports whether lineup writes the Repo line into the Issue after the
@@ -35,6 +36,7 @@ func (s Step) Writes() bool { return s == Linked || s == Content }
 // returns "" when it is not sure, and when it fails.
 type Judge func(ctx context.Context, c Clues, candidates []string) string
 
+// Inputs are what Choose reads to pick the Repo of an Issue.
 type Inputs struct {
 	// Candidates are the keys of the Repos whose teams list holds the
 	// Issue's team, for example crexi/data.
@@ -45,8 +47,11 @@ type Inputs struct {
 	// Project is the key of the Repo that the user picked for the Issue's
 	// Project, or "".
 	Project string
-	Clues   func(context.Context) (Clues, error)
-	Judge   Judge
+	// Clues reads the Issue.
+	Clues func(context.Context) (Clues, error)
+	// Judge names a candidate from the Issue's text. A nil Judge skips that
+	// step.
+	Judge Judge
 }
 
 // Choose picks the Repo with the first step that names exactly one: the
