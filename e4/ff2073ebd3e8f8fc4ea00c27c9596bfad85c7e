@@ -1,0 +1,22 @@
+internal/lifecycle/board.go
+  s_6f800cfffa8178::t_45fb678d77eb2a 613-614,619-621
+  s_6f800cfffa8178::t_8fedd709660832 396
+  s_6f800cfffa8178::t_a49c068754db0a 215-216,220-221,228
+  s_6f800cfffa8178::t_0b1cf364fbb427 560-561
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "e4ff2073ebd3e8f8fc4ea00c27c9596bfad85c7e",
+  "prompts": {},
+  "sessions": {
+    "s_6f800cfffa8178": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b7cd6050-fc93-4016-a9bb-c404748eeceb",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
