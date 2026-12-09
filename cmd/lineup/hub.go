@@ -210,11 +210,10 @@ func rexRun(args ...string) ([]byte, error) {
 	return out, nil
 }
 
-// prepareAgent writes the agent's folder, lineup in the state directory, and
-// trusts it for Claude (ARCH-ORCH-005). openHub
-// calls it on every run, so a new lineup binary or prompt reaches the files at once.
-// Claude reads CLAUDE.md and the settings when a session starts, so a running
-// agent picks them up at its next start.
+// prepareAgent writes the agent's folder and trusts it for Claude
+// (ARCH-ORCH-005). openHub calls it on every run, so a new lineup binary or
+// prompt reaches the files at once. Claude reads CLAUDE.md and the settings
+// when a session starts, so a running agent picks them up at its next start.
 func prepareAgent() (string, error) {
 	dir := filepath.Join(stateDir(), "lineup")
 	if err := os.MkdirAll(filepath.Join(dir, ".claude"), 0o700); err != nil {
@@ -274,10 +273,9 @@ func trackersLine(on trackersOn) string {
 	return "Trackers on now: " + strings.Join(names, ", ") + ". Work only in these Trackers' sections of your instructions."
 }
 
-// composeAgent is the agent's role, with the Tracker sections, and its
-// settings. It fills in the Local Tracker's folder, the config file, the path
-// of lineup, and the folder of the agent's earlier sessions. dir is the
-// agent's folder.
+// composeAgent adds the Tracker sections, and fills in the Local Tracker's
+// folder, the config file, the path of lineup, and the folder of the agent's
+// earlier sessions. dir is the agent's folder.
 func composeAgent(dir string) ([]byte, string, error) {
 	cfg, err := config.Load(configPath())
 	if err != nil {
@@ -709,10 +707,8 @@ func boardOptions(path string) board.Options {
 		Backlog:   g.GitHubBacklogLabel(),
 		Checkouts: g.Checkouts,
 	}
-	b, berr := g.Board()
-	opts.Board = b
-	if berr != nil {
-		opts.ConfigErr = "config: " + berr.Error() + " (default layout)"
+	if opts.Board, err = g.Board(); err != nil {
+		opts.ConfigErr = "config: " + err.Error() + " (default layout)"
 	}
 	return opts
 }

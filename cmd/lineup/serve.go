@@ -206,11 +206,10 @@ func loginGitHub(ctx context.Context, gh *github.Client, dir string, out io.Writ
 	return nil
 }
 
-// logout stops GitHub being a Tracker. gh stays signed in, because lineup needs it for PRs.
-// linearLogout is linear.Logout, which tests replace.
-type linearLogout func(ctx context.Context, which string, local bool) ([]string, error)
-
-func logout(args []string, out io.Writer, logoutLinear linearLogout) error {
+// logout signs out of a Tracker: lineup logout linear [workspace] [--local] |
+// github. logoutLinear is linear.Logout, which tests replace. GitHub stops
+// being a Tracker, and gh stays signed in, because lineup needs it for PRs.
+func logout(args []string, out io.Writer, logoutLinear func(ctx context.Context, which string, local bool) ([]string, error)) error {
 	const use = "usage: lineup logout linear [workspace] [--local], or lineup logout github"
 	if len(args) == 0 {
 		return errors.New(use)
