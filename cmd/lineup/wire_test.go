@@ -127,7 +127,7 @@ func TestTheBranchPollKeepsTheMergeCommit(t *testing.T) {
 	bin := filepath.Join(t.TempDir(), "gh")
 	os.WriteFile(bin, []byte("#!/bin/sh\ncat "+fixture+"\n"), 0o755)
 	key := scheduler.PRKey{Repo: "cli/cli", Branch: "b"}
-	prs, err := (&githubPort{c: &github.Client{Bin: bin}}).Poll(context.Background(), []scheduler.PRKey{key})
+	prs, err := (&githubPort{Client: &github.Client{Bin: bin}}).Poll(context.Background(), []scheduler.PRKey{key})
 	if err != nil {
 		t.Fatal(err)
 	}

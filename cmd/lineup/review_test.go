@@ -37,7 +37,7 @@ func replayGH(t *testing.T, fixture string) *github.Client {
 // The fixture is a recorded poll of four umbrella/data PRs. Each level follows
 // the transition table for a review Task added at the given time.
 func TestTheRecordedReviewPollGivesTheTablesSignals(t *testing.T) {
-	p := &githubPort{c: replayGH(t, "review_poll.json"), viewer: "octocat"}
+	p := &githubPort{Client: replayGH(t, "review_poll.json"), viewer: "octocat"}
 	keys := []scheduler.ReviewKey{{Repo: "umbrella/data", Number: 4916}, {Repo: "umbrella/data", Number: 4915}, {Repo: "umbrella/data", Number: 4911}, {Repo: "umbrella/data", Number: 4959}}
 	prs, err := p.ReviewPRs(context.Background(), keys)
 	if err != nil {
@@ -65,7 +65,7 @@ func TestTheRecordedReviewPollGivesTheTablesSignals(t *testing.T) {
 		}
 	}
 
-	pending := &githubPort{c: replayGH(t, "review_poll_pending.json"), viewer: "octocat"}
+	pending := &githubPort{Client: replayGH(t, "review_poll_pending.json"), viewer: "octocat"}
 	prs, err = pending.ReviewPRs(context.Background(), keys[:1])
 	if err != nil {
 		t.Fatal(err)

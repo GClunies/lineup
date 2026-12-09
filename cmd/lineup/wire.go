@@ -152,7 +152,7 @@ func rexEvents(ctx context.Context, c *rex.Client, log func(string, ...any)) <-c
 }
 
 type githubPort struct {
-	c      *github.Client
+	*github.Client
 	viewer string
 }
 
@@ -171,7 +171,7 @@ func (p *githubPort) Poll(ctx context.Context, keys []scheduler.PRKey) (map[sche
 	for i, k := range keys {
 		gk[i] = github.Key(k)
 	}
-	prs, err := p.c.Snapshot(ctx, gk)
+	prs, err := p.Snapshot(ctx, gk)
 	if err != nil {
 		return nil, err
 	}
@@ -192,7 +192,7 @@ func (p *githubPort) ReviewPRs(ctx context.Context, keys []scheduler.ReviewKey) 
 	for i, k := range keys {
 		refs[i] = github.PRRef(k)
 	}
-	prs, err := p.c.ReviewedPRs(ctx, p.viewer, refs)
+	prs, err := p.ReviewedPRs(ctx, p.viewer, refs)
 	if err != nil {
 		return nil, err
 	}
@@ -217,16 +217,8 @@ func (p *githubPort) Signals(prev, cur *scheduler.PRSnapshot) []lifecycle.Signal
 	return github.Signals(decode(prev), decode(cur), p.viewer)
 }
 
-func (p *githubPort) Merge(ctx context.Context, repo string, n int) error {
-	return p.c.Merge(ctx, repo, n)
-}
-
 func (p *githubPort) SearchPRs(ctx context.Context, searches []github.Search) (map[string][]github.PullRequest, error) {
-	return p.c.SearchPRs(ctx, p.viewer, searches)
-}
-
-func (p *githubPort) TeamMembers(ctx context.Context, teams []string) (map[string][]string, error) {
-	return p.c.TeamMembers(ctx, teams)
+	return p.Client.SearchPRs(ctx, p.viewer, searches)
 }
 
 type worktreePort struct{ bin string }

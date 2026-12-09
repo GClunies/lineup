@@ -93,8 +93,8 @@ func serve() error {
 	}
 	defer st.Close()
 
-	gh := &githubPort{c: &github.Client{}}
-	if gh.viewer, err = gh.c.Viewer(ctx); err != nil {
+	gh := &githubPort{Client: &github.Client{}}
+	if gh.viewer, err = gh.Viewer(ctx); err != nil {
 		return fmt.Errorf("gh: %w", err)
 	}
 	rc := &rex.Client{}
@@ -106,7 +106,7 @@ func serve() error {
 	lin := &trackerPort{cfg: cfg}
 	tracker := trackerMux{kinds: map[string]issueTracker{
 		scheduler.KindLinear: lin,
-		scheduler.KindGitHub: githubTracker{c: gh.c, labels: cfg.GitHubLabels(), stateDir: stateDir()},
+		scheduler.KindGitHub: githubTracker{c: gh.Client, labels: cfg.GitHubLabels(), stateDir: stateDir()},
 		scheduler.KindLocal:  localTracker{s: local},
 	}, prefixes: cfg.Prefixes(), fixTracker: cfg.FixTracker}
 	s, err := scheduler.New(scheduler.Deps{
