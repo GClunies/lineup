@@ -1,0 +1,30 @@
+docs/architecture-intent/worktrees.md
+  s_4166a0a1f7b04c::t_950ad20b325d84 18,20
+  s_4166a0a1f7b04c::t_db1d2bb2f67934 26
+  s_4166a0a1f7b04c::t_7d85342d720fc1 41-57
+docs/product-intent/tabs.md
+  s_4166a0a1f7b04c::t_00daf4b599593b 88-103
+  s_4166a0a1f7b04c::t_b03188c61136be 33,35
+docs/product-intent/board.md
+  s_4166a0a1f7b04c::t_33edab9cb3ee8d 184-187
+docs/product-intent/reviews.md
+  s_4166a0a1f7b04c::t_9c2dbff0e56d33 51
+docs/product-intent/qa.md
+  s_4166a0a1f7b04c::t_961a4dd30bc2f9 39
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "cab9822a706a59632f6700dabf80b7f92603be8f",
+  "prompts": {},
+  "sessions": {
+    "s_4166a0a1f7b04c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1c3137f7-ae36-4cbf-b05b-d14123c6cb90",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
