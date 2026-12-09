@@ -413,7 +413,7 @@ func TestAReviewCycleNamesTheScoreAndKeepsTheContract(t *testing.T) {
 			t.Errorf("missing %q in\n%s", want, p)
 		}
 	}
-	if c, _ := stageContract(lifecycle.Responding, bot.Bar); !strings.HasSuffix(strings.TrimSpace(p), c) || strings.Contains(p, "Reviewers left feedback") {
+	if c := threadContracts[bot.Bar.Threads] + conflictContract; !strings.HasSuffix(strings.TrimSpace(p), c) || strings.Contains(p, "Reviewers left feedback") {
 		t.Errorf("a review cycle must keep the Responding contract and drop the people's intro:\n%s", p)
 	}
 	if p := Prompt(lifecycle.Responding, task, "", ""); strings.Contains(p, "Greptile") {
