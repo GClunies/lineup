@@ -45,11 +45,7 @@ func (f layoutFile) resolve() (Layout, error) {
 	l := Layout{AgentSide: AgentLeft, AgentSize: defaultAgentSize}
 	if s := f.AgentSide; s != nil {
 		if !slices.Contains(agentSides, *s) {
-			names := make([]string, len(agentSides))
-			for i, side := range agentSides {
-				names[i] = string(side)
-			}
-			return Layout{}, fmt.Errorf("layout.agent_side: %q is not one of %s", *s, strings.Join(names, ", "))
+			return Layout{}, fmt.Errorf("layout.agent_side: %q is not one of %s", *s, strings.Join(agentSideNames(), ", "))
 		}
 		l.AgentSide = *s
 	}

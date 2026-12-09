@@ -57,14 +57,6 @@ func DefaultBoard() Board {
 // load: the layout is then the default, and the error says what is wrong.
 func (g *Global) Board() (Board, error) { return g.board, g.boardErr }
 
-func headingOf(key string) (string, bool) {
-	i := slices.IndexFunc(sections, func(s section) bool { return s.key == key })
-	if i < 0 {
-		return "", false
-	}
-	return sections[i].heading, true
-}
-
 // headings turns the section keys of the list called name into headings. It
 // fails on a moved key, on an unknown key, on a duplicate, and on the key
 // banned.
@@ -72,11 +64,11 @@ func headings(name string, keys []string, banned string) ([]string, error) {
 	out := make([]string, 0, len(keys))
 	seen := map[string]bool{}
 	for _, k := range keys {
-		h, ok := headingOf(k)
+		i := slices.IndexFunc(sections, func(s section) bool { return s.key == k })
 		switch {
 		case movedSections[k] != "":
 			return nil, fmt.Errorf("board.%s: section %q is now %s. Run lineup config migrate to rewrite it", name, k, movedSections[k])
-		case !ok:
+		case i < 0:
 			return nil, fmt.Errorf("board.%s: unknown section %q", name, k)
 		case seen[k]:
 			return nil, fmt.Errorf("board.%s: duplicate section %q", name, k)
@@ -84,7 +76,7 @@ func headings(name string, keys []string, banned string) ([]string, error) {
 			return nil, fmt.Errorf("board.%s: section %q cannot be in this list", name, k)
 		}
 		seen[k] = true
-		out = append(out, h)
+		out = append(out, sections[i].heading)
 	}
 	return out, nil
 }
