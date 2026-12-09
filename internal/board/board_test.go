@@ -29,9 +29,8 @@ type fakeClient struct {
 	calls []scheduler.Request
 	// errs is the error of the next call of an op, by the op, or by the op
 	// and the Issue, as in "add ENG-9".
-	errs   map[string]error
-	review scheduler.ReviewResult // the answer to each review op
-	open   scheduler.OpenResult   // the answer to each open op
+	errs map[string]error
+	open scheduler.OpenResult // the answer to each open op
 }
 
 func (f *fakeClient) Do(req scheduler.Request, out any) error {
@@ -47,8 +46,6 @@ func (f *fakeClient) Do(req scheduler.Request, out any) error {
 	switch req.Op {
 	case "ticket":
 		*(out.(*string)) = "Ticket of " + req.Task
-	case "review":
-		*(out.(*scheduler.ReviewResult)) = f.review
 	case "open":
 		*(out.(*scheduler.OpenResult)) = f.open
 	}

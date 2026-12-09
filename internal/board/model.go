@@ -116,7 +116,6 @@ type (
 	detailMsg  struct {
 		gen  int
 		text string
-		err  error
 	}
 )
 
@@ -773,14 +772,9 @@ func (m Model) afterOp(msg opMsg) (tea.Model, tea.Cmd) {
 }
 
 func (m Model) afterDetail(msg detailMsg) (tea.Model, tea.Cmd) {
-	if msg.gen != m.detailGen || !m.detail {
-		return m, nil
+	if msg.gen == m.detailGen && m.detail {
+		m.vp.SetContent(msg.text)
 	}
-	if msg.err != nil {
-		m.vp.SetContent(msg.err.Error())
-		return m, nil
-	}
-	m.vp.SetContent(msg.text)
 	return m, nil
 }
 
