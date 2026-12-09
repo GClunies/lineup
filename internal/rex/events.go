@@ -25,16 +25,6 @@ type Event struct {
 	Status                       StatusRecord // ProgramStatusChanged
 }
 
-type statusPayload struct {
-	ID     string `json:"id"`
-	Record struct {
-		State string `json:"state"`
-		Kind  string `json:"kind"`
-		Msg   string `json:"msg"`
-		App   string `json:"app"`
-	} `json:"record"`
-}
-
 // ParseEvent reads one line of `rex events --all --json`. It returns false for
 // events that the Scheduler does not use.
 func ParseEvent(line []byte) (Event, bool) {
@@ -83,13 +73,13 @@ func ParseEvent(line []byte) (Event, bool) {
 			}
 			ev.Kind, ev.ExitCode = ChildExited, x.ExitCode
 		case "program_status_changed":
-			var x statusPayload
+			var x struct {
+				Record StatusRecord `json:"record"`
+			}
 			if json.Unmarshal(inner.Payload, &x) != nil {
 				return Event{}, false
 			}
-			r := x.Record
-			ev.Kind = ProgramStatusChanged
-			ev.Status = StatusRecord{State: r.State, Kind: r.Kind, Msg: r.Msg, App: r.App}
+			ev.Kind, ev.Status = ProgramStatusChanged, x.Record
 		default:
 			return Event{}, false
 		}

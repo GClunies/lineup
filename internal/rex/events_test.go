@@ -18,13 +18,13 @@ func TestParseEvent(t *testing.T) {
 		{"session_destroyed.json", true, Event{Kind: SessionDestroyed, SessionID: s}},
 		{"status_working.json", true, Event{
 			Kind: ProgramStatusChanged, SessionID: "session:01a17f43-7147-7849-8b40-4d4c1dfea5e4", BlockID: "block:01a17f43-71b1-7af8-a514-96a53a516e97",
-			Status: StatusRecord{State: "working", App: "claude-code", Msg: "Creating empty file named x in working directory"}}},
+			Status: StatusRecord{State: "working", Msg: "Creating empty file named x in working directory"}}},
 		{"status_done.json", true, Event{
 			Kind: ProgramStatusChanged, SessionID: "session:01a17f43-7147-7849-8b40-4d4c1dfea5e4", BlockID: "block:01a17f43-71b1-7af8-a514-96a53a516e97",
-			Status: StatusRecord{State: "done", App: "claude-code", Msg: "ran touch x; completed with no output or error"}}},
+			Status: StatusRecord{State: "done", Msg: "ran touch x; completed with no output or error"}}},
 		{"status_blocked.json", true, Event{
 			Kind: ProgramStatusChanged, SessionID: "session:01a17f44-7e48-7dc3-aedc-1e950839e735", BlockID: "block:01a17f44-7ea9-70da-a919-154b7a93b63c",
-			Status: StatusRecord{State: "blocked", Kind: "permission", App: "claude-code", Msg: "approve Bash: touch x"}}},
+			Status: StatusRecord{State: "blocked", Kind: "permission", Msg: "approve Bash: touch x"}}},
 		{"ignored_process_changed.json", false, Event{}},
 		{"ignored_session_created.json", false, Event{}},
 	}

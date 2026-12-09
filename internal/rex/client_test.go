@@ -225,6 +225,15 @@ func TestLastExitReadsOnlyAKeptBlockWhoseCommandExited(t *testing.T) {
 	}
 }
 
+// The record comes from a live Rex: the Board's Needs you record.
+func TestProgramStatusReadsEachRecord(t *testing.T) {
+	c, _ := rexAnswering(t, `{"records":[{"state":"blocked","kind":"question","app":"lineup","effective_app":"lineup","msg":"11 Tasks need you","updated_at":"2026-12-09T07:10:15.009481-08:00","owner":{"pid":70074,"name":"lineup"}}]}`, "", 0)
+	rs, err := c.ProgramStatus(context.Background(), "session:1", "block:1")
+	if want := []StatusRecord{{State: "blocked", Kind: "question", Msg: "11 Tasks need you"}}; err != nil || !slices.Equal(rs, want) {
+		t.Fatalf("ProgramStatus = %+v, %v, want %+v", rs, err, want)
+	}
+}
+
 // rexAnswering is a rex that logs its arguments, one per line, then prints
 // stdout and stderr and exits with code.
 func rexAnswering(t *testing.T, stdout, stderr string, code int) (Client, string) {

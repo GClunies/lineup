@@ -35,7 +35,11 @@ type SessionView struct {
 	Windows   []WindowView
 }
 
-type StatusRecord struct{ State, Kind, Msg, App string }
+type StatusRecord struct {
+	State string `json:"state"`
+	Kind  string `json:"kind"`
+	Msg   string `json:"msg"`
+}
 
 func (c *Client) bin() string {
 	if c.Bin == "" {
@@ -391,18 +395,12 @@ func (c *Client) ProgramStatus(ctx context.Context, session, block string) ([]St
 		return nil, err
 	}
 	var v struct {
-		Records []struct {
-			State, Kind, Msg, App string
-		} `json:"records"`
+		Records []StatusRecord `json:"records"`
 	}
 	if err := json.Unmarshal(out, &v); err != nil {
 		return nil, err
 	}
-	var rs []StatusRecord
-	for _, r := range v.Records {
-		rs = append(rs, StatusRecord(r))
-	}
-	return rs, nil
+	return v.Records, nil
 }
 
 // loginShell is the program that Rex starts in a plain tab on macOS.
