@@ -198,6 +198,38 @@ func TestMoveWindowAndRenameWindowArrangeTheTabs(t *testing.T) {
 	}
 }
 
+func TestMoveWindowToTakesTheTabToAnotherSessionWithItsBlockRunning(t *testing.T) {
+	c, from := newTestSession(t)
+	_, to := newTestSession(t)
+	ctx := context.Background()
+	w, err := c.NewWindow(ctx, from, "task", "", nil, []string{"sleep", "30"}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := c.MoveWindowTo(ctx, from, w.WindowID, to); err != nil {
+		t.Fatal(err)
+	}
+	holds := func(session string) (label string, block bool) {
+		t.Helper()
+		v, err := c.View(ctx, session)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, win := range v.Windows {
+			if win.ID == w.WindowID {
+				return win.Label, slices.Contains(win.BlockIDs, w.BlockID)
+			}
+		}
+		return "", false
+	}
+	if label, block := holds(to); label != "task" || !block {
+		t.Fatalf("the session %s holds the tab %q with its block %v, want the tab task with its block", to, label, block)
+	}
+	if label, _ := holds(from); label != "" {
+		t.Fatalf("the session %s still holds the moved tab", from)
+	}
+}
+
 func TestSplitRunsBesideItsAnchor(t *testing.T) {
 	c, sess := newTestSession(t)
 	ctx := context.Background()

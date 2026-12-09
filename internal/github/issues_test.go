@@ -41,7 +41,7 @@ func TestARecordedIssueViewDecodes(t *testing.T) {
 	}
 	want := Issue{Repo: "octo/sandbox", Number: 2, Title: "Add a GREETING.md that says hello from lineup",
 		Body: "Live check for lineup's GitHub Tracker. Add GREETING.md with one line: hello from lineup.",
-		URL:  "https://github.com/octo/sandbox/issues/2", State: "OPEN", Labels: []string{"bug"}}
+		URL:  "https://github.com/octo/sandbox/issues/2", State: "OPEN", Labels: []string{"bug"}, Projects: []string{"Sandbox"}}
 	if !reflect.DeepEqual(is, want) {
 		t.Fatalf("view\n got %#v\nwant %#v", is, want)
 	}
@@ -102,7 +102,7 @@ func TestSetLifecycleLabelCreatesAMissingLabelAndRemovesTheOther(t *testing.T) {
 	}
 	edit := "issue|edit|2|--repo|o/r|--add-label|in progress|--remove-label|in review"
 	want := []string{
-		"issue|view|2|--repo|o/r|--json|number,title,body,url,state,labels",
+		"issue|view|2|--repo|o/r|--json|number,title,body,url,state,labels,projectItems",
 		edit,
 		"label|create|in progress|--repo|o/r|--description|Set by lineup",
 		edit,

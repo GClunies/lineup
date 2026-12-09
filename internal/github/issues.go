@@ -19,6 +19,9 @@ type Issue struct {
 	URL    string
 	State  string // OPEN or CLOSED
 	Labels []string
+	// Projects are the titles of the GitHub Projects that hold the Issue.
+	// gh gives none when its token has no project scope.
+	Projects []string
 }
 
 // ID is owner/name#number, the form that lineup add takes.
@@ -52,12 +55,13 @@ func ParseIssueID(id string) (repo string, number int, err error) {
 }
 
 type ghIssue struct {
-	Number int                     `json:"number"`
-	Title  string                  `json:"title"`
-	Body   string                  `json:"body"`
-	URL    string                  `json:"url"`
-	State  string                  `json:"state"`
-	Labels []struct{ Name string } `json:"labels"`
+	Number int                      `json:"number"`
+	Title  string                   `json:"title"`
+	Body   string                   `json:"body"`
+	URL    string                   `json:"url"`
+	State  string                   `json:"state"`
+	Labels []struct{ Name string }  `json:"labels"`
+	Items  []struct{ Title string } `json:"projectItems"`
 }
 
 func (g ghIssue) issue(repo string) Issue {
@@ -65,11 +69,14 @@ func (g ghIssue) issue(repo string) Issue {
 	for _, l := range g.Labels {
 		is.Labels = append(is.Labels, l.Name)
 	}
+	for _, p := range g.Items {
+		is.Projects = append(is.Projects, p.Title)
+	}
 	return is
 }
 
 func (c *Client) Issue(ctx context.Context, repo string, number int) (Issue, error) {
-	out, err := c.run(ctx, "issue", "view", strconv.Itoa(number), "--repo", repo, "--json", "number,title,body,url,state,labels")
+	out, err := c.run(ctx, "issue", "view", strconv.Itoa(number), "--repo", repo, "--json", "number,title,body,url,state,labels,projectItems")
 	if err != nil {
 		return Issue{}, err
 	}

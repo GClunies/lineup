@@ -17,7 +17,14 @@ import (
 const leadPrefix = "lead"
 
 // projectSession is the label of a Project's Rex session (PROD-PROJ-015).
-func projectSession(name string) string { return "◆ " + name }
+func projectSession(name string) string { return projectMark + name }
+
+// projectMark starts the label of each Project's session. No Repo key, and
+// neither the reviews session nor the qa session, starts with it.
+const projectMark = "◆ "
+
+// isProjectSession reports whether the session label is a Project's.
+func isProjectSession(label string) bool { return strings.HasPrefix(label, projectMark) }
 
 // treeSpot is the place of a Task tab in its Project's tree: a build Task or
 // the QA Task under it, in the last group of the tree or not.
@@ -37,44 +44,45 @@ var treeBranches = map[treeSpot]string{
 // the label of its place in the tree.
 type projectTab struct{ ID, Window, Label string }
 
-// projectLead is the Lead whose session holds the Task's tab: the Lead
-// itself, the Lead whose run started a build Task, or the Lead of a QA
-// Task's build Task. Only the loop calls it.
-func (s *Scheduler) projectLead(r *Record) (*Record, bool) {
-	id := r.Lead
-	switch r.Kind {
-	case lifecycle.KindLead:
-		id = r.ID
-	case lifecycle.KindQA:
-		if b, ok := s.recs[strings.TrimPrefix(r.ID, qaPrefix)]; ok {
-			id = b.Lead
+// sessionLead is the Lead of the Project's session, or nil while the
+// Project has none. A Lead that is not Done comes first. Only the loop calls
+// it.
+func (s *Scheduler) sessionLead(session string) *Record {
+	var lead *Record
+	for _, r := range s.list() {
+		if r.Kind == lifecycle.KindLead && r.Session == session && (lead == nil || lead.Stage == lifecycle.Done) {
+			lead = r
 		}
 	}
-	lead, ok := s.recs[id]
-	return lead, ok && lead.Kind == lifecycle.KindLead
+	return lead
 }
 
-// projectTabs is the tree of the Lead's session in tab order: the Lead's
-// tab, then each build Task of its run in the order of the split, each with
-// its QA Task after it (PROD-PROJ-015). A build Task that is not in the
-// split comes last, oldest first. A Task counts while it has a tab in the
-// session, and so does the Task opening, whose tab opens now. Only the loop
-// calls it.
-func (s *Scheduler) projectTabs(lead *Record, opening string) []projectTab {
+// projectTabs is the tree of the Project's session in tab order: the Lead's
+// tab, then each build Task of the session in the order of the split, each
+// with its QA Task after it (PROD-PROJ-015). A build Task that is not in the
+// split comes last, oldest first, and with no Lead each build Task is in
+// that order. A Task counts while it has a tab in the session, and so does
+// the Task opening, whose tab opens now. Only the loop calls it.
+func (s *Scheduler) projectTabs(session, opening string) []projectTab {
 	counts := func(r *Record) bool {
-		return r != nil && r.Session == lead.Session && (r.WindowID != "" || r.ID == opening)
+		return r != nil && r.Session == session && (r.WindowID != "" || r.ID == opening)
+	}
+	lead := s.sessionLead(session)
+	var split []string
+	if lead != nil {
+		split = lead.Split
 	}
 	var builds []*Record
 	for _, r := range s.recs {
-		if r.Kind == lifecycle.KindBuild && r.Lead == lead.ID {
+		if r.Kind == lifecycle.KindBuild && r.Session == session {
 			builds = append(builds, r)
 		}
 	}
 	at := func(r *Record) int {
-		if i := slices.Index(lead.Split, r.ID); i >= 0 {
+		if i := slices.Index(split, r.ID); i >= 0 {
 			return i
 		}
-		return len(lead.Split)
+		return len(split)
 	}
 	slices.SortFunc(builds, func(a, b *Record) int {
 		return cmp.Or(cmp.Compare(at(a), at(b)), a.CreatedAt.Compare(b.CreatedAt), strings.Compare(a.ID, b.ID))
@@ -105,71 +113,70 @@ func (s *Scheduler) newTabLabel(r Record) string {
 	label := r.tabLabel("")
 	s.call(func() {
 		rec, ok := s.recs[r.ID]
-		if !ok {
+		if !ok || !isProjectSession(rec.Session) {
 			return
 		}
-		if lead, ok := s.projectLead(rec); ok {
-			for _, t := range s.projectTabs(lead, r.ID) {
-				if t.ID == r.ID {
-					label = t.Label
-				}
+		for _, t := range s.projectTabs(rec.Session, r.ID) {
+			if t.ID == r.ID {
+				label = t.Label
 			}
 		}
 	})
 	return label
 }
 
-// layoutLater queues one layout step on the Lead's lane when the tree of its
-// session changed since the step that it queued last (ARCH-REX-013). Only
-// the loop calls it.
-func (s *Scheduler) layoutLater(lead *Record) {
-	tree := s.projectTabs(lead, "")
-	if slices.Equal(s.layouts[lead.ID], tree) {
+// layoutLater queues one layout step on the lane of the Project's session
+// when its tree changed since the step that it queued last (ARCH-REX-013).
+// Only the loop calls it.
+func (s *Scheduler) layoutLater(session string) {
+	tree := s.projectTabs(session, "")
+	if slices.Equal(s.layouts[session], tree) {
 		return
 	}
-	s.layouts[lead.ID] = tree
-	id := lead.ID
-	s.enqueue(id, func(ctx context.Context) { s.layout(ctx, id) })
+	s.layouts[session] = tree
+	s.enqueue(session, func(ctx context.Context) { s.layout(ctx, session) })
 }
 
-// layoutProjects queues the layout of each Lead's session whose tree
+// layoutProjects queues the layout of each Project's session whose tree
 // changed, so that a failed layout tries again. Only the loop calls it, at
 // each tick.
 func (s *Scheduler) layoutProjects() {
 	for _, r := range s.recs {
-		if r.Kind == lifecycle.KindLead {
-			s.layoutLater(r)
+		if isProjectSession(r.Session) {
+			s.layoutLater(r.Session)
 		}
 	}
 }
 
-// layout converges the tabs of the Lead's session on its tree
+// layout converges the tabs of the Project's session on its tree
 // (ARCH-REX-013). A failed Rex call logs a warning and forgets the tree, so
 // the next tick tries again. Only a lane calls it.
-func (s *Scheduler) layout(ctx context.Context, id string) {
+func (s *Scheduler) layout(ctx context.Context, session string) {
 	var tree []projectTab
-	var session string
+	var id, lead string
 	s.call(func() {
-		if lead, ok := s.recs[id]; ok {
-			if tree = s.projectTabs(lead, ""); len(tree) > 0 {
-				session = s.recs[tree[0].ID].SessionID
+		if tree = s.projectTabs(session, ""); len(tree) > 0 {
+			first := s.recs[tree[0].ID]
+			id = first.SessionID
+			if first.Kind == lifecycle.KindLead {
+				lead = first.ID
 			}
 		}
 	})
 	if len(tree) == 0 {
 		return
 	}
-	if err := s.arrange(ctx, session, id, tree); err != nil {
-		s.d.Log.Warn("lay out the tabs of the Project", "task", id, "err", err)
-		s.call(func() { delete(s.layouts, id) })
+	if err := s.arrange(ctx, id, lead, tree); err != nil {
+		s.d.Log.Warn("lay out the tabs of the Project", "session", session, "err", err)
+		s.call(func() { delete(s.layouts, session) })
 	}
 }
 
 // arrange moves each tab of the tree that is out of place, and renames each
 // tab whose label differs. The Lead's tab goes first, and each other tab
-// right after the tab of the tree before it. With no Lead's tab, the first
-// tab of the tree stays where it is. So each tab that lineup does not own
-// stays where Rex leaves it. Only a lane calls it.
+// right after the tab of the tree before it. With no Lead's tab, lead is ""
+// and the first tab of the tree stays where it is. So each tab that lineup
+// does not own stays where Rex leaves it. Only a lane calls it.
 func (s *Scheduler) arrange(ctx context.Context, session, lead string, tree []projectTab) error {
 	tabs, err := s.d.Rex.Tabs(ctx, session)
 	if err != nil {

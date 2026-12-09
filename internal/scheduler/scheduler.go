@@ -106,8 +106,8 @@ type Scheduler struct {
 	// asking holds each Lead whose delivery of a Worker's question waits on
 	// its lane.
 	asking map[string]bool
-	// layouts holds the tree of each Lead's session that its last layout
-	// step was queued for (ARCH-REX-013).
+	// layouts holds the tree of each Project's session that its last
+	// layout step was queued for (ARCH-REX-013).
 	layouts map[string][]projectTab
 }
 
@@ -357,8 +357,8 @@ func (s *Scheduler) save(r *Record, events ...store.Event) {
 		s.d.Log.Error("save", "task", r.ID, "err", err)
 	}
 	s.publish()
-	if lead, ok := s.projectLead(r); ok {
-		s.layoutLater(lead)
+	if isProjectSession(r.Session) {
+		s.layoutLater(r.Session)
 	}
 }
 
@@ -637,8 +637,9 @@ func (s *Scheduler) removeWorktree(ctx context.Context, r Record) {
 	})
 }
 
-// removeSession removes the Task's Repo session after the Repo's last
-// started Task, if the session holds no tab.
+// removeSession removes the Task's session after the last started Task of
+// the session, if the session holds no tab: a Repo session or the session of
+// a Project (PROD-PROJ-031).
 func (s *Scheduler) removeSession(ctx context.Context, r Record) {
 	var last bool
 	s.call(func() {
@@ -999,6 +1000,7 @@ func prURL(p *PRSnapshot) string {
 // status. Last, it tidies once, so it needs no tick.
 func (s *Scheduler) recover(ctx context.Context) {
 	s.renameRepoSessions(ctx)
+	s.joinProjectSessions(ctx)
 	live := map[string]map[string]bool{}
 	blocksOf := func(r *Record) (map[string]bool, bool) {
 		if blocks, ok := live[r.SessionID]; ok {
@@ -1107,7 +1109,7 @@ func (s *Scheduler) recover(ctx context.Context) {
 func (s *Scheduler) renameRepoSessions(ctx context.Context) {
 	renamed := map[string]bool{}
 	for _, r := range s.list() {
-		if r.Kind != lifecycle.KindBuild || r.Lead != "" {
+		if r.Kind != lifecycle.KindBuild || isProjectSession(r.Session) {
 			continue
 		}
 		key, _ := s.d.Config.SetUp(r.Repo)
@@ -1124,6 +1126,33 @@ func (s *Scheduler) renameRepoSessions(ctx context.Context) {
 			r.RepoLabel = r.Session
 		}
 		r.Session = key
+		s.save(r)
+	}
+}
+
+// joinProjectSessions moves each build Task whose Issue is in a Project into
+// the Project's session. A Record from before this rule has the Repo's
+// session. The move keeps the tab's blocks running, and the layout then puts
+// the tab in the tree (PROD-PROJ-030). A failed move logs a warning and keeps
+// the Record, so the next start tries again. Only the loop calls it.
+func (s *Scheduler) joinProjectSessions(ctx context.Context) {
+	for _, r := range s.list() {
+		if r.Kind != lifecycle.KindBuild || r.Issue == nil || r.Issue.ProjectName == "" || isProjectSession(r.Session) {
+			continue
+		}
+		label := projectSession(r.Issue.ProjectName)
+		if r.WindowID != "" {
+			to, err := s.d.Rex.EnsureSession(ctx, label)
+			if err == nil {
+				err = s.d.Rex.MoveWindowTo(ctx, r.SessionID, r.WindowID, to)
+			}
+			if err != nil {
+				s.d.Log.Warn("move the tab into the Project's session", "task", r.ID, "session", label, "err", err)
+				continue
+			}
+			r.SessionID = to
+		}
+		r.Session = label
 		s.save(r)
 	}
 }

@@ -327,6 +327,19 @@ func (f *fakeRex) MoveWindow(_ context.Context, _, window, after string) error {
 	return nil
 }
 
+func (f *fakeRex) MoveWindowTo(_ context.Context, _, window, to string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.calls = append(f.calls, "move "+window+" to "+to)
+	for _, t := range f.tabs {
+		if t.WindowID == window {
+			t.SessionID = to
+		}
+	}
+	f.order = append(slices.DeleteFunc(f.order, func(w string) bool { return w == window }), window)
+	return nil
+}
+
 // allSplits returns every split that Split opened, closed or not.
 func (f *fakeRex) allSplits() []split {
 	f.mu.Lock()
@@ -856,6 +869,9 @@ type fakeTracker struct {
 	brief       string
 	issues      []ProjectIssue
 	completed   []string
+	// projects is the name of the Project of each Issue that Lookup gives
+	// one.
+	projects map[string]string
 }
 
 type fixCall struct {
@@ -873,8 +889,9 @@ func (t *fakeTracker) Lookup(_ context.Context, kind, id string) (Issue, error) 
 	if slices.ContainsFunc(t.issues, func(is ProjectIssue) bool { return is.Identifier == id }) {
 		branch = "ada/" + strings.ToLower(id)
 	}
+	project := t.projects[id]
 	t.mu.Unlock()
-	return Issue{Kind: kind, Identifier: id, Title: title, BranchName: branch, TeamKey: "ENG"}, nil
+	return Issue{Kind: kind, Identifier: id, Title: title, BranchName: branch, TeamKey: "ENG", ProjectName: project}, nil
 }
 func (t *fakeTracker) Begin(context.Context, Issue) error { return nil }
 

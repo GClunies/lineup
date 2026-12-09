@@ -602,7 +602,12 @@ func (s *Scheduler) add(ctx context.Context, req Request, lead string) (TaskView
 				r.Branch = "lineup/" + strings.ToLower(r.ID) + "-" + slug
 			}
 		}
+		// A Task whose Issue is in a Project opens in the Project's session,
+		// also before the Project has a Lead (PROD-PROJ-015).
 		session := key
+		if r.Issue != nil && r.Issue.ProjectName != "" {
+			session = projectSession(r.Issue.ProjectName)
+		}
 		if lead != "" {
 			l, ok := s.recs[lead]
 			if !ok || l.Stage != lifecycle.Running {
@@ -612,9 +617,9 @@ func (s *Scheduler) add(ctx context.Context, req Request, lead string) (TaskView
 				return errStarted
 			}
 			// A Task that a run starts belongs to the Lead's Project, also
-			// when its Tracker names no Project for the Issue, as GitHub
-			// does (PROD-BOARD-029, PROD-WORKER-017).
-			if r.Issue != nil && l.Project != nil && r.Issue.ProjectName == "" {
+			// when its Tracker names another Project or none for the Issue
+			// (PROD-BOARD-029, PROD-WORKER-017).
+			if r.Issue != nil && l.Project != nil {
 				r.Issue.ProjectName = l.Project.Name
 			}
 			// A Task of a run opens in the Project's session (PROD-PROJ-015).
