@@ -266,7 +266,7 @@ func cmdReviews(c scheduler.Client, args []string, out io.Writer) error {
 	}
 	switch {
 	case fs.NArg() == 0:
-	case fs.NArg() >= 1 && !asJSON && fs.Arg(0) == "start":
+	case !asJSON && fs.Arg(0) == "start":
 		return cmdReviewsStart(c, fs.Args()[1:], out)
 	case fs.NArg() == 1 && !asJSON && (fs.Arg(0) == "pause" || fs.Arg(0) == "resume"):
 		if err := c.Do(scheduler.Request{Op: "reviews-" + fs.Arg(0)}, nil); err != nil {
@@ -452,8 +452,14 @@ func cmdLs(c scheduler.Client, args []string, out io.Writer) error {
 	if asJSON {
 		return json.NewEncoder(out).Encode(v)
 	}
-	if counts := thresholdCounts(v); counts != "" {
-		fmt.Fprintln(out, counts)
+	var counts []string
+	for _, t := range v.Thresholds {
+		if t.Threshold > 0 {
+			counts = append(counts, t.String())
+		}
+	}
+	if len(counts) > 0 {
+		fmt.Fprintln(out, strings.Join(counts, " · "))
 	}
 	tw := tabwriter.NewWriter(out, 0, 2, 2, ' ', 0)
 	for _, t := range v.Tasks {
@@ -617,26 +623,12 @@ func cmdQA(c scheduler.Client, args []string, out io.Writer) error {
 }
 
 func cmdSet(c scheduler.Client, args []string, out io.Writer) error {
-	if len(args) != 2 {
-		return fmt.Errorf("%w: lineup set <task> key=value", errUsage)
-	}
-	k, v, ok := strings.Cut(args[1], "=")
-	if !ok || k == "" {
-		return fmt.Errorf("%w: lineup set <task> key=value", errUsage)
-	}
-	return c.Do(scheduler.Request{Op: "set", Task: args[0], Key: k, Value: v}, nil)
-}
-
-// thresholdCounts joins the count of each kind that has a threshold, for
-// example build 4/5 · review 1/3.
-func thresholdCounts(v scheduler.BoardView) string {
-	var counts []string
-	for _, t := range v.Thresholds {
-		if t.Threshold > 0 {
-			counts = append(counts, t.String())
+	if len(args) == 2 {
+		if k, v, ok := strings.Cut(args[1], "="); ok && k != "" {
+			return c.Do(scheduler.Request{Op: "set", Task: args[0], Key: k, Value: v}, nil)
 		}
 	}
-	return strings.Join(counts, " · ")
+	return fmt.Errorf("%w: lineup set <task> key=value", errUsage)
 }
 
 // cmdThreshold prints the count and the threshold of each kind of work, one
@@ -645,8 +637,7 @@ func thresholdCounts(v scheduler.BoardView) string {
 // (PROD-LIFE-024).
 func cmdThreshold(c scheduler.Client, args []string, out io.Writer) error {
 	const use = "lineup threshold [<kind> <n>], where kind is projects, build, review, or qa, and n is at least 1, or off"
-	switch len(args) {
-	case 0:
+	if len(args) == 0 {
 		var v scheduler.BoardView
 		if err := c.Do(scheduler.Request{Op: "ls"}, &v); err != nil {
 			return err
@@ -655,8 +646,8 @@ func cmdThreshold(c scheduler.Client, args []string, out io.Writer) error {
 			fmt.Fprintln(out, v.Threshold(k))
 		}
 		return nil
-	case 2:
-	default:
+	}
+	if len(args) != 2 {
 		return fmt.Errorf("%w: %s", errUsage, use)
 	}
 	k, kerr := lifecycle.ParseThresholdKind(args[0])
