@@ -60,7 +60,7 @@ A Project is done when each of its Issues is done or dropped, and each of its QA
 
 ## PROD-PROJ-015: Each Project has its own Rex session
 
-Each Project has its own Rex session, named by the Project, for example `◆ Billing`. The session holds the Lead's tab first, and then the tabs of the Project's Tasks from every Repo, in the order of the split. Each Worker runs in its own worktree of its own Repo. A QA Task of the Project opens in this session, right after the tab of its build Task.
+Each Project has its own Rex session, named by the Project, for example `◆ Billing`. Each build Task whose Issue is in the Project opens in this session, also while the Project has no Lead. The Lead opens in the same session, and its tab goes first. Then come the tabs of the Project's Tasks from every Repo, in the order of the split. Each Worker runs in its own worktree of its own Repo. A QA Task of the Project opens right after the tab of its build Task.
 
 ## PROD-PROJ-016: The tab labels of a Project form a tree
 
@@ -86,9 +86,9 @@ When a Project already holds Issues, links, or started Tasks, the Lead reads the
 
 If the overview or the readme of a Project holds text before the Brief, the Lead puts that text under the headings of the Brief. It shows the full Brief to the user, and it writes the Brief only after the user's yes. No text of the earlier overview goes away without the user's yes.
 
-## PROD-PROJ-022: Started Tasks join their Project at the end of Shaping
+## PROD-PROJ-022: Started Tasks join their Lead at the end of Shaping
 
-When the Shaping of a Project ends, each started Task of the Project joins it. lineup moves the tab of the Task into the session of the Project, at its place in the tree. The Worker of the Task gets the Brief as a recorded steer. From then on, its questions go to the Lead.
+When the Shaping of a Project ends, each started Task of the Project joins its Lead. The Worker of the Task gets the Brief as a recorded steer. From then on, its questions go to the Lead.
 
 ## PROD-PROJ-023: `lineup project --new` creates a Project
 
@@ -117,3 +117,11 @@ Each close of a Task of a running Project asks the user: Done or Drop. Done mark
 ## PROD-PROJ-029: The Lead knows the state of its Project before each turn
 
 Before each turn, the Lead gets each Task of its Project, with its Stage and its flag, and each PR of the Project that is ready to land. So the Lead answers about the Project from its current state. lineup types into the Lead only the questions of its Workers, and it reports no alert to the Lead.
+
+## PROD-PROJ-030: lineup moves the tab of a Project's Task into the Project's session
+
+At its start, lineup moves the tab of each build Task whose Issue is in a Project into the session of the Project, when the tab is in another session. The Worker keeps running in the tab, and the tab takes its place in the tree.
+
+## PROD-PROJ-031: lineup removes the session of a Project after its last tab closes
+
+lineup removes the session of a Project after the last Task tab in it closes, also when the Project has no Lead. A session that holds a tab that the user or another Scheduler opened stays.

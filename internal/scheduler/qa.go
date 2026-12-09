@@ -58,8 +58,8 @@ func (s *Scheduler) addQA(build Record, qa QA) {
 	}
 	pr := *build.PR
 	session := qaSession
-	if lead, ok := s.recs[build.Lead]; ok {
-		session = lead.Session
+	if isProjectSession(build.Session) {
+		session = build.Session
 	}
 	r := &Record{
 		Title: build.Title, Repo: build.Repo, RepoSlug: build.RepoSlug, Session: session, RepoLabel: build.RepoLabel,

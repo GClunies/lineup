@@ -262,6 +262,13 @@ func (c *Client) MoveWindow(ctx context.Context, session, window, after string) 
 	return err
 }
 
+// MoveWindowTo moves the tab to the end of the session to, and its blocks
+// keep running.
+func (c *Client) MoveWindowTo(ctx context.Context, session, window, to string) error {
+	_, err := c.run(ctx, "window", "move", "-s", session, window, "--to", to)
+	return err
+}
+
 func (c *Client) DestroySession(ctx context.Context, session string) error {
 	_, err := c.run(ctx, "session", "kill", session)
 	if IsNotFound(err) {

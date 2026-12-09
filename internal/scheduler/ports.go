@@ -55,6 +55,9 @@ type Rex interface {
 	// MoveWindow moves the tab right after the tab after, or first when after
 	// is "". A missing tab is no error.
 	MoveWindow(ctx context.Context, session, window, after string) error
+	// MoveWindowTo moves the tab to the end of the session to, and its blocks
+	// keep running.
+	MoveWindowTo(ctx context.Context, session, window, to string) error
 	DestroySession(ctx context.Context, session string) error
 	// Blocks returns the IDs of the live blocks in a session. A missing session has none.
 	Blocks(ctx context.Context, session string) (map[string]bool, error)

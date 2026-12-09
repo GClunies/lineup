@@ -82,6 +82,10 @@ func (p rexPort) MoveWindow(ctx context.Context, session, window, after string) 
 	return p.c.MoveWindow(ctx, session, window, after)
 }
 
+func (p rexPort) MoveWindowTo(ctx context.Context, session, window, to string) error {
+	return p.c.MoveWindowTo(ctx, session, window, to)
+}
+
 func (p rexPort) DestroySession(ctx context.Context, session string) error {
 	return p.c.DestroySession(ctx, session)
 }
@@ -947,7 +951,12 @@ func (g githubTracker) Lookup(ctx context.Context, identifier string) (scheduler
 	if err != nil {
 		return scheduler.Issue{}, err
 	}
-	return scheduler.Issue{Identifier: is.ID(), Title: is.Title, URL: is.URL, BranchName: is.Branch()}, nil
+	out := scheduler.Issue{Identifier: is.ID(), Title: is.Title, URL: is.URL, BranchName: is.Branch()}
+	// An Issue in more than one GitHub Project takes the first one.
+	if len(is.Projects) > 0 {
+		out.ProjectName = is.Projects[0]
+	}
+	return out, nil
 }
 
 func (g githubTracker) Begin(ctx context.Context, is scheduler.Issue) error {

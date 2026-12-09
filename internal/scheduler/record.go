@@ -37,8 +37,8 @@ type Record struct {
 	RepoSlug string `json:"repo_slug"`
 	// Session is the label of the Rex session: the Repo key for a build Task,
 	// reviewSession for a review Task, and qaSession for a QA Task. A Lead,
-	// each build Task of its run, and their QA Tasks have the Project's
-	// session (PROD-PROJ-015).
+	// each build Task whose Issue is in its Project, and their QA Tasks have
+	// the Project's session (PROD-PROJ-015).
 	Session   string `json:"session"`
 	RepoLabel string `json:"repo_label,omitempty"`
 	// Branch is "" for a review Task: lineup makes no branch for it.
