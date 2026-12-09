@@ -663,12 +663,12 @@ func (m trackerMux) CompleteProject(ctx context.Context, p scheduler.Project) er
 	return pt.CompleteProject(ctx, p)
 }
 
-type trackerPort struct{ cfg *config.Global }
+type linearTracker struct{ cfg *config.Global }
 
 // Project finds the Linear Project that ref names in the signed-in
 // workspaces. Its overview is the Brief (PROD-PROJ-003). With no signed-in
 // workspace, the Projects of Linear are off.
-func (p *trackerPort) Project(ctx context.Context, ref string) (scheduler.Project, error) {
+func (p *linearTracker) Project(ctx context.Context, ref string) (scheduler.Project, error) {
 	wss, err := linear.Workspaces()
 	if err != nil {
 		return scheduler.Project{}, err
@@ -693,14 +693,14 @@ func (p *trackerPort) Project(ctx context.Context, ref string) (scheduler.Projec
 }
 
 // ProjectsOn reports whether a Linear workspace is signed in.
-func (p *trackerPort) ProjectsOn() bool {
+func (p *linearTracker) ProjectsOn() bool {
 	wss, err := linear.Workspaces()
 	return err == nil && len(wss) > 0
 }
 
 // CreateProject creates the Linear Project in the signed-in workspace that
 // has its team (PROD-PROJ-032).
-func (p *trackerPort) CreateProject(ctx context.Context, np scheduler.NewProject) (scheduler.Project, error) {
+func (p *linearTracker) CreateProject(ctx context.Context, np scheduler.NewProject) (scheduler.Project, error) {
 	c, ws, team, err := p.team(ctx, np.Team)
 	if err != nil {
 		return scheduler.Project{}, err
@@ -726,7 +726,7 @@ func issueState(stateType string) scheduler.IssueState {
 
 // CompleteProject marks the Linear Project completed in the workspace that
 // holds it (PROD-PROJ-014).
-func (p *trackerPort) CompleteProject(ctx context.Context, pr scheduler.Project) error {
+func (p *linearTracker) CompleteProject(ctx context.Context, pr scheduler.Project) error {
 	wss, err := linear.Workspaces()
 	if err != nil {
 		return err
@@ -739,7 +739,7 @@ func (p *trackerPort) CompleteProject(ctx context.Context, pr scheduler.Project)
 	return fmt.Errorf("not signed in to the Linear workspace %s: run `lineup login %s`", pr.Workspace, pr.Workspace)
 }
 
-func (p *trackerPort) client(wsID string) (*linear.Client, linear.Workspace, error) {
+func (p *linearTracker) client(wsID string) (*linear.Client, linear.Workspace, error) {
 	wss, err := linear.Workspaces()
 	if err != nil {
 		return nil, linear.Workspace{}, err
@@ -752,7 +752,7 @@ func (p *trackerPort) client(wsID string) (*linear.Client, linear.Workspace, err
 	return nil, linear.Workspace{}, fmt.Errorf("not signed in to Linear workspace %s: run `lineup login`", wsID)
 }
 
-func (p *trackerPort) issue(ctx context.Context, wsID, identifier string) (linear.Issue, error) {
+func (p *linearTracker) issue(ctx context.Context, wsID, identifier string) (linear.Issue, error) {
 	c, _, err := p.client(wsID)
 	if err != nil {
 		return linear.Issue{}, err
@@ -760,7 +760,7 @@ func (p *trackerPort) issue(ctx context.Context, wsID, identifier string) (linea
 	return c.Issue(ctx, identifier)
 }
 
-func (p *trackerPort) setDescription(ctx context.Context, wsID, issueID, description string) error {
+func (p *linearTracker) setDescription(ctx context.Context, wsID, issueID, description string) error {
 	c, _, err := p.client(wsID)
 	if err != nil {
 		return err
@@ -768,7 +768,7 @@ func (p *trackerPort) setDescription(ctx context.Context, wsID, issueID, descrip
 	return c.SetDescription(ctx, issueID, description)
 }
 
-func (p *trackerPort) Lookup(ctx context.Context, identifier string) (scheduler.Issue, error) {
+func (p *linearTracker) Lookup(ctx context.Context, identifier string) (scheduler.Issue, error) {
 	wss, err := linear.Workspaces()
 	if err != nil {
 		return scheduler.Issue{}, err
@@ -795,7 +795,7 @@ func (p *trackerPort) Lookup(ctx context.Context, identifier string) (scheduler.
 	return scheduler.Issue{}, fmt.Errorf("issue %s: %w", identifier, errors.Join(errs...))
 }
 
-func (p *trackerPort) Begin(ctx context.Context, is scheduler.Issue) error {
+func (p *linearTracker) Begin(ctx context.Context, is scheduler.Issue) error {
 	c, _, err := p.client(is.Workspace)
 	if err != nil {
 		return err
@@ -803,7 +803,7 @@ func (p *trackerPort) Begin(ctx context.Context, is scheduler.Issue) error {
 	return c.AssignToMe(ctx, is.ID)
 }
 
-func (p *trackerPort) SetStatus(ctx context.Context, is scheduler.Issue, event string) error {
+func (p *linearTracker) SetStatus(ctx context.Context, is scheduler.Issue, event string) error {
 	c, ws, err := p.client(is.Workspace)
 	if err != nil {
 		return err
@@ -819,13 +819,13 @@ func (p *trackerPort) SetStatus(ctx context.Context, is scheduler.Issue, event s
 	return c.SetStatusByName(ctx, full, status)
 }
 
-func (p *trackerPort) Description(ctx context.Context, is scheduler.Issue) (string, error) {
+func (p *linearTracker) Description(ctx context.Context, is scheduler.Issue) (string, error) {
 	full, err := p.issue(ctx, is.Workspace, is.Identifier)
 	return full.Description, err
 }
 
 // Create files the fix Issue, assigned to the user, where fixTeam puts it.
-func (p *trackerPort) Create(ctx context.Context, build *scheduler.Issue, repo, title, description string) (scheduler.Issue, error) {
+func (p *linearTracker) Create(ctx context.Context, build *scheduler.Issue, repo, title, description string) (scheduler.Issue, error) {
 	c, ws, n, err := p.fixTeam(ctx, build, repo)
 	if err != nil {
 		return scheduler.Issue{}, err
@@ -846,7 +846,7 @@ func (p *trackerPort) Create(ctx context.Context, build *scheduler.Issue, repo, 
 // fixTeam is the team and the Project of the build Task's Issue. With no
 // build Issue, it is the first of the Repo's teams, in the first signed-in
 // workspace that has the team (PROD-QA-011).
-func (p *trackerPort) fixTeam(ctx context.Context, build *scheduler.Issue, repo string) (*linear.Client, linear.Workspace, linear.NewIssue, error) {
+func (p *linearTracker) fixTeam(ctx context.Context, build *scheduler.Issue, repo string) (*linear.Client, linear.Workspace, linear.NewIssue, error) {
 	if build != nil {
 		c, ws, err := p.client(build.Workspace)
 		if err != nil {
@@ -868,7 +868,7 @@ func (p *trackerPort) fixTeam(ctx context.Context, build *scheduler.Issue, repo 
 }
 
 // team is the team of the key in the first signed-in workspace that has it.
-func (p *trackerPort) team(ctx context.Context, key string) (*linear.Client, linear.Workspace, linear.Team, error) {
+func (p *linearTracker) team(ctx context.Context, key string) (*linear.Client, linear.Workspace, linear.Team, error) {
 	wss, err := linear.Workspaces()
 	if err != nil {
 		return nil, linear.Workspace{}, linear.Team{}, err
@@ -1097,7 +1097,7 @@ type configPort struct {
 	judge  route.Judge
 }
 
-// linearIssues is the part of trackerPort that the routing of a Linear Issue uses.
+// linearIssues is the part of linearTracker that the routing of a Linear Issue uses.
 type linearIssues interface {
 	issue(ctx context.Context, wsID, identifier string) (linear.Issue, error)
 	setDescription(ctx context.Context, wsID, issueID, description string) error

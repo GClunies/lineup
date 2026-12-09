@@ -103,7 +103,7 @@ func serve() error {
 		return fmt.Errorf("rex: %w", err)
 	}
 	local := localissues.Store{Dir: cfg.LocalIssuesDir(), Prefixes: cfg.Prefixes()}
-	lin := &trackerPort{cfg: cfg}
+	lin := &linearTracker{cfg: cfg}
 	tracker := trackerMux{kinds: map[string]issueTracker{
 		scheduler.KindLinear: lin,
 		scheduler.KindGitHub: githubTracker{c: gh.Client, labels: cfg.GitHubLabels(), stateDir: stateDir()},
