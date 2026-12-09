@@ -169,7 +169,7 @@ func (p *githubPort) RepoSlug(ctx context.Context, repoPath string) (string, err
 func (p *githubPort) Poll(ctx context.Context, keys []scheduler.PRKey) (map[scheduler.PRKey]scheduler.PRSnapshot, error) {
 	gk := make([]github.Key, len(keys))
 	for i, k := range keys {
-		gk[i] = github.Key{Repo: k.Repo, Branch: k.Branch, Bot: k.Bot}
+		gk[i] = github.Key(k)
 	}
 	prs, err := p.c.Snapshot(ctx, gk)
 	if err != nil {
@@ -181,7 +181,7 @@ func (p *githubPort) Poll(ctx context.Context, keys []scheduler.PRKey) (map[sche
 		if err != nil {
 			return nil, err
 		}
-		out[scheduler.PRKey{Repo: k.Repo, Branch: k.Branch, Bot: k.Bot}] = scheduler.PRSnapshot{Number: pr.Number, URL: pr.URL, ClosedAt: pr.ClosedAt, Raw: raw,
+		out[scheduler.PRKey(k)] = scheduler.PRSnapshot{Number: pr.Number, URL: pr.URL, ClosedAt: pr.ClosedAt, Raw: raw,
 			MergeCommit: pr.MergeCommit, MergedAt: pr.MergedAt}
 	}
 	return out, nil
@@ -190,7 +190,7 @@ func (p *githubPort) Poll(ctx context.Context, keys []scheduler.PRKey) (map[sche
 func (p *githubPort) ReviewPRs(ctx context.Context, keys []scheduler.ReviewKey) (map[scheduler.ReviewKey]scheduler.ReviewSnapshot, error) {
 	refs := make([]github.PRRef, len(keys))
 	for i, k := range keys {
-		refs[i] = github.PRRef{Repo: k.Repo, Number: k.Number}
+		refs[i] = github.PRRef(k)
 	}
 	prs, err := p.c.ReviewedPRs(ctx, p.viewer, refs)
 	if err != nil {
@@ -198,10 +198,7 @@ func (p *githubPort) ReviewPRs(ctx context.Context, keys []scheduler.ReviewKey) 
 	}
 	out := map[scheduler.ReviewKey]scheduler.ReviewSnapshot{}
 	for ref, pr := range prs {
-		out[scheduler.ReviewKey{Repo: ref.Repo, Number: ref.Number}] = scheduler.ReviewSnapshot{
-			Repo: pr.Repo, Number: pr.Number, URL: pr.URL, Title: pr.Title, State: pr.State,
-			Fork: pr.Fork, Head: pr.Head, Base: pr.Base, ReviewedAt: pr.ReviewedAt,
-		}
+		out[scheduler.ReviewKey(ref)] = scheduler.ReviewSnapshot(*pr)
 	}
 	return out, nil
 }
@@ -317,10 +314,7 @@ func (p harnessPort) Prompt(ctx context.Context, w scheduler.WorkerSpec) (string
 	st := res.Stages[w.Stage]
 	info := claude.TaskInfo{ID: w.Task, Ask: w.Text, PRURL: w.PRURL, Branch: w.Branch, Repo: w.Repo, PR: res.PR,
 		ReviewCycle: w.ReviewCycle, Bar: w.Bar, Standing: w.Standing, Restart: w.Restart, Steers: w.Steers,
-		Brief: w.Brief, Results: w.Results}
-	if q := w.Question; q != nil {
-		info.Question = &claude.QuestionInfo{Task: q.Task, Title: q.Title, Repo: q.Repo, Stage: q.Stage, Text: q.Text}
-	}
+		Brief: w.Brief, Results: w.Results, Question: (*claude.QuestionInfo)(w.Question)}
 	switch w.Kind {
 	case lifecycle.KindReview:
 		info.ReviewWorktree, info.Queue = w.Worktree, w.Queue
@@ -1264,7 +1258,7 @@ func (p configPort) QA(repo string) (scheduler.QA, error) {
 
 func (p configPort) Merged(repo string, overrides map[string]string) (scheduler.Merged, error) {
 	m, err := p.cfg.Merged(repo, overrides)
-	return scheduler.Merged{CloseTab: m.CloseTab, KeepWorktree: m.KeepWorktree}, err
+	return scheduler.Merged(m), err
 }
 
 func (p configPort) RepoForGitHub(slug string) (string, bool) { return p.cfg.CheckoutFor(slug) }
