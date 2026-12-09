@@ -1,0 +1,42 @@
+internal/board/issuekind.go
+  s_6f800cfffa8178::t_38d6e52b36c4d4 194
+  s_6f800cfffa8178::t_640a442b07e380 205
+  s_6f800cfffa8178::t_f49c8310439d1b 4
+internal/board/view.go
+  s_6f800cfffa8178::t_4f0bdab108d945 71-72
+  s_6f800cfffa8178::t_4b7ed2b0e38691 84-85
+  s_6f800cfffa8178::t_2682e4792c7d04 862-863
+internal/board/model.go
+  s_6f800cfffa8178::t_c16fb62ab15b5c 193-194
+  s_6f800cfffa8178::t_358e53f4e314b4 190-191
+  s_6f800cfffa8178::t_2322076182e579 502-509
+  s_6f800cfffa8178::t_b0bed5b3dc719a 673
+  s_6f800cfffa8178::t_7857417ed04301 6
+internal/board/start.go
+  s_6f800cfffa8178::t_f0f47519d7dc4c 141-144
+  s_6f800cfffa8178::t_1ccba06e199aa7 4
+  s_6f800cfffa8178::t_3903ad04130521 227
+  s_6f800cfffa8178::t_70761687fd99ef 285-286
+internal/board/capture.go
+  s_6f800cfffa8178::t_d52d7438d7c024 184-188
+internal/board/run.go
+  s_6f800cfffa8178::t_047849e66bc8e6 38
+internal/board/github.go
+  s_6f800cfffa8178::t_160d0c522282af 69-71
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "ad830baf8c82f64f8bb4ac0e16b5df127549ca8f",
+  "prompts": {},
+  "sessions": {
+    "s_6f800cfffa8178": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b7cd6050-fc93-4016-a9bb-c404748eeceb",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}

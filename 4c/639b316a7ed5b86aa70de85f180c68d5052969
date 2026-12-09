@@ -1,0 +1,24 @@
+internal/board/issues_test.go
+  s_6f800cfffa8178::t_a94ece0f1f5359 306-307
+internal/board/issuekind_test.go
+  s_6f800cfffa8178::t_d11107f4dc5c98 39-40
+  s_6f800cfffa8178::t_a2cba660c78a03 65-67
+internal/board/groups_test.go
+  s_6f800cfffa8178::t_cfa790832c6e1c 115-116
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "4c639b316a7ed5b86aa70de85f180c68d5052969",
+  "prompts": {},
+  "sessions": {
+    "s_6f800cfffa8178": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b7cd6050-fc93-4016-a9bb-c404748eeceb",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
