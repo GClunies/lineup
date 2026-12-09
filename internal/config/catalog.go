@@ -28,17 +28,27 @@ const (
 
 var levelNames = []string{LevelTop: "top level", LevelDefaults: "[defaults]", LevelOwner: "owner/*", LevelRepo: "owner/repo"}
 
+// String is the name of the level that an error gives: top level,
+// [defaults], owner/*, or owner/repo.
 func (l Level) String() string { return levelNames[l] }
 
+// MarshalText writes the level as its String, so the JSON of lineup config
+// keys names each level.
 func (l Level) MarshalText() ([]byte, error) { return []byte(l.String()), nil }
 
 // ValueType is the type of a key's value.
 type ValueType string
 
+// The types of a key's value.
 const (
-	TypeInt      ValueType = "int"
-	TypeString   ValueType = "string"
-	TypeBool     ValueType = "bool"
+	// TypeInt is a whole number. Values, when set, lists the words that the
+	// key takes in place of a number.
+	TypeInt ValueType = "int"
+	// TypeString is any string.
+	TypeString ValueType = "string"
+	// TypeBool is true or false.
+	TypeBool ValueType = "bool"
+	// TypeDuration is a duration such as 30s.
 	TypeDuration ValueType = "duration"
 	// TypeEnum is a string that is one of the key's Values.
 	TypeEnum ValueType = "enum"
@@ -55,8 +65,8 @@ const (
 // The restarts that apply a change. The Board and the Hub read some keys,
 // and only lineup restart starts them again (PROD-CONFIG-007).
 const (
-	RestartAll       = "lineup restart"
-	RestartScheduler = "lineup restart scheduler"
+	RestartAll       = "lineup restart"           // the Scheduler, the Board, and the Hub
+	RestartScheduler = "lineup restart scheduler" // the Scheduler alone
 )
 
 // Key is one key of the config file.

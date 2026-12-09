@@ -46,6 +46,8 @@ const (
 // their order in the lifecycle.
 var trackerEvents = []string{"started", "in_review", "merged", "qa_passed", "closed"}
 
+// Resolved is the configuration of one Task: the layers of its Repo, lowest
+// first, then the Task overrides.
 type Resolved struct {
 	// PR is false for a Task whose work ends without a pull request.
 	PR           bool
@@ -61,6 +63,9 @@ type Resolved struct {
 	Claude string
 }
 
+// StageConfig is the Worker of one Stage: its model and effort, the skill
+// that starts its prompt, and a command that the prompt tells it to run
+// first.
 type StageConfig struct{ Model, Effort, Skill, Command string }
 
 // QA is a Repo's resolved [qa] layers. With Enabled, each merge of a build
@@ -73,6 +78,8 @@ type QA struct {
 
 const defaultMaxWait = 48 * time.Hour
 
+// Policy is the part of the configuration that the lifecycle reads: the
+// loop budgets and the Landing bar.
 func (r Resolved) Policy() lifecycle.Policy {
 	return lifecycle.Policy{Budgets: r.Budgets, Bar: r.Bar}
 }
@@ -373,6 +380,8 @@ type queueFile struct {
 	PRFilter
 }
 
+// Global is the loaded config file. Load parses and checks the file once,
+// and each method trusts the result (ARCH-CONFIG-001).
 type Global struct {
 	file     globalFile
 	board    Board
@@ -1247,6 +1256,8 @@ type Inherited struct {
 	LandingBar InheritedBar
 }
 
+// InheritedBot holds the [review_bot] keys that [defaults] and the owner/*
+// table set.
 type InheritedBot struct {
 	Name            string
 	MinReviewScore  *int

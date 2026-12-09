@@ -72,6 +72,8 @@ type Where struct {
 	Table string
 }
 
+// String names the level as an error does: the key of its Repo table, else
+// the name of the level.
 func (w Where) String() string {
 	if w.Table != "" {
 		return w.Table

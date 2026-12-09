@@ -10,6 +10,7 @@ import (
 // The Board takes the other side.
 type AgentSide string
 
+// The sides that the LINEUP pane can take. AgentLeft is the default.
 const (
 	AgentLeft   AgentSide = "left"
 	AgentRight  AgentSide = "right"
