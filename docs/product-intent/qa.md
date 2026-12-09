@@ -36,7 +36,7 @@ The `qa` threshold counts the QA Tasks in Verifying. With no `qa` threshold, eve
 
 ## PROD-QA-009: A pass ends the QA Task and tells the Tracker
 
-A pass moves the QA Task to Done with the outcome passed, and lineup writes the Tracker event `qa_passed` for the Task's Issue. The summary becomes the note. lineup closes the tab once the Worker stops working, and removes the QA worktree. A worktree with an uncommitted change stays, with the note that names its path.
+A pass moves the QA Task to Done with the outcome passed, and lineup writes the Tracker event `qa_passed` for the Task's Issue. The summary becomes the note. lineup closes the tab once the Worker stops working, and removes the QA worktree. A worktree with an uncommitted change stays for `keep_worktree_days`, with the note that names its path.
 
 ## PROD-QA-010: A failed QA Task offers three choices
 

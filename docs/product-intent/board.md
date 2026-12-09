@@ -181,3 +181,7 @@ In the Project view, the Task rows with `needs you`, `working`, `waiting`, or `Q
 ## PROD-BOARD-046: The Task rows of one word show in the order of the lifecycle
 
 In the Project view, the Lead comes first among the Task rows of one status word. The other Task rows of that word follow the order of their Stages in the lifecycle, for example `CI running` before `in review`, and `QA waiting` before `verifying`.
+
+## PROD-BOARD-047: The header shows the size of the worktrees
+
+The header gives the size on disk of the Tasks' worktrees, for example `14 GB in worktrees`, after `D done since yesterday` and before the threshold counts. It counts each size that lineup measured, and shows nothing while lineup has measured none. A size under 10 GB shows one decimal, for example `1.4 GB in worktrees`, and a size under 1 GB shows in MB.

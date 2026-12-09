@@ -30,9 +30,9 @@ When the user closes a Done Task, lineup removes the Task's clean worktree at on
 
 A `[merged]` table sits in `[defaults]` or in a Repo table, and each of its keys layers on its own. The value for the Task's own Repo applies. With `close_tab = true`, lineup closes the tab of each build Task that merges, once its Worker reports `idle` or `done`, or exits. It also removes the Repo session when the close leaves it empty. `close_tab` is off by default.
 
-## PROD-TABS-008: lineup never removes a worktree with uncommitted changes
+## PROD-TABS-008: lineup keeps a worktree with uncommitted changes for its keep period
 
-lineup never removes a worktree that has uncommitted changes, also when the user closes the tab. It keeps the worktree, and the Task's note reads `worktree kept: uncommitted changes in <path>`. lineup tries again at each poll, and removes the worktree after the user commits or discards the changes.
+When lineup must remove a worktree that has uncommitted changes, also at the user's close, it keeps the worktree for `keep_worktree_days`. Untracked files count as uncommitted changes. The value for the Task's own Repo applies, for a merged, closed, ad hoc, review, or QA Task. The Task's note reads `worktree kept until <date>: uncommitted changes in <path>`. lineup tries again at each poll, and removes the worktree after the user commits or discards the changes.
 
 ## PROD-TABS-009: A Done Task stays on the Board while it keeps a tab or a worktree
 
@@ -85,3 +85,19 @@ If lineup cannot remove the worktree of a Task, `lineup close <task>` prints the
 ## PROD-TABS-021: `lineup close` with no ID closes the Task of its tab
 
 `lineup close` with no Task ID closes the Task of the tab where it runs, as `lineup close <task>` does. In a tab of no Task, it closes the Task whose worktree holds the current folder. If no Task or more than one Task matches, the command fails and asks for the Task ID. The close continues after the command's own tab closes, so the tab, the worktree, and the Task all close.
+
+## PROD-TABS-022: lineup saves a worktree at the end of its keep period, then removes it
+
+When the keep period of a worktree ends, lineup saves its uncommitted changes, untracked files included, and its commits that no branch and no remote holds. The save is one commit under the ref `refs/lineup/saved/<task>` of the Repo. Then lineup removes the worktree, whatever it holds. The note of the Task reads `worktree saved: refs/lineup/saved/<task>`. `git switch -c <branch> refs/lineup/saved/<task>` in the Repo gives the files back.
+
+## PROD-TABS-023: `lineup worktrees` lists and removes the worktrees that no Task owns
+
+`lineup worktrees` lists each worktree in lineup's worktree folders that no Task owns, with its size on disk. A worktree with uncommitted changes shows `uncommitted`. lineup's worktree folders are the folders that hold the worktrees of its Tasks and Repos. `lineup worktrees --remove` saves each listed worktree under `refs/lineup/saved/<folder>` of its Repo, as at the end of a keep period, and removes it. `lineup worktrees --remove <path>` removes only that worktree.
+
+## PROD-TABS-024: lineup prunes the worktree records of a Repo after a removal
+
+After lineup removes a worktree, it runs `git worktree prune` in the worktree's Repo. So `git worktree list` shows no record of a folder that is gone. `lineup worktrees --remove` runs `git worktree prune` in each Repo of a Task.
+
+## PROD-TABS-025: `lineup ls --json` gives the size of each worktree
+
+`lineup ls --json` gives each Task that has a worktree its size on disk in `worktree_bytes`. lineup measures the sizes in the background about every 10 minutes, so a size can be 10 minutes old. A size that lineup has not measured yet is absent, never zero.
