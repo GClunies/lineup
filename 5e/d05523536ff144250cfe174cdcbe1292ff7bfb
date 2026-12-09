@@ -1,0 +1,24 @@
+internal/linear/auth_test.go
+  s_6f800cfffa8178::t_ff2e630102713a 131
+  s_6f800cfffa8178::t_ada291e253f4aa 82
+  s_6f800cfffa8178::t_578f5cd3502409 34
+internal/linear/workspace_test.go
+  s_6f800cfffa8178::t_545309cc52a5c3 6
+  s_6f800cfffa8178::t_42c90ba2618ebc 35
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "5ed05523536ff144250cfe174cdcbe1292ff7bfb",
+  "prompts": {},
+  "sessions": {
+    "s_6f800cfffa8178": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b7cd6050-fc93-4016-a9bb-c404748eeceb",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}

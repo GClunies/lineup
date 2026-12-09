@@ -1,0 +1,30 @@
+internal/github/reviewpoll.go
+  s_6f800cfffa8178::t_b2edff0f2a6a3b 18
+internal/github/issues.go
+  s_6f800cfffa8178::t_120b7342d22f96 78
+  s_6f800cfffa8178::t_0de2ad8b800de2 106
+internal/github/facts.go
+  s_6f800cfffa8178::t_4aad694b5f70f7 9
+internal/github/client.go
+  s_6f800cfffa8178::t_3da22a2d630033 43
+  s_6f800cfffa8178::t_5fdec8e9aefaf8 108
+  s_6f800cfffa8178::t_a015e32f8f6908 1-3
+  s_6f800cfffa8178::t_5bd763c3a78642 28
+  s_6f800cfffa8178::t_4e068c008d48c7 20
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "875c6023ca3b20126400732f30a19ed01e5298c8",
+  "prompts": {},
+  "sessions": {
+    "s_6f800cfffa8178": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b7cd6050-fc93-4016-a9bb-c404748eeceb",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}

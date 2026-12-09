@@ -1,0 +1,21 @@
+internal/localissues/localissues.go
+  s_6f800cfffa8178::t_86ecbf206e148f 149
+  s_6f800cfffa8178::t_e4b89c11c17bf1 22,25
+  s_6f800cfffa8178::t_66c348d3a415c3 41,44-50,52-53
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "2f62c5891dc0e7873d1cc023ceab3c37bbada585",
+  "prompts": {},
+  "sessions": {
+    "s_6f800cfffa8178": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b7cd6050-fc93-4016-a9bb-c404748eeceb",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}

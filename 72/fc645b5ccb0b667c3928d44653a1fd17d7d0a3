@@ -1,0 +1,37 @@
+internal/github/client.go
+  s_6f800cfffa8178::t_9c2fac8081ce2b 218-222
+  s_6f800cfffa8178::t_3e303dba52ce9f 183-187
+  s_6f800cfffa8178::t_036de4f8973250 182,210-217,223
+  s_6f800cfffa8178::t_91d25d21086693 228-230
+  s_6f800cfffa8178::t_46d5bf8bc20972 402-403
+  s_6f800cfffa8178::t_0c2f57ec3af8d0 266
+internal/github/own.go
+  s_6f800cfffa8178::t_036de4f8973250 42
+  s_6f800cfffa8178::t_6b7e4207d14b65 40-41
+  s_6f800cfffa8178::t_e38b5fd81ffc7e 55
+internal/github/detect.go
+  s_6f800cfffa8178::t_14c7eb1b1e2157 55
+internal/github/review.go
+  s_6f800cfffa8178::t_b8d8cf2de48b01 185
+  s_6f800cfffa8178::t_036de4f8973250 208-216,218,235-237
+  s_6f800cfffa8178::t_7fa8fcd8add6ee 234
+  s_6f800cfffa8178::t_dc15e4ebc4bf9f 217
+internal/github/reviewpoll.go
+  s_6f800cfffa8178::t_f1ea001d78a1b1 104
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "72fc645b5ccb0b667c3928d44653a1fd17d7d0a3",
+  "prompts": {},
+  "sessions": {
+    "s_6f800cfffa8178": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b7cd6050-fc93-4016-a9bb-c404748eeceb",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
