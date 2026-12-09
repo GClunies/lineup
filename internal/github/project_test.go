@@ -170,6 +170,38 @@ func TestCloseProjectClosesTheProject(t *testing.T) {
 	}
 }
 
+// A new Project belongs to the user's own account and links to the
+// repository (PROD-PROJ-023).
+func TestCreateProjectCreatesAProjectOfTheUserLinkedToTheRepository(t *testing.T) {
+	gh, calls := fakeProjectGH(t,
+		[2]string{"*createProjectV2*", `{"data":{"createProjectV2":{"projectV2":{"id":"PVT_9","title":"Search","url":"https://github.com/users/octo/projects/9"}}}}`},
+		[2]string{"*viewer*repository*", `{"data":{"viewer":{"id":"U_octo"},"repository":{"id":"R_data"}}}`})
+	p, err := gh.CreateProject(context.Background(), "Search", "acme/data")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := (Project{ID: "PVT_9", Title: "Search", URL: "https://github.com/users/octo/projects/9", Repos: []string{"acme/data"}}); !reflect.DeepEqual(p, want) {
+		t.Errorf("Project = %+v, want %+v", p, want)
+	}
+	got := calls()
+	if len(got) != 2 || !strings.HasSuffix(got[0], " -f owner=acme -f name=data") ||
+		!strings.Contains(got[1], "createProjectV2(input: {ownerId: $owner, title: $title, repositoryId: $repo})") ||
+		!strings.HasSuffix(got[1], " -f owner=U_octo -f title=Search -f repo=R_data") {
+		t.Errorf("calls %q, want the IDs of the user and the repository, then the create with them", got)
+	}
+}
+
+// A repository that GitHub does not have creates nothing.
+func TestCreateProjectCreatesNothingForAMissingRepository(t *testing.T) {
+	gh, calls := fakeProjectGH(t)
+	if _, err := gh.CreateProject(context.Background(), "Search", "acme/gone"); err == nil {
+		t.Fatal("want an error")
+	}
+	if got := calls(); len(got) != 1 || strings.Contains(got[0], "createProjectV2") {
+		t.Errorf("calls %q, want only the read of the IDs", got)
+	}
+}
+
 // lineup shapes a GitHub Project only when gh holds the project scope, and
 // the error tells the user how to add it (PROD-PROJ-004).
 func TestProjectScopeNeedsTheProjectScope(t *testing.T) {

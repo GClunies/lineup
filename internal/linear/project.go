@@ -133,6 +133,25 @@ func (c *Client) Project(ctx context.Context, id string) (ProjectDetail, error) 
 	return res.Project.detail()
 }
 
+// CreateProject creates an empty Project of the team with the name
+// (PROD-PROJ-023).
+func (c *Client) CreateProject(ctx context.Context, name, teamID string) (ProjectDetail, error) {
+	var res struct {
+		ProjectCreate struct {
+			Success bool               `json:"success"`
+			Project *projectDetailWire `json:"project"`
+		} `json:"projectCreate"`
+	}
+	q := `mutation($input: ProjectCreateInput!) { projectCreate(input: $input) { success project { id slugId name url teams { nodes { key } } } } }`
+	if err := c.query(ctx, q, map[string]any{"input": map[string]any{"name": name, "teamIds": []string{teamID}}}, &res); err != nil {
+		return ProjectDetail{}, err
+	}
+	if !res.ProjectCreate.Success || res.ProjectCreate.Project == nil {
+		return ProjectDetail{}, errors.New("Linear didn't create the Project")
+	}
+	return res.ProjectCreate.Project.detail()
+}
+
 // ProjectsNamed lists the Projects whose name is name, with case ignored. It
 // reads only their ID, name, and URL, because the Issues of 20 Projects cost
 // more than Linear allows in one query.
