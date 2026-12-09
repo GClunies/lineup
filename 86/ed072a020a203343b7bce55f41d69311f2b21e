@@ -1,0 +1,25 @@
+cmd/lineup/hub_test.go
+  s_6f800cfffa8178::t_0eef5ab97b74e8 47,88,155,373,809,829,845,860,960
+cmd/lineup/hub.go
+  s_6f800cfffa8178::t_fe31753dcbe4f3 410
+  s_6f800cfffa8178::t_2532cd7cb0ae2f 360
+  s_6f800cfffa8178::t_77fb8e73600faf 363
+  s_6f800cfffa8178::t_4aecc8d434601c 303-304
+  s_6f800cfffa8178::t_6c3b716340f36b 348
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "86ed072a020a203343b7bce55f41d69311f2b21e",
+  "prompts": {},
+  "sessions": {
+    "s_6f800cfffa8178": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b7cd6050-fc93-4016-a9bb-c404748eeceb",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
