@@ -17,20 +17,22 @@ import (
 	"github.com/gclunies/lineup/internal/termsafe"
 )
 
-// Renderer caches rendered lines per text and width: rendering runs chroma
-// for code blocks. Returned slices are shared, so callers must not change them.
+// A Renderer renders Markdown for the terminal. It caches the lines of each
+// text and width, because rendering runs chroma for code blocks. Callers
+// share the returned slices, so they must not change them.
 type Renderer struct {
 	dark  bool
 	mu    sync.Mutex
 	cache map[string][]string
 }
 
+// New returns a Renderer with the dark or the light style.
 func New(dark bool) *Renderer {
 	return &Renderer{dark: dark, cache: map[string][]string{}}
 }
 
-// Lines renders text to width columns. key names the text's owner; the cache
-// also keys on a hash of the text, so an edited description re-renders.
+// Lines renders text to width columns. key names the text's owner. The cache
+// also keys on a hash of the text, so an edited description renders again.
 func (r *Renderer) Lines(key, text string, width int) []string {
 	text = strings.TrimSpace(text)
 	if text == "" {
