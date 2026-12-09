@@ -12,11 +12,11 @@ type section struct{ key, heading string }
 var sections = []section{
 	{"needs_you", "Needs you"},
 	{"follow_up", "Follow-up"},
-	{"backlog", "Backlog"},
-	{"team", "Team"},
-	{"up_next", "Up next"},
 	{"working", "Working"},
 	{"waiting", "Waiting"},
+	{"up_next", "Up next"},
+	{"backlog", "Backlog"},
+	{"team", "Team"},
 	{"done", "Done"},
 }
 

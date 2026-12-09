@@ -277,7 +277,7 @@ func TestTheWorkViewShowsUpNextAndBacklogInTheirPlaces(t *testing.T) {
 	e.m = openAll(feed(e.m, boardMsg(v)))
 	e.m.width = 200
 	out := ansi.Strip(e.m.View().Content)
-	inOrder(t, out, "Needs you 2", "Backlog 1", "ENG-20", "Up next 2", "ENG-9", "LOCAL-1", "Working 3", "Waiting 1", "Done 1")
+	inOrder(t, out, "Needs you 2", "Working 3", "Waiting 1", "Up next 2", "ENG-9", "LOCAL-1", "Backlog 1", "ENG-20", "Done 1")
 }
 
 func TestJAndKMoveAcrossTaskAndIssueRows(t *testing.T) {
@@ -289,8 +289,8 @@ func TestJAndKMoveAcrossTaskAndIssueRows(t *testing.T) {
 		seen = append(seen, e.m.sel)
 		e.press("j")
 	}
-	want := []string{"ENG-588", "ENG-590", "group:Backlog", "ENG-20", "group:Up next", "ENG-9", "LOCAL-1", "group:Working", "ENG-601",
-		"WEB-12", "ENG-592", "group:Waiting", "ENG-571", "group:Done", "ENG-560", "ENG-560", "ENG-560", "ENG-560"}
+	want := []string{"ENG-588", "ENG-590", "group:Working", "ENG-601", "ENG-592", "WEB-12", "group:Waiting", "ENG-571", "group:Up next",
+		"ENG-9", "LOCAL-1", "group:Backlog", "ENG-20", "group:Done", "ENG-560", "ENG-560", "ENG-560", "ENG-560"}
 	if !slices.Equal(seen, want) {
 		t.Fatalf("j moved through %v, want %v", seen, want)
 	}
@@ -392,7 +392,7 @@ func TestIssueRowsPaintFromTheCacheThenLive(t *testing.T) {
 func TestAFailedFetchKeepsTheRowsAndNamesTheWorkspace(t *testing.T) {
 	e, _ := mineEnv(t)
 	e.m = feed(e.m, mineIssuesMsg{ws: acme, live: true, err: errors.New("timeout")})
-	if got := rowIDs(e.m.issues); !slices.Equal(got, []string{"ENG-20", "ENG-9", "LOCAL-1"}) {
+	if got := rowIDs(e.m.issues); !slices.Equal(got, []string{"ENG-9", "LOCAL-1", "ENG-20"}) {
 		t.Fatalf("rows %v, want the rows of the last fetch", got)
 	}
 	if f := footerAt(e.m, 100); !strings.Contains(f, "my Issues in acme: timeout") {

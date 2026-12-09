@@ -8,7 +8,7 @@ The Board is one pane at the top of the `my-lineup` tab. It lists the user's bui
 
 ## PROD-BOARD-002: The groups and their default order
 
-In the Task view, the Board puts each row in one of eight groups. By default the groups show in this order: Needs you, Follow-up, Backlog, Team, Up next, Working, Waiting, and Done. Needs you comes first with the rows that wait for the user, and Follow-up comes next. The other groups follow the development cycle, from an idea to a merged PR. Backlog, Team, and Up next hold Issue rows. Needs you, Working, Waiting, and Done hold build Task rows, QA Task rows, and Lead rows. Follow-up holds build Task rows.
+In the Task view, the Board puts each row in one of eight groups. By default the groups show in this order: Needs you, Follow-up, Working, Waiting, Up next, Backlog, Team, and Done. So the active work comes first, then the Issues to start, and Done last. Backlog, Team, and Up next hold Issue rows. Needs you, Working, Waiting, and Done hold build Task rows, QA Task rows, and Lead rows. Follow-up holds build Task rows.
 
 ## PROD-BOARD-003: A group heading shows the name and the count
 

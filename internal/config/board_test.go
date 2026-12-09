@@ -10,7 +10,7 @@ import (
 
 func TestBoardDefaults(t *testing.T) {
 	want := Board{
-		Order:     []string{"Needs you", "Follow-up", "Backlog", "Team", "Up next", "Working", "Waiting", "Done"},
+		Order:     []string{"Needs you", "Follow-up", "Working", "Waiting", "Up next", "Backlog", "Team", "Done"},
 		Collapsed: []string{"Backlog", "Team", "Done"},
 		Hidden:    []string{},
 	}
@@ -44,7 +44,7 @@ hidden = ["done"]
 func TestBoardTakesTheTeamSectionInEachList(t *testing.T) {
 	g := load(t, "[board]\norder = [\"team\", \"up_next\"]\ncollapsed = [\"team\"]\nhidden = [\"team\"]\n")
 	want := Board{
-		Order:     []string{"Team", "Up next", "Needs you", "Follow-up", "Backlog", "Working", "Waiting", "Done"},
+		Order:     []string{"Team", "Up next", "Needs you", "Follow-up", "Working", "Waiting", "Backlog", "Done"},
 		Collapsed: []string{"Team"},
 		Hidden:    []string{"Team"},
 	}
@@ -59,7 +59,7 @@ func TestBoardEmptyCollapsedMeansNoneAndOrderKeepsTheRest(t *testing.T) {
 	if got := b.Collapsed; len(got) != 0 {
 		t.Fatalf("collapsed %v, want none", got)
 	}
-	want := []string{"Waiting", "Up next", "Needs you", "Follow-up", "Backlog", "Team", "Working", "Done"}
+	want := []string{"Waiting", "Up next", "Needs you", "Follow-up", "Working", "Backlog", "Team", "Done"}
 	if got := b.Order; !slices.Equal(got, want) {
 		t.Fatalf("order %v, want %v", got, want)
 	}
@@ -68,7 +68,7 @@ func TestBoardEmptyCollapsedMeansNoneAndOrderKeepsTheRest(t *testing.T) {
 func TestBoardTakesFollowUpInEveryList(t *testing.T) {
 	g := load(t, "[board]\norder = [\"waiting\", \"follow_up\"]\ncollapsed = [\"follow_up\"]\nhidden = [\"follow_up\", \"done\"]\n")
 	want := Board{
-		Order:     []string{"Waiting", "Follow-up", "Needs you", "Backlog", "Team", "Up next", "Working", "Done"},
+		Order:     []string{"Waiting", "Follow-up", "Needs you", "Working", "Up next", "Backlog", "Team", "Done"},
 		Collapsed: []string{"Follow-up"},
 		Hidden:    []string{"Follow-up", "Done"},
 	}

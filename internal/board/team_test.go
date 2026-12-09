@@ -54,14 +54,14 @@ func TestAnUnassignedTeamIssueShowsInTeamAndAnIssueOfMineDoesNot(t *testing.T) {
 		t.Fatalf("TeamIssues got the keys %v, want PD", got)
 	}
 	out := screen(e.m)
-	inOrder(t, out, "Team 1 …", "Up next 1", "ENG-9")
+	inOrder(t, out, "Up next 1", "ENG-9", "Team 1 …")
 	if strings.Contains(out, "PD-1") {
 		t.Fatalf("Team starts closed, but it shows its row:\n%s", out)
 	}
 	e.m.sel = headingKey(groupTeam)
 	e.press("enter")
 	out = screen(e.m)
-	inOrder(t, out, "Team 1", "PD-1", "Up next 1", "ENG-9")
+	inOrder(t, out, "Up next 1", "ENG-9", "Team 1", "PD-1")
 	if line := lineOf(t, out, "Team 1"); strings.Contains(line, "…") {
 		t.Fatalf("enter left Team closed: %q", line)
 	}
@@ -83,7 +83,7 @@ func TestTeamRowsSortUnblockedFirstThenByPriorityLevelAndID(t *testing.T) {
 		teamIssue("PD-2", "backlog", 1),
 	)
 	e.m = openAll(e.m)
-	inOrder(t, screen(e.m), "Team 6", "PD-2", "PD-3", "PD-6", "PD-10", "PD-11", "PD-9", "Up next 1")
+	inOrder(t, screen(e.m), "Up next 1", "Team 6", "PD-2", "PD-3", "PD-6", "PD-10", "PD-11", "PD-9")
 }
 
 func TestATaskThatHoldsATeamIssueLeavesNoTeamRow(t *testing.T) {
@@ -247,7 +247,7 @@ func TestAnOpenTeamShowsTenRowsAndEnterOnTheMoreLineShowsTheRest(t *testing.T) {
 	if got := pdRows(e.m); !slices.Equal(got, pdIDs(1, 10)) {
 		t.Fatalf("Team shows %v, want PD-1 to PD-10:\n%s", got, out)
 	}
-	inOrder(t, out, "Team 15", "PD-10", "+ 5 more rows", "Up next 1")
+	inOrder(t, out, "Up next 1", "Team 15", "PD-10", "+ 5 more rows")
 	for range 11 {
 		e.press("j")
 	}

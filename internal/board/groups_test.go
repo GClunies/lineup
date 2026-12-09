@@ -145,8 +145,8 @@ func TestJAndKStopOnEachHeadingExceptNeedsYouAndSkipClosedRows(t *testing.T) {
 		seen = append(seen, e.m.sel)
 		e.press("j")
 	}
-	want := []string{"ENG-588", "ENG-590", "group:Backlog", "group:Up next", "ENG-9", "LOCAL-1", "group:Working", "ENG-601",
-		"WEB-12", "ENG-592", "group:Waiting", "ENG-571", "group:Done", "group:Done", "group:Done", "group:Done"}
+	want := []string{"ENG-588", "ENG-590", "group:Working", "ENG-601", "ENG-592", "WEB-12", "group:Waiting", "ENG-571",
+		"group:Up next", "ENG-9", "LOCAL-1", "group:Backlog", "group:Done", "group:Done", "group:Done", "group:Done"}
 	if !slices.Equal(seen, want) {
 		t.Fatalf("j moved through %v, want %v", seen, want)
 	}
@@ -154,8 +154,8 @@ func TestJAndKStopOnEachHeadingExceptNeedsYouAndSkipClosedRows(t *testing.T) {
 		t.Fatalf("the selected heading has no marker:\n%s", screen(e.m))
 	}
 	e.press("k")
-	if e.m.sel != "ENG-571" {
-		t.Fatalf("k went to %s, want ENG-571", e.m.sel)
+	if e.m.sel != "group:Backlog" {
+		t.Fatalf("k went to %s, want the Backlog heading", e.m.sel)
 	}
 }
 
@@ -308,8 +308,8 @@ func TestTheHeaderCountsNoGroupButWorking(t *testing.T) {
 	}
 }
 
-func TestTheDefaultOrderIsNeedsYouThenFollowUpThenTheDevelopmentCycle(t *testing.T) {
-	want := []string{groupNeedsYou, "Follow-up", groupBacklog, "Team", groupUpNext, "Working", "Waiting", groupDone}
+func TestTheDefaultOrderIsTheActiveGroupsThenTheIssueGroupsThenDone(t *testing.T) {
+	want := []string{groupNeedsYou, "Follow-up", "Working", "Waiting", groupUpNext, groupBacklog, "Team", groupDone}
 	if got := newSections(config.Board{}).order; !slices.Equal(got, want) {
 		t.Fatalf("default order %v, want %v", got, want)
 	}

@@ -109,7 +109,7 @@ _Avoid_: Import, claim, enqueue
 ### Surfaces
 
 **Board**:
-The pane of the `my-lineup` tab beside the Orchestrator. It lists the build Tasks, QA Tasks, and Leads, the user's own Issues that have no Task, and the unassigned Issues of the user's teams. The Task view groups them as Needs you, Follow-up, Backlog, Team, Up next, Working, Waiting, and Done. The Project view groups them by Project. The Repo view groups them by Repo, and then by Project. It lists no review Task. Its header counts the review Tasks that need the user. A Done Task leaves the Board when it is archived. It also leaves 7 days after it ends, unless it still keeps its tab or its worktree.
+The pane of the `my-lineup` tab beside the Orchestrator. It lists the build Tasks, QA Tasks, and Leads, the user's own Issues that have no Task, and the unassigned Issues of the user's teams. The Task view groups them as Needs you, Follow-up, Working, Waiting, Up next, Backlog, Team, and Done. The Project view groups them by Project. The Repo view groups them by Repo, and then by Project. It lists no review Task. Its header counts the review Tasks that need the user. A Done Task leaves the Board when it is archived. It also leaves 7 days after it ends, unless it still keeps its tab or its worktree.
 _Avoid_: Dashboard, kanban, inbox
 
 **Project view**:

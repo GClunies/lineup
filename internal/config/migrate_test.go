@@ -479,7 +479,7 @@ backlog = "later"
 		t.Fatal(err)
 	}
 	wantBoard := Board{
-		Order:     []string{"Needs you", "Up next", "Working", "Follow-up", "Backlog", "Team", "Waiting", "Done"},
+		Order:     []string{"Needs you", "Up next", "Working", "Follow-up", "Waiting", "Backlog", "Team", "Done"},
 		Collapsed: []string{"Up next", "Backlog"},
 		Hidden:    []string{"Up next"},
 	}
