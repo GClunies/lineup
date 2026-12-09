@@ -32,6 +32,7 @@ type Client struct {
 	viewer string
 }
 
+// NewClient returns a Client for the signed-in workspace ws.
 func NewClient(ws Workspace) *Client { return &Client{ws: ws} }
 
 type gqlError struct {
@@ -123,6 +124,7 @@ var whoami = func(ctx context.Context, accessToken string) (Workspace, error) {
 	return reply.Organization, nil
 }
 
+// State is a workflow state of a Linear team.
 type State struct {
 	ID       string  `json:"id"`
 	Name     string  `json:"name"`
@@ -137,13 +139,16 @@ type Team struct {
 	Name string `json:"name,omitempty"`
 }
 
+// Project names the Linear Project that holds an Issue.
 type Project struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
 }
 
+// Person is a Linear user, such as the assignee of an Issue.
 type Person struct {
-	ID   string `json:"id"`
+	ID string `json:"id"`
+	// Name is the display name, such as "ada".
 	Name string `json:"displayName"`
 	// FullName is the person's name, such as "Ada Lovelace".
 	FullName string `json:"name"`
@@ -156,6 +161,7 @@ type Ref struct {
 	Identifier string `json:"identifier"`
 }
 
+// Issue is a Linear Issue as the Board and the Scheduler read it.
 type Issue struct {
 	ID          string `json:"id"`
 	Identifier  string `json:"identifier"`
@@ -263,9 +269,10 @@ var openIssues = map[string]any{"state": map[string]any{"type": map[string]any{"
 // a missing Issue in a task browser is worse than a visible limit.
 const maxItems = 1000
 
+// ErrTruncated comes with a list that holds only its first maxItems items.
 var ErrTruncated = fmt.Errorf("showing the first %d; open Linear for the rest", maxItems)
 
-// ErrIncomplete: Linear's paging stopped moving, so the list may lack items.
+// ErrIncomplete means Linear's paging stopped moving, so the list may lack items.
 var ErrIncomplete = errors.New("Linear's list didn't page through to the end, so some items may be missing")
 
 type connection[T any] struct {
