@@ -1,6 +1,7 @@
 package board
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"os"
@@ -43,25 +44,6 @@ type starter struct {
 type launch struct {
 	row issueRow
 	add scheduler.Request
-}
-
-func newLaunch(r issueRow, skill string) launch {
-	l := launch{row: r, add: scheduler.Request{Op: "add", Issue: r.ID, Kind: r.Kind}}
-	if skill != "" {
-		l.add.Set = map[string]string{"skill": skill}
-	}
-	return l
-}
-
-func newStarter() starter {
-	si := textinput.New()
-	si.Prompt = "skill: "
-	ri := textinput.New()
-	ri.Prompt = "repo: "
-	for _, x := range []*textinput.Model{&si, &ri} {
-		x.SetStyles(textinput.Styles{})
-	}
-	return starter{skillIn: si, repoIn: ri}
 }
 
 type (
@@ -156,7 +138,10 @@ func (m Model) repoKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 func (m Model) startRows(skill string) (tea.Model, tea.Cmd) {
 	ls := make([]launch, len(m.st.rows))
 	for i, r := range m.st.rows {
-		ls[i] = newLaunch(r, skill)
+		ls[i] = launch{row: r, add: scheduler.Request{Op: "add", Issue: r.ID, Kind: r.Kind}}
+		if skill != "" {
+			ls[i].add.Set = map[string]string{"skill": skill}
+		}
 	}
 	b := m.board.Threshold(lifecycle.ThresholdBuild)
 	if len(ls) > 1 && b.Threshold > 0 && b.Count+len(ls) > b.Threshold {
@@ -239,7 +224,7 @@ func (m Model) startTask(l launch) tea.Cmd {
 	return func() tea.Msg {
 		var v scheduler.TaskView
 		err := c.Do(l.add, &v)
-		msg := opMsg{label: "start", task: firstNonEmpty(v.ID, l.row.ID), note: l.add.Set["skill"], start: l, err: err}
+		msg := opMsg{label: "start", task: cmp.Or(v.ID, l.row.ID), note: l.add.Set["skill"], start: l, err: err}
 		if err != nil {
 			if _, key, ok := strings.Cut(err.Error(), scheduler.ErrNotSetUp.Error()+": "); ok {
 				return notSetUpMsg{issue: l.row.ID, repo: key}
@@ -265,11 +250,6 @@ func (m Model) markedRows() []issueRow {
 		return nil
 	}
 	return slices.DeleteFunc(m.issueRows(m.board.Tasks), func(r issueRow) bool { return !m.marked[r.ID] })
-}
-
-func (m Model) loadRepos(kind string) tea.Cmd {
-	f := m.opts.Repos
-	return func() tea.Msg { return reposMsg{repos: f(kind)} }
 }
 
 // queueRepo adds the starts to the Repo picker's queue, and opens the picker
@@ -302,7 +282,8 @@ func (m Model) openRepo() (Model, tea.Cmd) {
 	if next.repos != nil {
 		return m, m.st.repoIn.Focus()
 	}
-	return m, tea.Batch(m.loadRepos(next.launch.row.Kind), m.st.repoIn.Focus())
+	repos, kind := m.opts.Repos, next.launch.row.Kind
+	return m, tea.Batch(func() tea.Msg { return reposMsg{repos: repos(kind)} }, m.st.repoIn.Focus())
 }
 
 // startMsg handles the messages of the start. ok is false for any other message.

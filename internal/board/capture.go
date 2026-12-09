@@ -122,18 +122,6 @@ type captureBox struct {
 	cur    int
 }
 
-func newCaptureBox() captureBox {
-	title := textinput.New()
-	title.Prompt = "new issue: "
-	title.CharLimit = 250
-	filter := textinput.New()
-	filter.Prompt = "> "
-	for _, x := range []*textinput.Model{&title, &filter} {
-		x.SetStyles(textinput.Styles{})
-	}
-	return captureBox{title: title, filter: filter}
-}
-
 type (
 	destWorkspacesMsg struct {
 		wss []linear.Workspace
@@ -193,7 +181,11 @@ func (m Model) openDests() (Model, tea.Cmd) {
 	cmd := m.box.filter.Focus()
 	if !m.dests.asked {
 		m.dests.asked, m.dests.waiting = true, 1
-		cmd = tea.Batch(cmd, m.loadDests())
+		wss := m.lin.Workspaces
+		cmd = tea.Batch(cmd, func() tea.Msg {
+			w, err := wss()
+			return destWorkspacesMsg{wss: w, err: err}
+		})
 	}
 	return m, cmd
 }
@@ -238,14 +230,6 @@ func (m Model) destKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m, cmd
 	}
 	return m, nil
-}
-
-func (m Model) loadDests() tea.Cmd {
-	wss := m.lin.Workspaces
-	return func() tea.Msg {
-		w, err := wss()
-		return destWorkspacesMsg{wss: w, err: err}
-	}
 }
 
 // loadTeamDests lists a workspace's teams, and each team's open Projects

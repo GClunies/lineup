@@ -68,7 +68,8 @@ func (m Model) screen() string {
 	}
 	lines := strings.Split(body, "\n")
 	if len(lines) > h && !m.detail {
-		lines = m.window(lines, h)
+		start := windowStart(lines, h)
+		lines = lines[start : start+h]
 	}
 	for len(lines) < h {
 		lines = append(lines, "")
@@ -80,13 +81,8 @@ func (m Model) screen() string {
 // bodyHeight is the number of lines between the header rule and the footer.
 func (m Model) bodyHeight() int { return max(m.height-2-lipgloss.Height(m.footer()), 1) }
 
-// window keeps the selected row on screen.
-func (m Model) window(lines []string, h int) []string {
-	start := windowStart(lines, h)
-	return lines[start : start+h]
-}
-
-// windowStart is the first of the h lines that window keeps.
+// windowStart is the first of the h lines that keep the selected row on
+// screen.
 func windowStart(lines []string, h int) int {
 	at := 0
 	for i, l := range lines {
@@ -862,14 +858,9 @@ func (m Model) age(t scheduler.TaskView) string {
 	}
 	now := m.opts.Now()
 	d := now.Sub(t.Since)
-	if t.StageKey == lifecycle.Done.Key() && t.Since.Local().YearDay() == now.Local().YearDay() && d < 24*time.Hour {
-		return "today"
-	}
-	return ago(d)
-}
-
-func ago(d time.Duration) string {
 	switch {
+	case t.StageKey == lifecycle.Done.Key() && t.Since.Local().YearDay() == now.Local().YearDay() && d < 24*time.Hour:
+		return "today"
 	case d < time.Minute:
 		return "now"
 	case d < time.Hour:

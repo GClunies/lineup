@@ -3,6 +3,7 @@
 package board
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"maps"
@@ -182,10 +183,11 @@ func New(v scheduler.BoardView, opts Options) Model {
 	}
 	m := Model{opts: opts, client: opts.Client, width: 100, height: 30, vp: newDetailPane(), md: markdown.New(true), marked: map[string]bool{}, repoClosed: map[string]bool{}}
 	m.lin = newLinearClients(opts.Linear)
-	m.st = newStarter()
-	m.filter = newFilter()
+	m.st = starter{skillIn: newInput("skill: "), repoIn: newInput("repo: ")}
+	m.filter = newInput("/ ")
 	m.mine = mine{lin: map[string][]linear.Issue{}, team: map[string][]linear.Issue{}, wss: map[string]linear.Workspace{}, fresh: map[string]bool{}}
-	m.box = newCaptureBox()
+	m.box = captureBox{title: newInput("new issue: "), filter: newInput("> ")}
+	m.box.title.CharLimit = 250
 	m.lay = newSections(opts.Board)
 	m.proj = sections{closed: map[string]bool{}}
 	m.view = readView(opts.ViewFile)
@@ -493,6 +495,14 @@ func newDetailPane() viewport.Model {
 	return vp
 }
 
+// newInput is a text input with the prompt and no styles.
+func newInput(prompt string) textinput.Model {
+	in := textinput.New()
+	in.Prompt = prompt
+	in.SetStyles(textinput.Styles{})
+	return in
+}
+
 // paste gives pasted text to the text input that has the focus.
 func (m Model) paste(msg tea.PasteMsg) Model {
 	switch m.mode {
@@ -656,7 +666,7 @@ func (m Model) boardKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		}
 	case "o":
 		if ok {
-			if u := firstNonEmpty(t.PRURL, t.IssueURL); u != "" {
+			if u := cmp.Or(t.PRURL, t.IssueURL); u != "" {
 				open := m.opts.Open
 				return m, func() tea.Msg { return opMsg{label: "open", err: open(u)} }
 			}
@@ -836,15 +846,6 @@ func (m Model) showPreview(task string) tea.Cmd {
 	p := m.opts.Preview
 	p.Want(task)
 	return func() tea.Msg { return previewMsg{p.Sync()} }
-}
-
-func firstNonEmpty(ss ...string) string {
-	for _, s := range ss {
-		if s != "" {
-			return s
-		}
-	}
-	return ""
 }
 
 // toasts is the command that toasts v: one line for each build Task that

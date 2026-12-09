@@ -66,6 +66,8 @@ func (g GitHub) load() tea.Msg {
 // the order of their groups.
 func (m Model) issueRows(tasks []scheduler.TaskView) []issueRow {
 	rows := issueRows(inWorkspaceOrder(m.mine.lin), inWorkspaceOrder(m.mine.team), m.mine.loc, m.mine.gh, m.opts.GitHub.Backlog, m.linearRepo, tasks)
-	slices.SortStableFunc(rows, func(a, b issueRow) int { return cmp.Compare(m.lay.rank(a.Group), m.lay.rank(b.Group)) })
+	slices.SortStableFunc(rows, func(a, b issueRow) int {
+		return cmp.Compare(slices.Index(m.lay.order, a.Group), slices.Index(m.lay.order, b.Group))
+	})
 	return rows
 }
