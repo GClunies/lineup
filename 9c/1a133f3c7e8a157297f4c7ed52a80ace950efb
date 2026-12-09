@@ -1,0 +1,24 @@
+cmd/lineup/wire.go
+  s_6f800cfffa8178::t_305182140f2136 172
+  s_6f800cfffa8178::t_fdae696049a83a 193
+  s_6f800cfffa8178::t_ecab855e96bead 184
+  s_6f800cfffa8178::t_f8238a6e099c9a 201
+  s_6f800cfffa8178::t_77d8798230e02b 1261
+  s_6f800cfffa8178::t_d27c1a18db5382 317
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "9c1a133f3c7e8a157297f4c7ed52a80ace950efb",
+  "prompts": {},
+  "sessions": {
+    "s_6f800cfffa8178": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b7cd6050-fc93-4016-a9bb-c404748eeceb",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
