@@ -1,0 +1,52 @@
+cmd/lineup/wire.go
+  s_4166a0a1f7b04c::t_12bc470c89c8b6 347-354
+internal/scheduler/ports.go
+  s_4166a0a1f7b04c::t_712a51686e8928 182-190,489-490,494-495
+internal/scheduler/scheduler_test.go
+  s_4166a0a1f7b04c::t_823ff86db60140 778-811
+  s_4166a0a1f7b04c::t_9a4946686db402 1280,1282
+  s_4166a0a1f7b04c::t_297083d5a4c016 686-689
+internal/scheduler/keep_test.go
+  s_4166a0a1f7b04c::t_a47d32f79cf145 1-181
+internal/scheduler/merged_test.go
+  s_4166a0a1f7b04c::t_9a7532f70d47de 45
+  s_4166a0a1f7b04c::t_20c4f0458161c2 219-220,228,232-235,241-244
+  s_4166a0a1f7b04c::t_0af9bfed148e62 86-87,89,94
+  s_4166a0a1f7b04c::t_6747042ec922b3 40
+  s_4166a0a1f7b04c::t_635f5f9ad66bbd 66
+internal/scheduler/scheduler.go
+  s_4166a0a1f7b04c::t_9408d3b51ec117 602-604,610-616,618-619,621-626,628-637,639,641-642,644-645,648,650-656,658,1046-1049,1192-1196,1213
+  s_4166a0a1f7b04c::t_013133350f1dd4 638,640
+  s_4166a0a1f7b04c::t_1b396395862526 649
+  s_4166a0a1f7b04c::t_79a246e35539e8 620
+  s_4166a0a1f7b04c::t_716e44ee868b7f 627
+internal/scheduler/open.go
+  s_4166a0a1f7b04c::t_b462d77a5cb0d2 6,107-111
+internal/scheduler/note_test.go
+  s_4166a0a1f7b04c::t_73d7484ac4b4c0 28,30,38-43
+  s_4166a0a1f7b04c::t_d21c6b68e7cd21 92-94
+  s_4166a0a1f7b04c::t_2fcf20aa77bf56 68-71
+  s_4166a0a1f7b04c::t_6a80f52cdf266a 81
+internal/scheduler/review_test.go
+  s_4166a0a1f7b04c::t_42bd69b377b373 459,466
+internal/scheduler/record.go
+  s_4166a0a1f7b04c::t_10731a48759e6b 494
+  s_4166a0a1f7b04c::t_a3f5069786c468 110-111,113-114,116-118,123-125,474-475,482-483,485,487-488,498-501,633-635,637,639-642,644,646,648
+  s_4166a0a1f7b04c::t_31f8d56eb5e79b 479-480
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "c3c65cae351a7af443c2fdd86060defb536dc755",
+  "prompts": {},
+  "sessions": {
+    "s_4166a0a1f7b04c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1c3137f7-ae36-4cbf-b05b-d14123c6cb90",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
