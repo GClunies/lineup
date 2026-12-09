@@ -24,6 +24,7 @@ import (
 	"github.com/gclunies/lineup/internal/store"
 )
 
+// Deps holds the ports and the settings of a Scheduler.
 type Deps struct {
 	Rex       Rex
 	GitHub    GitHub
@@ -55,14 +56,18 @@ type Deps struct {
 	PromptWait time.Duration
 }
 
+// RexEventKind is what happened in a Rex block.
 type RexEventKind int
 
+// The kinds of a RexEvent.
 const (
-	EvStatus RexEventKind = iota
-	EvExited
-	EvClosed
+	EvStatus RexEventKind = iota // the program reported a status
+	EvExited                     // the program exited
+	EvClosed                     // the block closed
 )
 
+// RexEvent is one event of a Rex block. ExitCode is set for EvExited, and
+// Status for EvStatus.
 type RexEvent struct {
 	Kind     RexEventKind
 	BlockID  string
@@ -70,6 +75,8 @@ type RexEvent struct {
 	Status   Status
 }
 
+// Scheduler owns the Record of each Task. One loop goroutine changes the
+// Records, and the Effects of each Task run on its own lane (ARCH-CORE-008).
 type Scheduler struct {
 	d        Deps
 	inbox    chan func()
@@ -117,6 +124,9 @@ type orphan struct {
 	ev RexEvent
 }
 
+// New loads the Tasks from the store. It converts each Record from an older
+// lineup, and moves each Record to its canonical ID (ARCH-STATE-003,
+// ARCH-STATE-004).
 func New(d Deps) (*Scheduler, error) {
 	if d.Now == nil {
 		d.Now = time.Now

@@ -63,6 +63,8 @@ type Request struct {
 	Team string `json:"team,omitempty"`
 }
 
+// Response is the Scheduler's answer to one Request. OK is false when the
+// op failed, and Error says why. Data is the op's result as JSON.
 type Response struct {
 	OK    bool            `json:"ok"`
 	Error string          `json:"error,omitempty"`
@@ -73,6 +75,7 @@ type Response struct {
 	Over *lifecycle.OverThresholdError `json:"over,omitempty"`
 }
 
+// TaskDetail is a Task as lineup show shows it.
 type TaskDetail struct {
 	TaskView
 	Branch string `json:"branch"`
@@ -84,6 +87,7 @@ type TaskDetail struct {
 	Events []store.Event `json:"events"`
 }
 
+// ErrNoRepo is the error of an Issue or a PR that no Repo maps to.
 var ErrNoRepo = errors.New("no Repo mapping")
 
 // ErrNotSetUp refuses a build Task in a Repo with no [repos."owner/repo"]
@@ -97,6 +101,7 @@ type RepoAsk struct {
 	Repos []string `json:"repos"`
 }
 
+// Error names the Repos that fit, and the add that picks one.
 func (e *RepoAsk) Error() string {
 	return fmt.Sprintf("%s fits more than one Repo, so pick a Repo: %s. Then run lineup add --repo <repo> %s",
 		e.Issue, strings.Join(e.Repos, ", "), e.Issue)
