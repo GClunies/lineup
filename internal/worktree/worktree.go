@@ -1,5 +1,7 @@
-// Package worktree wraps worktrunk (wt), which creates and removes the git
-// worktree of a Task.
+// Package worktree creates and removes the git worktrees of Tasks. worktrunk
+// (wt) makes and removes the worktree of a build Task. Plain git makes and
+// removes the detached worktree in which a review Task reads the PR's code
+// and a QA Task the merged code, because worktrunk hooks would run that code.
 package worktree
 
 import (
@@ -15,6 +17,7 @@ import (
 	"strings"
 )
 
+// ErrMissing means that no wt binary is on PATH.
 var ErrMissing = errors.New("worktrunk is required: brew install worktrunk (https://worktrunk.dev)")
 
 // ErrUncommitted refuses to remove a worktree that holds uncommitted changes,
