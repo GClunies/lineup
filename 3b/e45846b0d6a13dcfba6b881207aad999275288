@@ -1,0 +1,22 @@
+internal/config/catalog.go
+  s_4166a0a1f7b04c::t_2261e35314f4f0 238
+internal/config/config.go
+  s_4166a0a1f7b04c::t_bb4ba6941670ec 281-282,286-287
+  s_4166a0a1f7b04c::t_605ca0cbf9207a 274-275
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "3be45846b0d6a13dcfba6b881207aad999275288",
+  "prompts": {},
+  "sessions": {
+    "s_4166a0a1f7b04c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1c3137f7-ae36-4cbf-b05b-d14123c6cb90",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
