@@ -22,7 +22,7 @@ type Client struct {
 // Do sends req and decodes the op's data into out, unless out is nil. A
 // refused op returns its error, as a *RepoAsk or a
 // *lifecycle.OverThresholdError when it is one. Do returns ErrNotRunning when
-// no Scheduler answers on the socket.
+// it cannot dial the socket.
 func (c Client) Do(req Request, out any) error {
 	conn, err := net.DialTimeout("unix", c.Path, cmp.Or(c.Timeout, 2*time.Second))
 	if err != nil {
