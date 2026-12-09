@@ -212,24 +212,20 @@ func (b *Board) Apply(id string, s Signal) ([]Effect, error) {
 			return []Effect{Cleanup{}}, nil
 		}
 		switch t.Kind {
-		case KindQA:
-			return t.finish(OutcomeClosed), nil
+		case KindBuild:
+			return append([]Effect{Cleanup{}}, t.finish(OutcomeClosed)...), nil
 		case KindLead:
 			// The user's close of a Lead in Project done also completes the
 			// Project in the Tracker (PROD-PROJ-014).
-			complete := t.Stage == ProjectDone
-			effects := t.finish(OutcomeClosed)
-			if complete {
-				effects = append(effects, CompleteProject{})
+			if t.Stage == ProjectDone {
+				return append(t.finish(OutcomeClosed), CompleteProject{}), nil
 			}
-			return effects, nil
 		case KindReview:
 			if s.Skipped {
 				return t.finish(OutcomeSkipped), nil
 			}
-			return t.finish(OutcomeClosed), nil
 		}
-		return append([]Effect{Cleanup{}}, t.finish(OutcomeClosed)...), nil
+		return t.finish(OutcomeClosed), nil
 
 	case RunProject:
 		switch t.Stage {
@@ -397,7 +393,7 @@ func (t *Task) observe(s Signal) []Effect {
 		if !t.settles() {
 			return nil
 		}
-		effects := t.settle()
+		effects := routes[t.Standing.Next()](t)
 		if t.Take {
 			t.measure(s.Facts)
 		}
@@ -561,10 +557,8 @@ func (t *Task) settles() bool {
 	return t.Stage.Agent() && t.Flag == ReasonBudgetSpent && t.BarFlag
 }
 
-// settle moves the Task to where the Standing's first gap leads. A Task that
-// is there already does not change, so a repeated pr-seen changes nothing.
-func (t *Task) settle() []Effect { return routes[t.Standing.Next()](t) }
-
+// routes moves a Task to where the first gap of its Standing leads. A Task
+// that is there already does not change, so a repeated pr-seen changes nothing.
 var routes = [...]func(*Task) []Effect{
 	NoGap:       (*Task).land,
 	GapConflict: func(t *Task) []Effect { return t.spend(respondingLoop, t.why()) },
@@ -616,11 +610,15 @@ func (t *Task) await() []Effect {
 	return []Effect{TrackerStatus{"in_review"}}
 }
 
+// land enters Ready to land. The Responding budget is per review, so a fresh
+// review gets it back.
 func (t *Task) land() []Effect {
 	if t.Stage == ReadyToLand {
 		return nil
 	}
-	return t.ready()
+	t.enter(ReadyToLand)
+	t.Left.Responding = t.Policy.Budgets.Responding
+	return nil
 }
 
 // answered reports whether a Responding round that pushed nothing did its
@@ -684,14 +682,6 @@ func (t *Task) reviewCycle() []Effect {
 func (t *Task) startAgent(stage Stage) []Effect {
 	t.enter(stage)
 	return []Effect{PromptWorker{stage}}
-}
-
-// ready enters Ready to land. The Responding budget is per review, so a fresh
-// review gets it back.
-func (t *Task) ready() []Effect {
-	t.enter(ReadyToLand)
-	t.Left.Responding = t.Policy.Budgets.Responding
-	return nil
 }
 
 // finish ends the Task. A review Task and a Lead have no Tracker status to

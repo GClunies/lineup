@@ -145,8 +145,6 @@ func (s Stage) String() string { return stages[s].name }
 // Key is the stage's name in configuration and on the CLI, for example ci_debug.
 func (s Stage) Key() string { return stages[s].key }
 
-func (s Stage) Owner() Owner { return stages[s].owner }
-
 func (s Stage) Agent() bool { return stages[s].owner == OwnerAgent }
 
 // NeedsWorker reports whether a Task in the Stage needs its Worker's tab, so
