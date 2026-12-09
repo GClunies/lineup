@@ -21,9 +21,15 @@ type LinearAPI interface {
 
 // Linear holds the Board's outside world in Linear. Tests replace it.
 type Linear struct {
+	// Workspaces lists the workspaces that the user signed in to. Nil uses
+	// linear.Workspaces.
 	Workspaces func() ([]linear.Workspace, error)
-	Client     func(linear.Workspace) LinearAPI
-	ReadCache  func(key string) ([]linear.Issue, bool)
+	// Client makes the client of a workspace. Nil uses linear.NewClient.
+	Client func(linear.Workspace) LinearAPI
+	// ReadCache returns the Issues last stored under key. Nil uses
+	// linear.ReadCached.
+	ReadCache func(key string) ([]linear.Issue, bool)
+	// WriteCache stores the Issues under key. Nil uses linear.WriteCache.
 	WriteCache func(key string, issues []linear.Issue)
 	// RememberRepo stores the Repo that the user picked for a Project.
 	RememberRepo func(projectID, repo string) error

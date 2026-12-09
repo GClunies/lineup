@@ -34,8 +34,9 @@ type Options struct {
 	// starts a Task from an Issue row. Empty offers only "just go".
 	StartSkills []string
 	// Notify shows one line as a desktop toast. It fires when a build Task
-	// reaches Done, and for the free slot hint. A build Task in Needs you gets
-	// no toast, because Status reports it. A review Task gives no alert.
+	// reaches Ready to land or Done, and for the free slot hint
+	// (PROD-BOARD-019). Any other build Task in Needs you gets no toast,
+	// because Status reports it. A review Task gives no alert.
 	Notify func(text string)
 	// Status reports how many build Tasks, QA Tasks, and Leads are in Needs
 	// you (PROD-BOARD-018). It fires once at start. It fires again when the
@@ -48,7 +49,8 @@ type Options struct {
 	Open func(url string) error
 	// Client replaces the socket client, for tests.
 	Client Client
-	Now    func() time.Time
+	// Now is the clock. Nil uses time.Now.
+	Now func() time.Time
 	// Linear holds the calls to Linear. Tests replace them.
 	Linear Linear
 	// GitHub holds the calls to GitHub for the GitHub Issue rows.
@@ -120,6 +122,8 @@ type (
 	}
 )
 
+// Model is the state of the Board, as a bubbletea model. Update returns a
+// new Model for each message, and View paints it. New builds one.
 type Model struct {
 	opts   Options
 	client Client
