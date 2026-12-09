@@ -1,0 +1,21 @@
+cmd/lineup/judge.go
+  s_6f800cfffa8178::t_19b63909ac8397 51
+cmd/lineup/lock.go
+  s_6f800cfffa8178::t_9c130414a7ea9c 13-14,16,20,27,31
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "7a45e40a8c5e8f78e23a3e71f89f2fc3cc4bdbeb",
+  "prompts": {},
+  "sessions": {
+    "s_6f800cfffa8178": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b7cd6050-fc93-4016-a9bb-c404748eeceb",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
