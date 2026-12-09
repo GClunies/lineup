@@ -6,9 +6,9 @@ This document states the current intended experience for how the user shapes a P
 
 lineup works with two kinds of Project: a Linear Project and a GitHub Project. A Project holds Issues of its own Tracker. lineup reads and writes no milestone, no iteration, and no sub-issue. The Local Tracker has no Project. A Project can hold Issues of more than one Repo, and each of its Issues names one Repo.
 
-## PROD-PROJ-002: `lineup project` starts the Lead of a Project
+## PROD-PROJ-002: `lineup shape` starts the Lead of a Project
 
-`lineup project <project>` adds a Task of the Kind `lead` for the Project and starts it in Shaping. Its ID is `LEAD-<n>`, one more than the highest Lead ID. The Project can be fresh, or it can already hold Issues and started Tasks. One Lead serves one Project to its end, so a second `lineup project` of the Project adds nothing and focuses the tab of its Lead. The Lead grills the user in its own tab until they share one understanding of the Project. `[stage.shaping]` sets the model, the effort, and the skill of the Lead. The skill is `grilling` by default.
+`lineup shape <project>` adds a Task of the Kind `lead` for the Project and starts it in Shaping. Its ID is `LEAD-<n>`, one more than the highest Lead ID. The Project can be fresh, or it can already hold Issues and started Tasks. One Lead serves one Project to its end, so a second `lineup shape` of the Project adds nothing and focuses the tab of its Lead. The Lead grills the user in its own tab until they share one understanding of the Project. `[stage.shaping]` sets the model, the effort, and the skill of the Lead. The skill is `grilling` by default.
 
 ## PROD-PROJ-003: The Brief lives in the Tracker
 
@@ -68,7 +68,7 @@ The tab labels of a Project's session show a tree. The Lead's label starts with 
 
 ## PROD-PROJ-017: The Repos of a Project come from its Tracker
 
-The Repos of a Linear Project are the Repos whose `teams` holds a team of the Project. The Repos of a GitHub Project are the Repos of the repositories that link to the Project or hold one of its Issues. `lineup project <project> --repo <repo>` adds one more Repo. The Lead runs in the main checkout of the Repo that `--repo` names, else of the first Repo by key, and it reads each other Repo. If the Project has no Repo, `lineup project` adds nothing and names `--repo`.
+The Repos of a Linear Project are the Repos whose `teams` holds a team of the Project. The Repos of a GitHub Project are the Repos of the repositories that link to the Project or hold one of its Issues. `lineup shape <project> --repo <repo>` adds one more Repo. The Lead runs in the main checkout of the Repo that `--repo` names, else of the first Repo by key, and it reads each other Repo. If the Project has no Repo, `lineup shape` adds nothing and names `--repo`.
 
 ## PROD-PROJ-018: Shaping ends when the Brief and the split are in the Tracker
 
@@ -76,7 +76,7 @@ When the Lead stops in Shaping, lineup reads its Project. If the Brief holds eac
 
 ## PROD-PROJ-019: A Project ref names its Tracker
 
-`lineup project` and `lineup run` take a Project by its name, its ID, or its URL. A GitHub Project URL, for example `https://github.com/users/<login>/projects/<n>`, names a GitHub Project, and a Linear Project URL names a Linear Project. A name names the Linear Project or the GitHub Project of the user's own account with that name, with case ignored. A GitHub Project of an organization takes its URL. If more than one Project has the name, the command changes nothing and lists their URLs.
+`lineup shape` and `lineup run` take a Project by its name, its ID, or its URL. A GitHub Project URL, for example `https://github.com/users/<login>/projects/<n>`, names a GitHub Project, and a Linear Project URL names a Linear Project. A name names the Linear Project or the GitHub Project of the user's own account with that name, with case ignored. A GitHub Project of an organization takes its URL. If more than one Project has the name, the command changes nothing and lists their URLs.
 
 ## PROD-PROJ-020: The Lead shapes a started Project from what it holds
 
@@ -90,13 +90,13 @@ If the overview or the readme of a Project holds text before the Brief, the Lead
 
 When the Shaping of a Project ends, each started Task of the Project joins its Lead. The Worker of the Task gets the Brief as a recorded steer. From then on, its questions go to the Lead.
 
-## PROD-PROJ-023: `lineup project --new` creates a Project
+## PROD-PROJ-023: `lineup shape --new` creates a Project
 
-`lineup project --new "<name>" --repo <repo>` creates an empty Project with that working name, and then starts its Lead. A new Linear Project belongs to a team of the Repo. A new GitHub Project belongs to the user's own account, and it links to the repository of the Repo. The Lead can rename the Project in Shaping, and lineup then renames the Rex session of the Project.
+`lineup shape --new "<name>" --repo <repo>` creates an empty Project with that working name, prints its Tracker, its name, and its URL, and then starts its Lead. Without `--repo`, it creates nothing and names `--repo`. If a Linear Project or a GitHub Project already has the name, the command starts the Lead of that Project and creates no second Project. A new GitHub Project belongs to the user's own account, and it links to the repository of the Repo. The Lead can rename the Project in Shaping, and lineup then renames the Rex session of the Project.
 
-## PROD-PROJ-024: A new Project takes its Tracker from the user
+## PROD-PROJ-024: A new Project takes its Tracker from the user or the Repo
 
-`--tracker linear` or `--tracker github` picks the Tracker of a new Project. Without it, the new Project goes to the one of the two that is on. If both are on, `lineup project --new` creates nothing and names `--tracker`. If neither is on, it creates nothing and says that a Project needs Linear or GitHub. If the Repo has more than one Linear team, `--team` picks the team, else the command names `--team`.
+`--tracker linear` or `--tracker github` picks the Tracker of a new Project. Without it, the new Project goes to the Tracker of its Repo when that Tracker is Linear or GitHub. Else it goes to the one of the two that is on. If both are on, `lineup shape --new` creates nothing and names `--tracker`. If neither is on, it creates nothing and says that a Project needs Linear or GitHub.
 
 ## PROD-PROJ-025: The Lead runs its Project at the user's ask
 
@@ -125,3 +125,7 @@ At its start, lineup moves the tab of each build Task whose Issue is in a Projec
 ## PROD-PROJ-031: lineup removes the session of a Project after its last tab closes
 
 lineup removes the session of a Project after the last Task tab in it closes, also when the Project has no Lead. A session that holds a tab that the user or another Scheduler opened stays.
+
+## PROD-PROJ-032: A new Linear Project takes a team of its Repo
+
+A new Linear Project belongs to one team of the `teams` of its Repo. `--team` picks that team, with case ignored. If `--team` names another team, `lineup shape --new` creates nothing and lists the teams of the Repo. Without `--team`, the Repo's one team is the team. If the Repo has more than one team, the command creates nothing and names `--team`. If the Repo has no team, it creates nothing and names `teams`.
