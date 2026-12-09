@@ -1,0 +1,21 @@
+cmd/lineup/serve.go
+  s_6f800cfffa8178::t_315438b3909366 106
+cmd/lineup/wire.go
+  s_6f800cfffa8178::t_5060496ef11ce9 666,671,696,703,729,742,755,763,771,798,806,822,828,849,871,1100
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "18e53b4d0376feb23e6a249fc7dedf508091d7ea",
+  "prompts": {},
+  "sessions": {
+    "s_6f800cfffa8178": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b7cd6050-fc93-4016-a9bb-c404748eeceb",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
