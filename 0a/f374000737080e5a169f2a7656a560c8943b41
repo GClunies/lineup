@@ -1,0 +1,24 @@
+internal/store/store.go
+  s_6f800cfffa8178::t_cbc3dfc1f6dccd 155-156
+  s_6f800cfffa8178::t_cba803898b7d2d 53-54,57-58
+  s_6f800cfffa8178::t_47f18da1883d74 42-43
+  s_6f800cfffa8178::t_924d28b5e4fe99 75
+  s_6f800cfffa8178::t_dff84881df7934 135
+  s_6f800cfffa8178::t_8016dbf4a17673 166
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "0af374000737080e5a169f2a7656a560c8943b41",
+  "prompts": {},
+  "sessions": {
+    "s_6f800cfffa8178": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b7cd6050-fc93-4016-a9bb-c404748eeceb",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
