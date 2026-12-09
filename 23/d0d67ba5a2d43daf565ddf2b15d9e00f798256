@@ -1,0 +1,26 @@
+internal/linear/project_test.go
+  s_b3cc31ff702e89::t_3767a319110fce 131-161
+internal/github/project_test.go
+  s_b3cc31ff702e89::t_a2f66b5ac096f1 173-204
+internal/linear/project.go
+  s_b3cc31ff702e89::t_db0e81134ce9da 136-152
+  s_b3cc31ff702e89::t_0e2edae0983d48 134-135
+internal/github/project.go
+  s_b3cc31ff702e89::t_d12b13e7b58a6a 230-269
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "23d0d67ba5a2d43daf565ddf2b15d9e00f798256",
+  "prompts": {},
+  "sessions": {
+    "s_b3cc31ff702e89": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d927238f-1704-4b63-bcf0-0f0749f61ae3",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
