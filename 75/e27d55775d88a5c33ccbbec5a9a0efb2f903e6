@@ -1,0 +1,28 @@
+internal/config/choices.go
+  s_b318b886a16555::t_789fef5a801d48 48-54
+internal/board/model.go
+  s_b318b886a16555::t_85a4b8cfdb041e 67-70
+internal/board/projectrepo_test.go
+  s_b318b886a16555::t_93a49343e8b88f 1-150
+internal/linear/client.go
+  s_b318b886a16555::t_d149b696e3d63d 265-268
+  s_b318b886a16555::t_85a85f8296f5fe 180-182
+  s_b318b886a16555::t_11b504af44293b 345
+  s_b318b886a16555::t_c4bc3aedf26853 358
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "75e27d55775d88a5c33ccbbec5a9a0efb2f903e6",
+  "prompts": {},
+  "sessions": {
+    "s_b318b886a16555": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9fb6971d-f0d2-4a40-a13d-4fee040576bb",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
