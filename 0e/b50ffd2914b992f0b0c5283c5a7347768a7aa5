@@ -1,0 +1,73 @@
+cmd/lineup/main.go
+  s_b3cc31ff702e89::t_6edce3841d7827 54,59-64
+internal/scheduler/lead_test.go
+  s_b3cc31ff702e89::t_5fd5432696b6bb 21
+  s_b3cc31ff702e89::t_c38157ae6e3b7c 7,286-442,446-515
+  s_b3cc31ff702e89::t_c25295a7635b01 260
+  s_b3cc31ff702e89::t_3d726e625535e2 443-445
+  s_b3cc31ff702e89::t_839794c1fcef07 516
+internal/config/config.go
+  s_b3cc31ff702e89::t_d0bc55da28a037 1212-1218
+internal/lifecycle/board.go
+  s_b3cc31ff702e89::t_ff393369e772a1 145,158,182,290
+internal/scheduler/api.go
+  s_b3cc31ff702e89::t_1f41891d7d06c7 29
+  s_b3cc31ff702e89::t_6d7946abebd422 60-63
+cmd/lineup/wire.go
+  s_b3cc31ff702e89::t_73c2c5551f0c8e 582-585
+  s_b3cc31ff702e89::t_005445ca714ae8 716,966-1000,1006
+  s_b3cc31ff702e89::t_ce89743b7aab62 654-656
+  s_b3cc31ff702e89::t_46e35d5e62488c 683,685-689,694-715
+  s_b3cc31ff702e89::t_872ca2b7eb5d04 1288-1289
+  s_b3cc31ff702e89::t_eff26fc8e3039e 757-776
+  s_b3cc31ff702e89::t_9169f955a14e46 636
+  s_b3cc31ff702e89::t_19946f99fa52be 632-635,637-638
+  s_b3cc31ff702e89::t_0913331d8b2f7e 928-933,936,947,954
+  s_b3cc31ff702e89::t_a668f46cd97d10 717
+internal/config/config_test.go
+  s_b3cc31ff702e89::t_87ad3d86b08c0e 434-444
+internal/scheduler/lead.go
+  s_b3cc31ff702e89::t_f5f6b2330878a3 300,303-317,319-324,326-383
+  s_b3cc31ff702e89::t_3ad84ff581e9af 217-223,225-230,233,236,242,245-252,254
+  s_b3cc31ff702e89::t_fe068de185dd73 325
+  s_b3cc31ff702e89::t_a9b9263c5f71b2 273,278-282
+  s_b3cc31ff702e89::t_759987a8177545 318
+cmd/lineup/agent/CLAUDE.md
+  s_b3cc31ff702e89::t_fc88a993cffcb4 20
+  s_b3cc31ff702e89::t_5ee4cf18a04845 58-59
+  s_b3cc31ff702e89::t_0a34745948cd5b 247-248
+internal/lifecycle/threshold.go
+  s_b3cc31ff702e89::t_e22b2b8abef2a5 113-114
+cmd/lineup/cli.go
+  s_b3cc31ff702e89::t_52fe09755344ff 129-131,134,137-139,144-148,151-154
+cmd/lineup/lead_test.go
+  s_b3cc31ff702e89::t_05fdc91e7464bc 454-472
+  s_b3cc31ff702e89::t_ec015ab826b54c 283-312
+  s_b3cc31ff702e89::t_d1efc138b315e4 119-159
+  s_b3cc31ff702e89::t_8ee75545038bf6 443-444
+  s_b3cc31ff702e89::t_0a58de702a697f 43-49
+internal/scheduler/scheduler_test.go
+  s_b3cc31ff702e89::t_bedd0d44f5c43a 875-884
+  s_b3cc31ff702e89::t_69ee8491de817d 1033-1038
+  s_b3cc31ff702e89::t_33f693ac62e945 955-978
+internal/scheduler/ports.go
+  s_b3cc31ff702e89::t_7aaefc75080d66 391-405
+  s_b3cc31ff702e89::t_4d850bb066f561 425-426,428-434
+  s_b3cc31ff702e89::t_5f0e45315e3b92 458-460
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "0eb50ffd2914b992f0b0c5283c5a7347768a7aa5",
+  "prompts": {},
+  "sessions": {
+    "s_b3cc31ff702e89": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d927238f-1704-4b63-bcf0-0f0749f61ae3",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
