@@ -266,14 +266,13 @@ func split(data []byte) (front, rest string, err error) {
 	if strings.HasPrefix(s, "---\n") || s == "---" {
 		return "", strings.TrimPrefix(s[3:], "\n"), nil
 	}
-	end := strings.Index(s, "\n---\n")
-	if end < 0 {
-		if strings.HasSuffix(s, "\n---") {
-			return s[:len(s)-4], "", nil
-		}
-		return "", "", errors.New("the frontmatter has no closing ---")
+	if front, rest, ok := strings.Cut(s, "\n---\n"); ok {
+		return front, rest, nil
 	}
-	return s[:end], s[end+5:], nil
+	if front, ok := strings.CutSuffix(s, "\n---"); ok {
+		return front, "", nil
+	}
+	return "", "", errors.New("the frontmatter has no closing ---")
 }
 
 // Parse reads one Issue file. Fields other than the four it knows stay in
