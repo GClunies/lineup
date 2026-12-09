@@ -64,9 +64,8 @@ func cmdConfigKeys(args []string, out io.Writer) error {
 	fs.SetOutput(io.Discard)
 	asJSON := fs.Bool("json", false, "")
 	repo := fs.String("repo", "", "")
-	usage := fmt.Errorf("%w: lineup config keys [--json] [--repo <owner>/<repo>]", errUsage)
 	if err := fs.Parse(args); err != nil || fs.NArg() > 0 {
-		return usage
+		return fmt.Errorf("%w: lineup config keys [--json] [--repo <owner>/<repo>]", errUsage)
 	}
 	if owner, name, ok := strings.Cut(*repo, "/"); *repo != "" && (!ok || owner == "" || name == "" || name == "*" || strings.Contains(name, "/")) {
 		return fmt.Errorf("%q is not a Repo key: use owner/repo", *repo)

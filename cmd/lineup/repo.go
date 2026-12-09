@@ -224,6 +224,7 @@ func detect(ctx context.Context, env repoEnv, key string) (detected, error) {
 	}
 	d := detectDefaults(g.Inherited(key), facts)
 	d.Repo, d.Checkout, d.TrackersOn = key, checkout, on.kinds()
+	var keys []string
 	if on.linear {
 		teams, err := env.teams(ctx)
 		if err != nil {
@@ -232,11 +233,8 @@ func detect(ctx context.Context, env repoEnv, key string) (detected, error) {
 		for _, t := range teams {
 			t.Repos = slices.DeleteFunc(g.ReposForTeam(t.Key), func(k string) bool { return strings.EqualFold(k, key) })
 			d.Teams = append(d.Teams, t)
+			keys = append(keys, t.Key)
 		}
-	}
-	keys := make([]string, len(d.Teams))
-	for i, t := range d.Teams {
-		keys[i] = t.Key
 	}
 	if d.Prefix = g.SuggestPrefix(key, keys); d.Prefix != "" {
 		d.Init = append(d.Init, "prefix="+d.Prefix)
