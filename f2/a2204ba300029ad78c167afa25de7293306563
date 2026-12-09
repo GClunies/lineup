@@ -1,0 +1,26 @@
+internal/scheduler/api.go
+  s_6f800cfffa8178::t_1943515ff8c89a 349-350
+internal/scheduler/qa.go
+  s_6f800cfffa8178::t_55fa9f0591b22a 263-264
+internal/scheduler/scheduler.go
+  s_6f800cfffa8178::t_082348998f9ae0 688-690,692
+  s_6f800cfffa8178::t_c487fd45822f00 392,394-395
+internal/scheduler/open.go
+  s_6f800cfffa8178::t_e5aaa6776944fe 132
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "f2a2204ba300029ad78c167afa25de7293306563",
+  "prompts": {},
+  "sessions": {
+    "s_6f800cfffa8178": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b7cd6050-fc93-4016-a9bb-c404748eeceb",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
