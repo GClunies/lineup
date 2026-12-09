@@ -267,7 +267,7 @@ type globalFile struct {
 	LocalTracker   bool   `toml:"local_tracker"`
 	LocalIssuesDir string `toml:"local_issues_dir"`
 	Review         struct {
-		Queues []queueFile `toml:"queues"`
+		Queues []ReviewQueue `toml:"queues"`
 	} `toml:"review"`
 	Thresholds thresholdsFile `toml:"thresholds"`
 	// QA is the top-level [qa] table, which holds no key. It names the
@@ -371,11 +371,6 @@ type PRFilter struct {
 // ReviewQueue is a PR filter whose PRs lineup reviews without being asked.
 // The review threshold counts the started reviews of every queue.
 type ReviewQueue struct {
-	Name string
-	PRFilter
-}
-
-type queueFile struct {
 	Name string `toml:"name"`
 	PRFilter
 }
@@ -429,13 +424,7 @@ func (g *Global) GitHubBacklogLabel() string {
 }
 
 // ReviewQueues are the [[review.queues]] entries, in config order.
-func (g *Global) ReviewQueues() []ReviewQueue {
-	var out []ReviewQueue
-	for _, q := range g.file.Review.Queues {
-		out = append(out, ReviewQueue{Name: q.Name, PRFilter: q.PRFilter})
-	}
-	return out
-}
+func (g *Global) ReviewQueues() []ReviewQueue { return slices.Clone(g.file.Review.Queues) }
 
 // Thresholds is the threshold of each kind of work: each key of
 // [thresholds], else its default (PROD-LIFE-003). A key of "off" is 0, so it
@@ -715,7 +704,7 @@ func (g *Global) SuggestPrefix(key string, teamKeys []string) string {
 	return ""
 }
 
-func validateReview(queues []queueFile) error {
+func validateReview(queues []ReviewQueue) error {
 	names := map[string]bool{}
 	for i, q := range queues {
 		where := fmt.Sprintf("review.queues[%d]", i)
