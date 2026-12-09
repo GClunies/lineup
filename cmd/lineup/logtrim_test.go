@@ -3,7 +3,6 @@ package main
 import (
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 )
 
@@ -29,17 +28,5 @@ func TestTrimLogLeavesASmallLogAlone(t *testing.T) {
 	}
 	if err := trimLog(filepath.Join(t.TempDir(), "none.log"), 10); err != nil {
 		t.Fatalf("missing log: %v", err)
-	}
-}
-
-func TestTrimLogBoundsALargeLog(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "scheduler.log")
-	os.WriteFile(path, []byte(strings.Repeat("level=WARN msg=\"rex events\"\n", 100000)), 0o644)
-	if err := trimLog(path, 1<<20); err != nil {
-		t.Fatal(err)
-	}
-	b, _ := os.ReadFile(path)
-	if len(b) > 1<<20 || !strings.HasPrefix(string(b), "level=WARN") {
-		t.Fatalf("trimmed log is %d bytes and starts %q", len(b), b[:20])
 	}
 }

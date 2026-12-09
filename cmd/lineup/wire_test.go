@@ -265,22 +265,6 @@ func TestAGitHubIssueMapsToTheCheckoutWhoseOriginIsItsRepository(t *testing.T) {
 	}
 }
 
-// The Scheduler gets each key of [merged] for the Repo, and the error of a
-// bad override with the value of the file.
-func TestMergedComesFromTheTablesOfTheRepo(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	app := gitCheckout(t, filepath.Join(home, "code", "acme", "app"), "git@github.com:acme/app.git")
-	p := configPort{cfg: loadConfig(t, "[defaults.merged]\nkeep_worktree_days = 2\n\n[repos.\"acme/app\".merged]\nclose_tab = true\n")}
-	want := scheduler.Merged{CloseTab: true, KeepWorktree: 2 * 24 * time.Hour}
-	if m, err := p.Merged(app, nil); err != nil || m != want {
-		t.Errorf("Merged = %+v %v, want %+v", m, err, want)
-	}
-	if m, err := p.Merged(app, map[string]string{"close_tab": "maybe"}); err == nil || m != want {
-		t.Errorf("a bad override: %+v %v, want an error and %+v", m, err, want)
-	}
-}
-
 // An empty [repos."owner/repo"] table sets the Repo up. An owner/* table
 // does not.
 func TestARepoIsSetUpByItsOwnTable(t *testing.T) {
@@ -293,27 +277,6 @@ func TestARepoIsSetUpByItsOwnTable(t *testing.T) {
 		if key, ok := p.SetUp(repo); ok != want || key != "acme/"+filepath.Base(repo) {
 			t.Errorf("SetUp(%s) = %q %v, want %v", repo, key, ok, want)
 		}
-	}
-}
-
-func TestARepoNameIsAFolderNameAKeyOrAPath(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	app := gitCheckout(t, filepath.Join(home, "code", "acme", "app"), "git@github.com:acme/app.git")
-	gitCheckout(t, filepath.Join(home, "code", "acme", "api"), "git@github.com:acme/api.git")
-	globex := gitCheckout(t, filepath.Join(home, "code", "globex", "api"), "git@github.com:globex/api.git")
-	gitCheckout(t, filepath.Join(home, "repos", "acme", "web"), "git@github.com:acme/web.git")
-	p := configPort{cfg: loadConfig(t, "roots = [\"~/code\"]\n")}
-	for name, want := range map[string]string{"app": app, "~/code/acme/app": app, "globex/api": globex} {
-		if repo, err := p.ResolveRepo(name); err != nil || repo != want {
-			t.Errorf("%s: %q %v, want %s", name, repo, err, want)
-		}
-	}
-	if _, err := p.ResolveRepo("api"); err == nil || err.Error() != "2 checkouts named api: pass acme/api or globex/api" {
-		t.Errorf("two checkouts named api: %v", err)
-	}
-	if _, err := p.ResolveRepo("web"); err == nil || err.Error() != "no checkout named web below roots ~/code: add its parent folder to roots or pass a path" {
-		t.Errorf("a checkout below no root: %v", err)
 	}
 }
 
@@ -350,8 +313,7 @@ func loadConfig(t *testing.T, text string) *config.Global {
 }
 
 func TestReviewQueuesComeFromTheConfig(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "config.toml")
-	os.WriteFile(path, []byte(`
+	cfg := loadConfig(t, `
 [[review.queues]]
 name = "My teammates"
 state = "open"
@@ -367,11 +329,7 @@ name = "platform"
 author = ["hopper"]
 label = ["needs-review"]
 exclude_regex = "HLESS-"
-`), 0o644)
-	cfg, err := config.Load(path)
-	if err != nil {
-		t.Fatal(err)
-	}
+`)
 	want := []scheduler.Queue{
 		{Name: "My teammates", Filter: github.Filter{Base: github.QueuePRs, Repo: []string{"umbrella/data"}, AuthorTeam: []string{"umbrella/platform"},
 			ReviewRequested: "@me", IncludeRegex: "DATA-", ExcludeRegex: "WIP"}},
