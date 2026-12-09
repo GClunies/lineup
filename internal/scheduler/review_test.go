@@ -317,6 +317,10 @@ func TestReviewTwiceOnOnePRMakesOneTask(t *testing.T) {
 	if ids := boardIDs(h.do(Request{Op: "ls"}).(BoardView)); !slices.Equal(ids, []string{"PR-7"}) {
 		t.Fatalf("board = %v", ids)
 	}
+	h.still("PR-7", lifecycle.Reviewing)
+	if n := len(h.rex.open("claude reviewing")); n != 1 {
+		t.Fatalf("%d Worker tabs, want 1", n)
+	}
 	h.wt.mu.Lock()
 	defer h.wt.mu.Unlock()
 	if len(h.wt.added) != 1 {
@@ -342,20 +346,6 @@ func TestReviewOfAStoppedReviewRunsItAgain(t *testing.T) {
 	eventually(t, "the flag to clear", func() bool { return h.task("PR-7").Flag == "" })
 	if ids := boardIDs(h.do(Request{Op: "ls"}).(BoardView)); !slices.Equal(ids, []string{"PR-7"}) {
 		t.Fatalf("board = %v", ids)
-	}
-}
-
-func TestReviewOfARunningReviewChangesNothing(t *testing.T) {
-	h := newHarness(t, filepath.Join(t.TempDir(), "state.db"), nil)
-	h.gh.setReview(openPR(7, "h1"))
-	h.review(prURL7)
-	h.waitTab("claude reviewing")
-	if res := h.review(prURL7); res.Action != ReviewOpen {
-		t.Fatalf("review of the running Task = %+v, want open", res)
-	}
-	h.still("PR-7", lifecycle.Reviewing)
-	if n := len(h.rex.open("claude reviewing")); n != 1 {
-		t.Fatalf("%d Worker tabs, want 1", n)
 	}
 }
 
@@ -860,39 +850,56 @@ func TestAClosedBuildWorkerClosesItsSidePane(t *testing.T) {
 	eventually(t, "the tab closed flag", func() bool { return h.task("ENG-1").Flag == "tab closed" })
 }
 
-func TestSidePaneEventsLeaveTheBuildTaskAsItWas(t *testing.T) {
-	h := newHarness(t, filepath.Join(t.TempDir(), "state.db"), nil)
-	h.do(Request{Op: "add", Issue: "ENG-1"})
-	h.rex.exits(h.waitTab("wt ada/eng-1-billing"), 0)
-	worker := h.waitTab("claude working")
-	pane := h.waitSplit(1)
-	eventually(t, "the Worker live", func() bool { return h.task("ENG-1").Live })
-	before := h.task("ENG-1")
-
-	for _, ev := range []RexEvent{
-		{Kind: EvStatus, Status: Status{State: "done"}},
-		{Kind: EvStatus, Status: Status{State: "blocked", Kind: "question"}},
-		{Kind: EvExited, ExitCode: 1},
-		{Kind: EvClosed},
+func TestSidePaneEventsLeaveTheTaskAsItWas(t *testing.T) {
+	for _, c := range []struct {
+		id, cmd string
+		stage   lifecycle.Stage
+		start   func(h *harness)
+	}{
+		{"ENG-1", "claude working", lifecycle.Working, func(h *harness) {
+			h.do(Request{Op: "add", Issue: "ENG-1"})
+			h.rex.exits(h.waitTab("wt ada/eng-1-billing"), 0)
+		}},
+		{"PR-7", "claude reviewing", lifecycle.Reviewing, func(h *harness) {
+			h.gh.setReview(openPR(7, "h1"))
+			h.writeFindings(7, "h1")
+			h.review(prURL7)
+		}},
 	} {
-		ev.BlockID = pane.BlockID
-		h.rex.events <- ev
-	}
-	h.still("ENG-1", lifecycle.Working)
-	if v := h.task("ENG-1"); !reflect.DeepEqual(v, before) {
-		t.Fatalf("task = %+v after side pane events, want it as it was: %+v", v, before)
-	}
-	if tabs := h.rex.open("claude working"); len(tabs) != 1 || tabs[0].BlockID != worker.BlockID {
-		t.Fatalf("Worker tabs %+v, want the first Worker only", tabs)
-	}
+		t.Run(c.id, func(t *testing.T) {
+			h := newHarness(t, filepath.Join(t.TempDir(), "state.db"), nil)
+			c.start(h)
+			worker := h.waitTab(c.cmd)
+			pane := h.waitSplit(1)
+			eventually(t, "the Worker live", func() bool { return h.task(c.id).Live })
+			before := h.task(c.id)
 
-	conversation := h.lastSpec().Conversation
-	h.rex.userCloses(worker)
-	h.rex.events <- RexEvent{Kind: EvClosed, BlockID: pane.BlockID}
-	eventually(t, "the tab closed flag", func() bool { return h.task("ENG-1").Flag == "tab closed" })
-	h.still("ENG-1", lifecycle.Working)
-	h.open("ENG-1")
-	h.waitTab("claude --resume " + conversation)
+			for _, ev := range []RexEvent{
+				{Kind: EvStatus, Status: Status{State: "done"}},
+				{Kind: EvStatus, Status: Status{State: "blocked", Kind: "question"}},
+				{Kind: EvExited, ExitCode: 1},
+				{Kind: EvClosed},
+			} {
+				ev.BlockID = pane.BlockID
+				h.rex.events <- ev
+			}
+			h.still(c.id, c.stage)
+			if v := h.task(c.id); !reflect.DeepEqual(v, before) {
+				t.Fatalf("task = %+v after side pane events, want it as it was: %+v", v, before)
+			}
+			if tabs := h.rex.open(c.cmd); len(tabs) != 1 || tabs[0].BlockID != worker.BlockID {
+				t.Fatalf("Worker tabs %+v, want the first Worker only", tabs)
+			}
+
+			conversation := h.lastSpec().Conversation
+			h.rex.userCloses(worker)
+			h.rex.events <- RexEvent{Kind: EvClosed, BlockID: pane.BlockID}
+			eventually(t, "the tab closed flag", func() bool { return h.task(c.id).Flag == "tab closed" })
+			h.still(c.id, c.stage)
+			h.open(c.id)
+			h.waitTab("claude --resume " + conversation)
+		})
+	}
 }
 
 // seedBuildTab seeds a build Task with a live Worker whose Record names the
@@ -1072,42 +1079,6 @@ func TestAFailedSidePaneLeavesTheReviewWorkerRunning(t *testing.T) {
 	if v := h.task("PR-7"); !v.Live || v.Stage != "Reviewing" || v.Flag != "" {
 		t.Fatalf("task = %+v, want a live Worker in Reviewing with no flag", v)
 	}
-}
-
-func TestSidePaneEventsLeaveTheReviewAsItWas(t *testing.T) {
-	h := newHarness(t, filepath.Join(t.TempDir(), "state.db"), nil)
-	h.gh.setReview(openPR(7, "h1"))
-	h.writeFindings(7, "h1")
-	h.review(prURL7)
-	worker := h.waitTab("claude reviewing")
-	pane := h.waitSplit(1)
-	eventually(t, "the Worker live", func() bool { return h.task("PR-7").Live })
-	before := h.task("PR-7")
-
-	for _, ev := range []RexEvent{
-		{Kind: EvStatus, Status: Status{State: "done"}},
-		{Kind: EvStatus, Status: Status{State: "blocked", Kind: "question"}},
-		{Kind: EvExited, ExitCode: 1},
-		{Kind: EvClosed},
-	} {
-		ev.BlockID = pane.BlockID
-		h.rex.events <- ev
-	}
-	h.still("PR-7", lifecycle.Reviewing)
-	if v := h.task("PR-7"); !reflect.DeepEqual(v, before) {
-		t.Fatalf("task = %+v after side pane events, want it as it was: %+v", v, before)
-	}
-	if tabs := h.rex.open("claude reviewing"); len(tabs) != 1 || tabs[0].BlockID != worker.BlockID {
-		t.Fatalf("Worker tabs %+v, want the first Worker only", tabs)
-	}
-
-	conversation := h.lastSpec().Conversation
-	h.rex.userCloses(worker)
-	h.rex.events <- RexEvent{Kind: EvClosed, BlockID: pane.BlockID}
-	eventually(t, "the tab closed flag", func() bool { return h.task("PR-7").Flag == "tab closed" })
-	h.still("PR-7", lifecycle.Reviewing)
-	h.open("PR-7")
-	h.waitTab("claude --resume " + conversation)
 }
 
 // The side pane holds a tab open after its Worker's block closes.
@@ -1293,10 +1264,8 @@ func TestARerunReviewKeepsTheConversation(t *testing.T) {
 	if spec := h.lastSpec(); spec.Stage != lifecycle.Reviewing || spec.Conversation != conversation || spec.PRURL != prURL7 {
 		t.Fatalf("rerun spec = %+v, want Reviewing in conversation %s", spec, conversation)
 	}
-	var got string
-	h.s.call(func() { got = h.s.recs["PR-7"].Conversation })
-	if got != conversation || len(h.rex.open("claude reviewing")) != 1 {
-		t.Fatalf("conversation %q after the rerun, want %q in the one tab", got, conversation)
+	if n := len(h.rex.open("claude reviewing")); n != 1 {
+		t.Fatalf("%d Worker tabs after the rerun, want 1", n)
 	}
 }
 

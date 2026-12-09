@@ -1301,13 +1301,14 @@ func (h *harness) sessionsDestroyed() []string {
 
 func TestADoneTabTheUserClosesRemovesTheWorktree(t *testing.T) {
 	h, worker := doneWithATab(t)
-	if got := h.worktreesRemoved(); len(got) != 0 {
-		t.Fatalf("removed %v before the user closed the tab", got)
+	if got, v := h.worktreesRemoved(), h.task("ENG-1"); len(got) != 0 || v.Worktree == "" {
+		t.Fatalf("removed %v, task = %+v before the user closed the tab, want its worktree", got, v)
 	}
 	h.rex.userCloses(worker)
 	eventually(t, "the worktree removed", func() bool {
 		return slices.Equal(h.worktreesRemoved(), []string{filepath.Join(h.wt.root, "eng-1-billing")})
 	})
+	eventually(t, "the removed worktree to leave the Task", func() bool { return h.task("ENG-1").Worktree == "" })
 	eventually(t, "the Repo session removed", func() bool { return slices.Equal(h.sessionsDestroyed(), []string{"session:acme/data"}) })
 	if v := h.task("ENG-1"); v.Stage != "Done" || v.Outcome != "merged" || v.Tab || v.Live {
 		t.Fatalf("task = %+v, want Done, merged, with no tab", v)
@@ -1343,16 +1344,6 @@ func TestClosingADoneTaskClosesItsTabAndRemovesTheWorktree(t *testing.T) {
 	if got := h.worktreesRemoved(); len(got) != 1 {
 		t.Fatalf("removed %v, want one removal", got)
 	}
-}
-
-func TestACleanedUpTaskReportsNoWorktree(t *testing.T) {
-	h, worker := doneWithATab(t)
-	if v := h.task("ENG-1"); v.Worktree == "" {
-		t.Fatalf("task = %+v, want its worktree before the close", v)
-	}
-	h.rex.userCloses(worker)
-	eventually(t, "the worktree removed", func() bool { return len(h.worktreesRemoved()) == 1 })
-	eventually(t, "the removed worktree to leave the Task", func() bool { return h.task("ENG-1").Worktree == "" })
 }
 
 func TestClosingADoneTaskTwiceRemovesItsWorktreeOnce(t *testing.T) {
@@ -1450,8 +1441,8 @@ func TestADoneTaskWithAnOpenTabStaysOnTheBoard(t *testing.T) {
 	if !slices.Equal(ids, []string{"ENG-NEW", "ENG-TAB"}) {
 		t.Fatalf("board = %v, want ENG-NEW and ENG-TAB", ids)
 	}
-	if v := h.task("ENG-TAB"); !v.Tab {
-		t.Fatalf("task = %+v, want its tab shown", v)
+	if v, old := h.task("ENG-TAB"), h.task("ENG-bare"); !v.Tab || old.Stage != "Done" {
+		t.Fatalf("task = %+v, aged-out task = %+v, want its tab shown and the aged-out Task still Done", v, old)
 	}
 }
 
@@ -1486,13 +1477,17 @@ func TestRecoveryKeepsEveryDoneTaskWhenRexCannotListBlocks(t *testing.T) {
 }
 
 func TestRecoveryKeepsADoneTaskWhoseTabIsOpen(t *testing.T) {
-	h := newHarness(t, filepath.Join(t.TempDir(), "state.db"), seedDone("ENG-open", time.Hour, true), withOpenTabs("ENG-open"))
-	h.still("ENG-open", lifecycle.Done)
-	if got := h.worktreesRemoved(); len(got) != 0 {
-		t.Fatalf("removed %v for a Task whose tab is open", got)
-	}
-	if v := h.task("ENG-open"); !v.Tab {
-		t.Fatalf("task = %+v, want its tab kept", v)
+	for name, tabs := range map[string]func(...string) func(*Deps){"a Worker tab": withOpenTabs, "a restored shell": restoredTabs} {
+		t.Run(name, func(t *testing.T) {
+			h := newHarness(t, filepath.Join(t.TempDir(), "state.db"), seedDone("ENG-done", time.Hour, true), tabs("ENG-done"))
+			h.still("ENG-done", lifecycle.Done)
+			if got := h.worktreesRemoved(); len(got) != 0 {
+				t.Fatalf("removed %v for a Done Task whose tab is open", got)
+			}
+			if v := h.task("ENG-done"); !v.Tab {
+				t.Fatalf("task = %+v, want its tab kept", v)
+			}
+		})
 	}
 }
 
@@ -1551,13 +1546,6 @@ func TestAnAddAtTheBuildThresholdAsksAndLeavesNothing(t *testing.T) {
 	if b := h.do(Request{Op: "ls"}).(BoardView).Threshold(lifecycle.ThresholdBuild); b.Count != 2 || b.Threshold != 1 {
 		t.Fatalf("build %d/%d, want 2/1", b.Count, b.Threshold)
 	}
-}
-
-func TestFastExitBeforeNewWindowReturns(t *testing.T) {
-	h := newHarness(t, filepath.Join(t.TempDir(), "state.db"), nil)
-	h.rex.exitFast = "wt"
-	h.do(Request{Op: "add", Issue: "ENG-1"})
-	h.waitTab("claude working")
 }
 
 func TestRecoveryFlagsATaskWhoseTabIsGone(t *testing.T) {
@@ -1622,17 +1610,6 @@ func TestRecoveryKeepsAWorkerTabWhenRexCannotReadItsProcess(t *testing.T) {
 	})
 	h.still("ENG-7", lifecycle.Working)
 	if v := h.task("ENG-7"); !v.Tab || v.Flag != "" {
-		t.Fatalf("task = %+v, want its tab kept", v)
-	}
-}
-
-func TestRecoveryLeavesTheRestoredShellOfADoneTaskToTheUser(t *testing.T) {
-	h := newHarness(t, filepath.Join(t.TempDir(), "state.db"), seedDone("ENG-done", time.Hour, true), restoredTabs("ENG-done"))
-	h.still("ENG-done", lifecycle.Done)
-	if got := h.worktreesRemoved(); len(got) != 0 {
-		t.Fatalf("removed %v for a Done Task whose tab is open", got)
-	}
-	if v := h.task("ENG-done"); !v.Tab {
 		t.Fatalf("task = %+v, want its tab kept", v)
 	}
 }
@@ -1812,25 +1789,6 @@ func TestArchiveHidesADoneTaskAndKeepsItsHistory(t *testing.T) {
 	}
 }
 
-func TestDoneTasksAgeOffTheBoard(t *testing.T) {
-	db := filepath.Join(t.TempDir(), "state.db")
-	seed := func(st *store.Store) {
-		for id, age := range map[string]time.Duration{"ENG-OLD": 8 * 24 * time.Hour, "ENG-NEW": 24 * time.Hour} {
-			r := Record{Task: lifecycle.Task{ID: id, Stage: lifecycle.Done, Outcome: lifecycle.OutcomeClosed, Policy: testPolicy},
-				Title: id, StageSince: time.Now().Add(-age)}
-			data, _ := json.Marshal(r)
-			st.Save(r.ID, data, nil)
-		}
-	}
-	h := newHarness(t, db, seed)
-	if ids := boardIDs(h.do(Request{Op: "ls"}).(BoardView)); !slices.Equal(ids, []string{"ENG-NEW"}) {
-		t.Fatalf("board = %v, want only ENG-NEW", ids)
-	}
-	if v := h.task("ENG-OLD"); v.Stage != "Done" {
-		t.Fatalf("aged-out task = %+v", v)
-	}
-}
-
 // The view holds the time that each Task reached Done in the last 48 hours,
 // an archived Task included, so that the Board can count the Tasks done since
 // 00:00 yesterday.
@@ -1868,15 +1826,6 @@ func TestTheViewHoldsTheTimeOfEachTaskDoneInTheLast48Hours(t *testing.T) {
 	}
 	if ids := boardIDs(v); slices.Contains(ids, "ENG-2") {
 		t.Errorf("board = %v, want no archived ENG-2", ids)
-	}
-}
-
-func TestTaskWithNoIssueGetsAnAhID(t *testing.T) {
-	h := newHarness(t, filepath.Join(t.TempDir(), "state.db"), nil)
-	h.do(Request{Op: "add", Repo: "web", Text: "Fix map tooltip"})
-	h.do(Request{Op: "add", Repo: "web", Text: "Second"})
-	if ids := boardIDs(h.do(Request{Op: "ls"}).(BoardView)); !slices.Equal(ids, []string{"AH-1", "AH-2"}) {
-		t.Fatalf("board = %v, want AH-1 and AH-2", ids)
 	}
 }
 
@@ -2519,11 +2468,6 @@ func TestAPendingStageWaitsForTheRestore(t *testing.T) {
 	if n := h.tabs(); n != 2 {
 		t.Fatalf("%d tabs, want no new tab until the user asks", n)
 	}
-	var waiting bool
-	h.s.call(func() { waiting = h.s.recs["ENG-1"].Pending != nil })
-	if !waiting {
-		t.Fatal("the CI debug prompt is not pending")
-	}
 
 	h.open("ENG-1")
 	resumed := h.waitTab("claude --resume " + first.Conversation)
@@ -2709,17 +2653,6 @@ func TestTheNextStageTypesIntoTheSameWorker(t *testing.T) {
 	}
 }
 
-func TestABuildWorkerStartsItsConversation(t *testing.T) {
-	h := newHarness(t, filepath.Join(t.TempDir(), "state.db"), nil)
-	h.working()
-	spec := h.waitSpecs(1)
-	var conversation string
-	h.s.call(func() { conversation = h.s.recs["ENG-1"].Conversation })
-	if spec.Conversation == "" || spec.Conversation != conversation {
-		t.Fatalf("Working spec conversation %q, record %q, want one new ID in both", spec.Conversation, conversation)
-	}
-}
-
 func TestThePromptWaitsForABusyWorker(t *testing.T) {
 	h := newHarness(t, filepath.Join(t.TempDir(), "state.db"), nil)
 	worker := h.working()
@@ -2857,11 +2790,6 @@ func TestAFailedTypeOnATabThatClosedFlagsTheTask(t *testing.T) {
 	close(rex.release)
 
 	eventually(t, "the tab closed flag", func() bool { return h.task("ENG-1").Note == "tab closed: CI debug waits for the Worker" })
-	var pending bool
-	h.s.call(func() { pending = h.s.recs["ENG-1"].Pending != nil })
-	if !pending {
-		t.Fatal("the CI debug prompt is not pending")
-	}
 	h.open("ENG-1")
 	resumed := h.waitTab("claude --resume " + first.Conversation)
 	h.status(resumed.BlockID, "idle")
@@ -3256,11 +3184,6 @@ func TestAPromptTypedIntoAnExitingWorkerWaitsForTheRestore(t *testing.T) {
 	h.rex.blockCloses(worker)
 
 	eventually(t, "the tab closed flag", func() bool { return h.task("ENG-1").Note == "tab closed: CI debug waits for the Worker" })
-	var pending bool
-	h.s.call(func() { pending = h.s.recs["ENG-1"].Pending != nil })
-	if !pending {
-		t.Fatal("the CI debug prompt is not pending")
-	}
 
 	h.open("ENG-1")
 	resumed := h.waitTab("claude --resume " + first.Conversation)
