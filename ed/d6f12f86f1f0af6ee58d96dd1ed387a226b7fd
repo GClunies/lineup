@@ -1,0 +1,27 @@
+internal/github/skip_test.go
+  s_6f800cfffa8178::t_1043431f48eced 120
+internal/github/signals.go
+  s_6f800cfffa8178::t_a38a3c3e0588f6 69
+internal/github/review.go
+  s_6f800cfffa8178::t_6a2d4ab0316415 63
+  s_6f800cfffa8178::t_4f3c9a36fb2e75 159
+internal/github/facts.go
+  s_6f800cfffa8178::t_ca957ae89e7a3f 51
+  s_6f800cfffa8178::t_346eb3127b38ae 88-93
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "edd6f12f86f1f0af6ee58d96dd1ed387a226b7fd",
+  "prompts": {},
+  "sessions": {
+    "s_6f800cfffa8178": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b7cd6050-fc93-4016-a9bb-c404748eeceb",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
