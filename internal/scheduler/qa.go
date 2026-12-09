@@ -30,7 +30,7 @@ type QA struct {
 // on. It reads the Repo's [qa] table now, so a setting applies to each merge
 // after the restart that loads it (ARCH-QA-002). It reads files, so only
 // lanes call it.
-func (s *Scheduler) startQA(ctx context.Context, build Record) {
+func (s *Scheduler) startQA(build Record) {
 	qa, err := s.d.Config.QA(build.Repo)
 	if err != nil {
 		s.d.Log.Error("qa settings", "task", build.ID, "err", err)

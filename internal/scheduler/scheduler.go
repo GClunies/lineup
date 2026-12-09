@@ -436,7 +436,7 @@ func (s *Scheduler) exec(ctx context.Context, id string, e lifecycle.Effect) {
 		}
 		s.cleanup(ctx, r)
 	case lifecycle.StartQA:
-		s.startQA(ctx, r)
+		s.startQA(r)
 	case lifecycle.CompleteProject:
 		if r.Project == nil {
 			return
