@@ -21,7 +21,7 @@ func TestLineupAnswerSendsTheCitedHeading(t *testing.T) {
 		{"ENG-7", "Bill monthly.", "--cite=Decisions"},
 	} {
 		c, got := fakeScheduler(t, map[string]scheduler.Response{"answer": {OK: true}})
-		if err := cmdAnswer(c, args, &bytes.Buffer{}); err != nil {
+		if err := clientCommands["answer"](c, args, &bytes.Buffer{}); err != nil {
 			t.Fatalf("answer %q: %v", args, err)
 		}
 		if reqs := got(); len(reqs) != 1 || !reflect.DeepEqual(reqs[0], want) {
@@ -33,9 +33,6 @@ func TestLineupAnswerSendsTheCitedHeading(t *testing.T) {
 		if err := cmdAnswer(c, args, &bytes.Buffer{}); !errors.Is(err, errUsage) {
 			t.Errorf("answer %q: err = %v, want usage", args, err)
 		}
-	}
-	if _, ok := clientCommands["answer"]; !ok {
-		t.Fatal("lineup answer is not a client command")
 	}
 }
 
@@ -63,19 +60,12 @@ func TestLineupAskAboutNamesTheWorker(t *testing.T) {
 func TestALeadsQuestionAboutAWorkerOffersTheWorkersTab(t *testing.T) {
 	lead := needing("LEAD-1", lifecycle.ReasonQuestion)
 	lead.Kind, lead.Stage, lead.StageKey, lead.Live, lead.About = lifecycle.KindLead, "Running", "running", true, "ENG-7"
-	ids := func(t scheduler.TaskView) []string {
-		var out []string
-		for _, ch := range scheduler.Choices(t) {
-			out = append(out, ch.ID+" "+ch.Title)
-		}
-		return out
-	}
-	if got, want := ids(lead), []string{"answer Answer here", "open Open the tab", "worker Open the Worker's tab"}; !slices.Equal(got, want) {
+	if got, want := choiceLines(lead), []string{"answer Answer here", "open Open the tab", "worker Open the Worker's tab"}; !slices.Equal(got, want) {
 		t.Fatalf("choices %q, want %q", got, want)
 	}
 	plan := lead
 	plan.About = ""
-	if got, want := ids(plan), []string{"answer Answer here", "open Open the tab"}; !slices.Equal(got, want) {
+	if got, want := choiceLines(plan), []string{"answer Answer here", "open Open the tab"}; !slices.Equal(got, want) {
 		t.Fatalf("choices of a question of the plan %q, want %q", got, want)
 	}
 	opened := dataReply(t, scheduler.OpenResult{TaskView: scheduler.TaskView{ID: "ENG-7", Title: "Add invoices"}, Action: scheduler.OpenFocused})

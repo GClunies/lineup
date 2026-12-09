@@ -17,6 +17,15 @@ func needing(id string, flag lifecycle.Reason) scheduler.TaskView {
 	return scheduler.TaskView{ID: id, Kind: lifecycle.KindBuild, Title: id + " title", Stage: "Working", StageKey: "working", Group: "Needs you", Flag: string(flag), Note: string(flag)}
 }
 
+// choiceLines lists the ID and the title of each choice for the Task.
+func choiceLines(task scheduler.TaskView) []string {
+	var out []string
+	for _, ch := range scheduler.Choices(task) {
+		out = append(out, ch.ID+" "+ch.Title)
+	}
+	return out
+}
+
 func dataReply(t *testing.T, x any) scheduler.Response {
 	t.Helper()
 	data, err := json.Marshal(x)
@@ -172,11 +181,7 @@ func TestDecidePrintsAFailedQACheck(t *testing.T) {
 // the tab.
 func TestALeadInProjectDoneOffersItsClose(t *testing.T) {
 	task := scheduler.TaskView{ID: "LEAD-1", Kind: lifecycle.KindLead, Stage: lifecycle.ProjectDone.String(), StageKey: lifecycle.ProjectDone.Key(), Live: true}
-	var got []string
-	for _, ch := range scheduler.Choices(task) {
-		got = append(got, ch.ID+" "+ch.Title)
-	}
-	if want := []string{"close Close the Lead", "open Open the tab"}; !slices.Equal(got, want) {
+	if got, want := choiceLines(task), []string{"close Close the Lead", "open Open the tab"}; !slices.Equal(got, want) {
 		t.Fatalf("choices %q, want %q", got, want)
 	}
 }

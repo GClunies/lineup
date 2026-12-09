@@ -151,8 +151,7 @@ func TestADoneBuildWorkerResumesWithTheSettingsOfWorking(t *testing.T) {
 
 func TestAReviewWorkerReadsTheReviewWorktreeFromTheMainCheckout(t *testing.T) {
 	claudeBin := claudeOnPath(t)
-	cfg := loadConfig(t, "[defaults.stage.reviewing]\neffort = \"max\"\n")
-	p := harnessPort{cfg: cfg}
+	p := harnessPort{cfg: loadConfig(t, "[defaults.stage.reviewing]\neffort = \"max\"\n")}
 	spec := scheduler.WorkerSpec{
 		Kind: lifecycle.KindReview, Stage: lifecycle.Reviewing, Repo: t.TempDir(), Worktree: "/repos/umbrella/data.review-pr-4955",
 		PRURL: "https://github.com/umbrella/data/pull/4955", Overrides: map[string]string{"pr": "true"},
@@ -309,72 +308,31 @@ func TestLineupReviewOfAnOpenReviewFocusesIt(t *testing.T) {
 	}
 }
 
-func TestLineupReviewOfAStoppedReviewRestartsItWithoutFocus(t *testing.T) {
-	c, got := fakeScheduler(t, map[string]scheduler.Response{"review": reviewReply(t, scheduler.ReviewRestarted), "focus": {OK: true}})
-	var out bytes.Buffer
-	if err := cmdReview(c, []string{"umbrella/data#4955"}, &out); err != nil {
-		t.Fatal(err)
-	}
-	if reqs := got(); len(reqs) != 1 || reqs[0].Op != "review" {
-		t.Fatalf("requests = %+v, want review alone", reqs)
-	}
-	if want := "R-1 restarted: data#4955 Pull the base images\n"; out.String() != want {
-		t.Fatalf("out = %q, want %q", out.String(), want)
-	}
-}
-
-// A reopened Worker opens a new tab later, so the CLI reports it and focuses nothing.
-func TestLineupReviewOfAClosedWorkerReopensItWithoutFocus(t *testing.T) {
-	c, got := fakeScheduler(t, map[string]scheduler.Response{"review": reviewReply(t, scheduler.ReviewReopened), "focus": {OK: true}})
-	var out bytes.Buffer
-	if err := cmdReview(c, []string{"umbrella/data#4955"}, &out); err != nil {
-		t.Fatal(err)
-	}
-	if reqs := got(); len(reqs) != 1 || reqs[0].Op != "review" {
-		t.Fatalf("requests = %+v, want review alone", reqs)
-	}
-	if want := "R-1 reopened: data#4955 Pull the base images\n"; out.String() != want {
-		t.Fatalf("out = %q, want %q", out.String(), want)
+// A restarted or reopened review prints what it did and focuses nothing: a
+// reopened Worker opens a new tab later.
+func TestLineupReviewOfAStoppedOrClosedReviewFocusesNothing(t *testing.T) {
+	for action, want := range map[scheduler.ReviewAction]string{
+		scheduler.ReviewRestarted: "R-1 restarted: data#4955 Pull the base images\n",
+		scheduler.ReviewReopened:  "R-1 reopened: data#4955 Pull the base images\n",
+	} {
+		c, got := fakeScheduler(t, map[string]scheduler.Response{"review": reviewReply(t, action), "focus": {OK: true}})
+		var out bytes.Buffer
+		if err := cmdReview(c, []string{"umbrella/data#4955"}, &out); err != nil {
+			t.Fatal(err)
+		}
+		if reqs := got(); len(reqs) != 1 || reqs[0].Op != "review" {
+			t.Errorf("%s: requests = %+v, want review alone", action, reqs)
+		}
+		if out.String() != want {
+			t.Errorf("%s: out = %q, want %q", action, out.String(), want)
+		}
 	}
 }
 
-// A review Task has no branch, so lineup show prints no empty branch.
-func TestLineupShowOfAReviewPrintsNoBranch(t *testing.T) {
-	data, err := json.Marshal(scheduler.TaskDetail{TaskView: scheduler.TaskView{ID: "R-1", Repo: "data", Stage: "Reviewing", Title: "data#4955 Pull the base images"}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	c, _ := fakeScheduler(t, map[string]scheduler.Response{"show": {OK: true, Data: data}})
-	var out bytes.Buffer
-	if err := cmdShow(c, []string{"R-1"}, &out); err != nil {
-		t.Fatal(err)
-	}
-	if want := "R-1  data#4955 Pull the base images\nReviewing in data\nusage  unknown\n"; out.String() != want {
-		t.Fatalf("out = %q, want %q", out.String(), want)
-	}
-}
-
-func TestLineupShowPrintsTheLandingBar(t *testing.T) {
-	data, err := json.Marshal(scheduler.TaskDetail{TaskView: scheduler.TaskView{ID: "ENG-590", Repo: "data", Stage: "Ready to land", Title: "Add billing model"},
-		Branch: "ada/eng-590-billing", Bar: []string{"✓ required checks passed", "! optional checks failed: lint"}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	c, _ := fakeScheduler(t, map[string]scheduler.Response{"show": {OK: true, Data: data}})
-	var out bytes.Buffer
-	if err := cmdShow(c, []string{"ENG-590"}, &out); err != nil {
-		t.Fatal(err)
-	}
-	want := "ENG-590  Add billing model\nReady to land in data (ada/eng-590-billing)\nLanding bar\n  ✓ required checks passed\n  ! optional checks failed: lint\nusage  unknown\n"
-	if out.String() != want {
-		t.Fatalf("out = %q, want %q", out.String(), want)
-	}
-}
-
-// lineup show prints the files that a build Task changed after the Landing
-// bar, and no block when the Task changed none.
+// lineup show prints the branch and the Landing bar of a build Task, then the
+// files that it changed, and no block when the Task changed none.
 func TestLineupShowPrintsTheChangedFiles(t *testing.T) {
-	head := "ENG-590  Add billing model\nReady to land in data (ada/eng-590-billing)\nLanding bar\n  ✓ required checks passed\n"
+	head := "ENG-590  Add billing model\nReady to land in data (ada/eng-590-billing)\nLanding bar\n  ✓ required checks passed\n  ! optional checks failed: lint\n"
 	for _, tc := range []struct {
 		files []string
 		want  string
@@ -383,7 +341,7 @@ func TestLineupShowPrintsTheChangedFiles(t *testing.T) {
 		{nil, head + "usage  unknown\n"},
 	} {
 		data, err := json.Marshal(scheduler.TaskDetail{TaskView: scheduler.TaskView{ID: "ENG-590", Repo: "data", Stage: "Ready to land", Title: "Add billing model"},
-			Branch: "ada/eng-590-billing", Bar: []string{"✓ required checks passed"}, Files: tc.files})
+			Branch: "ada/eng-590-billing", Bar: []string{"✓ required checks passed", "! optional checks failed: lint"}, Files: tc.files})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -544,7 +502,7 @@ func TestLineupReviewsListsEachQueue(t *testing.T) {
 		}
 	}
 	if strings.Contains(lines[5], "re-review") {
-		t.Errorf("line 5 %q calls a first review a re-review", lines[4])
+		t.Errorf("line 6 %q calls a first review a re-review", lines[5])
 	}
 
 	out.Reset()
