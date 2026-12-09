@@ -1,0 +1,67 @@
+cmd/lineup/wire.go
+  s_c70e590b58f2e2::t_5b6c845c7d80e3 954,956-959
+  s_c70e590b58f2e2::t_2fb4b101215e78 85-88
+  s_c70e590b58f2e2::t_ce4666ba5d1ec7 955
+internal/github/issues.go
+  s_c70e590b58f2e2::t_ff8fe5c1128f52 79
+  s_c70e590b58f2e2::t_7e61d308cfc657 22-24
+  s_c70e590b58f2e2::t_4196242f0781c2 64
+  s_c70e590b58f2e2::t_22b6301e103183 58-63
+  s_c70e590b58f2e2::t_8faf5e3cca25fc 72-74
+internal/scheduler/qa.go
+  s_c70e590b58f2e2::t_103742031492f3 61-62
+internal/scheduler/lead.go
+  s_c70e590b58f2e2::t_5f5c7d47799015 20-27,47-54,57,60-66,68-73,77,82,85,116,119-121,128-133,136-137,140,145-146,151,154,156,158-162,169-171,177
+  s_c70e590b58f2e2::t_dcec6c981c2cbf 178-179
+internal/github/issues_test.go
+  s_c70e590b58f2e2::t_3148ee33c2e9ab 105
+  s_c70e590b58f2e2::t_fb8e2c242a5903 44
+internal/scheduler/ports.go
+  s_c70e590b58f2e2::t_46cc0cccd8a82b 58-60
+internal/scheduler/scheduler.go
+  s_c70e590b58f2e2::t_54e26b4b1ba559 1136
+  s_c70e590b58f2e2::t_18deb0886eadfe 1112
+  s_c70e590b58f2e2::t_c87d46c89d8c1b 360-361
+  s_c70e590b58f2e2::t_cf11203f6dc76f 640-642
+  s_c70e590b58f2e2::t_2c37333b66a1f0 109-110
+  s_c70e590b58f2e2::t_7f8391e107d43d 1133-1135,1137-1155
+  s_c70e590b58f2e2::t_c7da2e9f2ce9b1 1003
+  s_c70e590b58f2e2::t_6f079567d0f42b 1156-1158
+  s_c70e590b58f2e2::t_70ba69bee0a234 1159
+internal/scheduler/project_tabs_test.go
+  s_c70e590b58f2e2::t_2502200dbe4f69 224
+  s_c70e590b58f2e2::t_cdb4b622e69d11 172-223,225-251,253-278
+  s_c70e590b58f2e2::t_5561b827fbd11e 252
+internal/scheduler/record.go
+  s_c70e590b58f2e2::t_fc7dbf5d457e5d 40-41
+internal/scheduler/scheduler_test.go
+  s_c70e590b58f2e2::t_e5af14fa7546d5 330-342
+  s_c70e590b58f2e2::t_abb095d8a6b27a 872-874
+  s_c70e590b58f2e2::t_8fa8df3936fb5a 892,894
+internal/rex/integration_test.go
+  s_c70e590b58f2e2::t_244034af7f8137 212-229
+  s_c70e590b58f2e2::t_7f0affddb92b0c 201-211,230-232
+internal/rex/client.go
+  s_c70e590b58f2e2::t_7632f12f364fb7 265-271
+internal/scheduler/api.go
+  s_c70e590b58f2e2::t_62ebb9c970ecb8 605-606,608-610
+  s_c70e590b58f2e2::t_52c0d522bc2bc8 620-622
+internal/github/testdata/issue_view.json
+  s_c70e590b58f2e2::t_a648e7e5117e91 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "a266a6f5697c8fabd1894165eb1159da133deedd",
+  "prompts": {},
+  "sessions": {
+    "s_c70e590b58f2e2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b14a1f8d-e337-4978-a9ec-dfb02be0e870",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
