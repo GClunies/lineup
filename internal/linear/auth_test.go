@@ -31,11 +31,7 @@ func TestConcurrentRefreshesTakeTurns(t *testing.T) {
 	var wg sync.WaitGroup
 	got := make([]string, 8)
 	for i := range got {
-		wg.Add(1)
-		go func(i int) {
-			defer wg.Done()
-			got[i], _ = accessToken(context.Background(), "a", false)
-		}(i)
+		wg.Go(func() { got[i], _ = accessToken(context.Background(), "a", false) })
 	}
 	wg.Wait()
 	if n := refreshes.Load(); n != 1 {
@@ -83,7 +79,7 @@ func TestLogoutRevokesThenForgets(t *testing.T) {
 
 func TestLogoutKeepsTokensWhenRevokeFails(t *testing.T) {
 	// 400 "unable to revoke" and 401 "unable to authenticate" don't mean the
-	// grant is gone either (round 2).
+	// grant is gone either.
 	for name, status := range map[string]int{"Linear down": 503, "unreachable": 0, "unable to revoke": 400, "unable to authenticate": 401} {
 		t.Run(name, func(t *testing.T) {
 			stored := signedIn(t)
@@ -132,7 +128,7 @@ func TestCancelledCommandChangesNoTokens(t *testing.T) {
 	}
 }
 
-// Round 2: a refresh in flight must not write tokens back after sign-out.
+// A refresh in flight must not write tokens back after sign-out.
 func TestLogoutDuringARefreshStaysSignedOut(t *testing.T) {
 	stored := fakeStore(t, &tokens{AccessToken: "old", RefreshToken: "r0", ExpiresAt: time.Now()})
 	inFlight := make(chan struct{})
@@ -359,7 +355,6 @@ func TestLoginCancel(t *testing.T) {
 	}
 }
 
-// remoteLogin signs in as over SSH: no browser, and the link handed over.
 func TestAccessTokenFreshIsNotRefreshed(t *testing.T) {
 	fakeStore(t, &tokens{AccessToken: "fresh", RefreshToken: "rt", ExpiresAt: time.Now().Add(time.Hour)})
 	fakeTokenServer(t, func(url.Values) (int, any) { t.Error("refreshed a fresh token"); return 500, nil })
