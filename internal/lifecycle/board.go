@@ -7,6 +7,7 @@ import (
 	"time"
 )
 
+// ErrUnknownTask means that no Task on the Board has the ID.
 var ErrUnknownTask = errors.New("unknown task")
 
 // NotAllowedError is a user signal that does not fit the Task's Stage.
@@ -15,10 +16,13 @@ type NotAllowedError struct {
 	Stage  Stage
 }
 
+// Error names the Signal and the Stage, for example "pr-merge is not allowed
+// in In review".
 func (e *NotAllowedError) Error() string {
 	return fmt.Sprintf("%s is not allowed in %s", e.Signal, e.Stage)
 }
 
+// Budgets holds a count for each Loop budget of a Task.
 type Budgets struct {
 	CIDebug    int `json:"ci_debug"`
 	Responding int `json:"responding"`
@@ -70,6 +74,9 @@ type ReviewCycle struct {
 	Score int
 }
 
+// Task is the lifecycle state of one Task: its Kind, Stage, flag, and
+// budgets, and the latest Standing of its PR. The Scheduler saves it in the
+// Record of the Task.
 type Task struct {
 	ID string `json:"id"`
 	// Kind is build in a Task from before review Tasks.
@@ -119,6 +126,8 @@ func (t *Task) ReviewCycle() *ReviewCycle {
 	return &ReviewCycle{*t.Policy.Bar.Bot, *t.BotScore}
 }
 
+// Group is the Board group of the Task. A flag puts a Task that has not
+// ended in Needs you, except a question that waits for its Lead.
 func (t *Task) Group() Group {
 	if t.Stage == Done {
 		return GroupDone
@@ -132,6 +141,8 @@ func (t *Task) Group() Group {
 	return GroupNeedsYou
 }
 
+// Board holds the Tasks by their ID, and the thresholds that limit their
+// starts.
 type Board struct {
 	Thresholds Thresholds
 	Tasks      map[string]*Task

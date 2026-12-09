@@ -3,7 +3,8 @@ package lifecycle
 import "time"
 
 // Signal is an observed event or a user action. Each concrete type is one kind
-// from the spec's transition table, and Name returns the spec's name for it.
+// of Signal, and Name returns its name in the history of a Task, for example
+// pr-seen.
 type Signal interface {
 	Name() string
 	signal()
@@ -11,6 +12,7 @@ type Signal interface {
 
 // User signals. Apply returns an error when one does not fit the Task's Stage.
 
+// PRMerge is the user's merge of the PR of a Task in Ready to land.
 type PRMerge struct{}
 
 // TaskClosed is the user's close. It ends a Task that has not ended, and it
@@ -66,7 +68,11 @@ type AskedLead struct{ Question string }
 // LeadAnswered means the Lead's answer reached the Worker as a steer.
 type LeadAnswered struct{}
 
+// WorkerExited means the Worker's program exited with Code. A code other than
+// 0 in an agent Stage flags the Task.
 type WorkerExited struct{ Code int }
+
+// SetupFailed means the setup of the Task's worktree failed. Detail says why.
 type SetupFailed struct{ Detail string }
 
 // QA signals (ARCH-QA-003, ARCH-QA-004).
@@ -114,7 +120,10 @@ type RunSeen struct {
 
 // GitHub signals.
 
+// PROpen means that a poll saw the PR of a build Task for the first time.
 type PROpen struct{}
+
+// Pushed means that the head commit of the PR changed.
 type Pushed struct{}
 
 // PRSeen is a level, not an edge. Each poll of an open PR sends it with the
@@ -129,9 +138,19 @@ type ReviewBotLate struct{}
 // long on a Worker that has never reported a program status.
 type PromptStalled struct{ Stage Stage }
 
+// ReviewCommented means that a person other than the user submitted a review
+// that comments.
 type ReviewCommented struct{}
+
+// ReviewChangesRequested means that a person other than the user submitted a
+// review that requests changes.
 type ReviewChangesRequested struct{}
+
+// ReviewAdditionalAuthors means that a new commit on the PR has an author
+// other than the user.
 type ReviewAdditionalAuthors struct{}
+
+// PRMerged means that the PR merged.
 type PRMerged struct{}
 
 // Review signals. Each is a level, not an edge: the Scheduler computes it from
@@ -145,39 +164,104 @@ type PRReviewed struct{}
 // 0 when the sender does not know it.
 type PRClosed struct{ Number int }
 
-func (PRMerge) Name() string                 { return "pr-merge" }
-func (TaskClosed) Name() string              { return "task-closed" }
-func (TabClosed) Name() string               { return "tab-closed" }
-func (TabOpened) Name() string               { return "tab-opened" }
-func (Rerun) Name() string                   { return "rerun" }
-func (RunProject) Name() string              { return "run" }
-func (StopRun) Name() string                 { return "run-stop" }
-func (RunSeen) Name() string                 { return "run-seen" }
-func (WorkerDone) Name() string              { return "done" }
-func (WorkerStatus) Name() string            { return "status" }
-func (WorkerExited) Name() string            { return "exited" }
-func (AskedLead) Name() string               { return "asked-lead" }
-func (LeadAnswered) Name() string            { return "lead-answered" }
-func (SetupFailed) Name() string             { return "setup-failed" }
-func (PROpen) Name() string                  { return "pr-open" }
-func (Pushed) Name() string                  { return "pushed" }
-func (PRSeen) Name() string                  { return "pr-seen" }
-func (ReviewCommented) Name() string         { return "review-commented" }
-func (ReviewChangesRequested) Name() string  { return "review-changes-requested" }
+// Name returns "pr-merge".
+func (PRMerge) Name() string { return "pr-merge" }
+
+// Name returns "task-closed".
+func (TaskClosed) Name() string { return "task-closed" }
+
+// Name returns "tab-closed".
+func (TabClosed) Name() string { return "tab-closed" }
+
+// Name returns "tab-opened".
+func (TabOpened) Name() string { return "tab-opened" }
+
+// Name returns "rerun".
+func (Rerun) Name() string { return "rerun" }
+
+// Name returns "run".
+func (RunProject) Name() string { return "run" }
+
+// Name returns "run-stop".
+func (StopRun) Name() string { return "run-stop" }
+
+// Name returns "run-seen".
+func (RunSeen) Name() string { return "run-seen" }
+
+// Name returns "done".
+func (WorkerDone) Name() string { return "done" }
+
+// Name returns "status".
+func (WorkerStatus) Name() string { return "status" }
+
+// Name returns "exited".
+func (WorkerExited) Name() string { return "exited" }
+
+// Name returns "asked-lead".
+func (AskedLead) Name() string { return "asked-lead" }
+
+// Name returns "lead-answered".
+func (LeadAnswered) Name() string { return "lead-answered" }
+
+// Name returns "setup-failed".
+func (SetupFailed) Name() string { return "setup-failed" }
+
+// Name returns "pr-open".
+func (PROpen) Name() string { return "pr-open" }
+
+// Name returns "pushed".
+func (Pushed) Name() string { return "pushed" }
+
+// Name returns "pr-seen".
+func (PRSeen) Name() string { return "pr-seen" }
+
+// Name returns "review-commented".
+func (ReviewCommented) Name() string { return "review-commented" }
+
+// Name returns "review-changes-requested".
+func (ReviewChangesRequested) Name() string { return "review-changes-requested" }
+
+// Name returns "review-additional-authors".
 func (ReviewAdditionalAuthors) Name() string { return "review-additional-authors" }
-func (PRMerged) Name() string                { return "pr-merged" }
-func (ReviewBotLate) Name() string           { return "review-bot-late" }
-func (PromptStalled) Name() string           { return "prompt-stalled" }
-func (PRReviewed) Name() string              { return "pr-reviewed" }
-func (PRClosed) Name() string                { return "pr-closed" }
-func (QADue) Name() string                   { return "qa-due" }
-func (QAExpired) Name() string               { return "qa-expired" }
-func (QAWait) Name() string                  { return "qa-wait" }
-func (QAPass) Name() string                  { return "qa-pass" }
-func (QAFail) Name() string                  { return "qa-fail" }
-func (QAAccept) Name() string                { return "qa-accept" }
-func (QARecheck) Name() string               { return "qa-recheck" }
-func (QAFixFiled) Name() string              { return "qa-fix-filed" }
+
+// Name returns "pr-merged".
+func (PRMerged) Name() string { return "pr-merged" }
+
+// Name returns "review-bot-late".
+func (ReviewBotLate) Name() string { return "review-bot-late" }
+
+// Name returns "prompt-stalled".
+func (PromptStalled) Name() string { return "prompt-stalled" }
+
+// Name returns "pr-reviewed".
+func (PRReviewed) Name() string { return "pr-reviewed" }
+
+// Name returns "pr-closed".
+func (PRClosed) Name() string { return "pr-closed" }
+
+// Name returns "qa-due".
+func (QADue) Name() string { return "qa-due" }
+
+// Name returns "qa-expired".
+func (QAExpired) Name() string { return "qa-expired" }
+
+// Name returns "qa-wait".
+func (QAWait) Name() string { return "qa-wait" }
+
+// Name returns "qa-pass".
+func (QAPass) Name() string { return "qa-pass" }
+
+// Name returns "qa-fail".
+func (QAFail) Name() string { return "qa-fail" }
+
+// Name returns "qa-accept".
+func (QAAccept) Name() string { return "qa-accept" }
+
+// Name returns "qa-recheck".
+func (QARecheck) Name() string { return "qa-recheck" }
+
+// Name returns "qa-fix-filed".
+func (QAFixFiled) Name() string { return "qa-fix-filed" }
 
 func (PRMerge) signal()                 {}
 func (TaskClosed) signal()              {}
@@ -220,6 +304,7 @@ type Effect interface{ effect() }
 // Worker first when the Task has none.
 type PromptWorker struct{ Stage Stage }
 
+// Merge merges the Task's PR.
 type Merge struct{}
 
 // Cleanup closes the Task's tab if it has one, removes its worktree, and

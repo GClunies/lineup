@@ -21,23 +21,30 @@ type LandingBar struct {
 	Bot *ReviewGate `json:"bot,omitempty"`
 }
 
+// CheckRule says which checks of a PR gate its Landing bar.
 type CheckRule uint8
 
+// The CheckRules.
 const (
 	AllChecks      CheckRule = iota // every check gates
 	RequiredChecks                  // the base branch's required checks gate
 )
 
+// ThreadRule says when a review thread no longer keeps a PR from its
+// Landing bar.
 type ThreadRule uint8
 
+// The ThreadRules.
 const (
 	IgnoredThreads  ThreadRule = iota // threads never gate
 	ResolvedThreads                   // each thread is resolved
 	RepliedThreads                    // each thread is resolved, and the user replied in each thread that someone else opened
 )
 
+// ApprovalRule says which reviews must approve a PR.
 type ApprovalRule uint8
 
+// The ApprovalRules.
 const (
 	RequestedApprovals ApprovalRule = iota // the required reviews and every open review request
 	RequiredApprovals                      // the reviews that the base branch requires
@@ -50,22 +57,40 @@ var (
 	approvalRuleNames = []string{RequestedApprovals: "requested", RequiredApprovals: "required"}
 )
 
-// CheckRuleNames, ThreadRuleNames, and ApprovalRuleNames are the names of the
-// rules of each Landing bar key, in their order.
-func CheckRuleNames() []string    { return slices.Clone(checkRuleNames) }
-func ThreadRuleNames() []string   { return slices.Clone(threadRuleNames) }
+// CheckRuleNames returns the names of the CheckRules, in their order.
+func CheckRuleNames() []string { return slices.Clone(checkRuleNames) }
+
+// ThreadRuleNames returns the names of the ThreadRules, in their order.
+func ThreadRuleNames() []string { return slices.Clone(threadRuleNames) }
+
+// ApprovalRuleNames returns the names of the ApprovalRules, in their order.
 func ApprovalRuleNames() []string { return slices.Clone(approvalRuleNames) }
 
-func (r CheckRule) String() string    { return checkRuleNames[r] }
-func (r ThreadRule) String() string   { return threadRuleNames[r] }
+// String returns the name of the rule in the configuration, for example all.
+func (r CheckRule) String() string { return checkRuleNames[r] }
+
+// String returns the name of the rule in the configuration, for example replied.
+func (r ThreadRule) String() string { return threadRuleNames[r] }
+
+// String returns the name of the rule in the configuration, for example required.
 func (r ApprovalRule) String() string { return approvalRuleNames[r] }
 
-func (r CheckRule) MarshalText() ([]byte, error)    { return []byte(r.String()), nil }
-func (r ThreadRule) MarshalText() ([]byte, error)   { return []byte(r.String()), nil }
+// MarshalText saves the rule by its name.
+func (r CheckRule) MarshalText() ([]byte, error) { return []byte(r.String()), nil }
+
+// MarshalText saves the rule by its name.
+func (r ThreadRule) MarshalText() ([]byte, error) { return []byte(r.String()), nil }
+
+// MarshalText saves the rule by its name.
 func (r ApprovalRule) MarshalText() ([]byte, error) { return []byte(r.String()), nil }
 
-func (r *CheckRule) UnmarshalText(b []byte) error    { return parseRule(r, checkRuleNames, b) }
-func (r *ThreadRule) UnmarshalText(b []byte) error   { return parseRule(r, threadRuleNames, b) }
+// UnmarshalText reads a rule by its name. An unknown name is an error.
+func (r *CheckRule) UnmarshalText(b []byte) error { return parseRule(r, checkRuleNames, b) }
+
+// UnmarshalText reads a rule by its name. An unknown name is an error.
+func (r *ThreadRule) UnmarshalText(b []byte) error { return parseRule(r, threadRuleNames, b) }
+
+// UnmarshalText reads a rule by its name. An unknown name is an error.
 func (r *ApprovalRule) UnmarshalText(b []byte) error { return parseRule(r, approvalRuleNames, b) }
 
 func parseRule[R ~uint8](r *R, names []string, b []byte) error {
@@ -111,20 +136,24 @@ type PRFacts struct {
 	Reviewed, ChangesRequested bool
 }
 
+// Check is one check of the head commit of a PR.
 type Check struct {
 	Name     string
 	State    CheckState
 	Required bool // the base branch's rules require it
 }
 
+// CheckState is the state of a Check.
 type CheckState uint8
 
+// The CheckStates.
 const (
 	CheckPending CheckState = iota
 	CheckPassed
 	CheckFailed
 )
 
+// Thread is one review thread of a PR.
 type Thread struct {
 	Bot      bool // a bot account opened it
 	Mine     bool // the user opened it. Workers post as the user.
@@ -132,8 +161,10 @@ type Thread struct {
 	Replied  bool // the user wrote a comment after the first one
 }
 
+// Decision is GitHub's review decision on a PR.
 type Decision uint8
 
+// The Decisions.
 const (
 	DecisionNone     Decision = iota // the base branch requires no review
 	DecisionRequired                 // REVIEW_REQUIRED
@@ -182,8 +213,11 @@ type OpenThreads struct {
 	Unread bool `json:"unread,omitempty"`
 }
 
+// Total counts the open threads.
 func (o OpenThreads) Total() int { return o.Bot + o.People }
 
+// Open reports whether the threads keep the bar unmet: a thread is open, or
+// the PR has threads that the poll did not read.
 func (o OpenThreads) Open() bool { return o.Total() > 0 || o.Unread }
 
 // Measure applies the bar to one poll's facts.
@@ -284,17 +318,18 @@ func addName(names []string, name string) []string {
 // Gap is one way a PR falls short of its Landing bar.
 type Gap uint8
 
+// The Gaps, in the order of gaps.
 const (
-	NoGap Gap = iota
-	GapConflict
-	GapFailed
-	GapPending
-	GapDraft
-	GapScoreDue
-	GapScoreLow
-	GapThreads
-	GapComments
-	GapApproval
+	NoGap       Gap = iota // the PR meets the bar
+	GapConflict            // the PR has a merge conflict
+	GapFailed              // a gating check failed
+	GapPending             // a gating check runs, or is due
+	GapDraft               // the PR is a draft
+	GapScoreDue            // the review bot has not scored the head
+	GapScoreLow            // the score is below the minimum
+	GapThreads             // a review thread is open
+	GapComments            // Feedback is new
+	GapApproval            // the reviews that the bar asks for have not approved
 )
 
 // gaps lists each Gap in the order in which a Task closes them. The first gap
@@ -343,6 +378,7 @@ func (o OpenThreads) String() string {
 	return text
 }
 
+// Has reports whether the PR has the gap g.
 func (s Standing) Has(g Gap) bool {
 	for _, r := range gaps {
 		if r.gap == g {
@@ -362,6 +398,7 @@ func (s Standing) Next() Gap {
 	return NoGap
 }
 
+// Met reports whether the PR meets the bar.
 func (s Standing) Met() bool { return s.Next() == NoGap }
 
 // Explain is the text of the first gap, or "" when the PR meets the bar.
