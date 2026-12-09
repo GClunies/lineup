@@ -25,16 +25,22 @@ func TestTheNoteSaysWhatHappensAndWhereTheReviewStands(t *testing.T) {
 	moved.ReviewedHead, moved.LatestHead = "a1", "b2"
 	flagged := build(lifecycle.InReview, facts(lifecycle.DecisionApproved, true, pass))
 	flagged.Flag, flagged.FlagDetail = lifecycle.ReasonDrafts, "2 replies to approve"
+	nov14 := time.Date(2026, 11, 14, 9, 0, 0, 0, time.UTC)
 	kept := review(lifecycle.Done, lifecycle.OutcomeReviewed)
-	kept.WorktreeKept, kept.Worktree = true, "/tmp/wt"
+	kept.WorktreeKept, kept.Worktree, kept.KeepUntil = true, "/tmp/wt", nov14
 	merged := func(worktree string, until time.Time) *Record {
 		r := build(lifecycle.Done, facts(lifecycle.DecisionApproved, true, pass))
 		r.Outcome, r.Worktree, r.KeepUntil = lifecycle.OutcomeMerged, worktree, until
 		return r
 	}
-	nov14 := time.Date(2026, 11, 14, 9, 0, 0, 0, time.UTC)
 	dirty := merged("/tmp/wt", nov14)
 	dirty.WorktreeKept = true
+	failed := merged("/tmp/wt", nov14)
+	failed.WorktreeKept, failed.WorktreeError = true, "wt remove: the worktree is locked"
+	evicted := merged("", time.Time{})
+	evicted.WorktreeBranch = "ada/eng-1-billing"
+	qa := &Record{Task: lifecycle.Task{ID: "QA-ENG-1", Kind: lifecycle.KindQA, Stage: lifecycle.Done, Outcome: lifecycle.OutcomePassed, Verdict: "the rows load"},
+		Worktree: "/tmp/qa", WorktreeKept: true, KeepUntil: nov14}
 	keptWithTab := merged("/tmp/wt", nov14)
 	keptWithTab.WindowID = "window:1"
 
@@ -59,7 +65,10 @@ func TestTheNoteSaysWhatHappensAndWhereTheReviewStands(t *testing.T) {
 		{"build done, worktree kept", merged("/tmp/wt", nov14), "#42 merged · worktree until Nov 14"},
 		{"build done, worktree kept, with a tab", keptWithTab, "#42 merged"},
 		{"build done, worktree removed", merged("", time.Time{}), "#42 merged"},
-		{"build done, uncommitted changes", dirty, "#42 merged · worktree kept: uncommitted changes in /tmp/wt"},
+		{"build done, uncommitted changes", dirty, "#42 merged · worktree kept until Nov 14: uncommitted changes in /tmp/wt"},
+		{"build done, a failed removal", failed, "#42 merged · worktree kept: wt remove: the worktree is locked"},
+		{"build done, worktree removed with its changes", evicted, "#42 merged · worktree removed: changes on ada/eng-1-billing"},
+		{"QA done, uncommitted changes", qa, "the rows load · worktree kept until Nov 14: uncommitted changes in /tmp/qa"},
 		{"working with a PR", build(lifecycle.Working, facts(lifecycle.DecisionRequired, false, pass)), "#42 ○ no review yet"},
 		{"working with a PR, approved", build(lifecycle.Working, facts(lifecycle.DecisionApproved, true, pass)), "#42 ✓ approved"},
 		{"working with no PR", &Record{Task: lifecycle.Task{ID: "ENG-1", Stage: lifecycle.Working}}, ""},
@@ -69,7 +78,7 @@ func TestTheNoteSaysWhatHappensAndWhereTheReviewStands(t *testing.T) {
 		{"review ready, head moved", moved, "#7 review ready · head moved"},
 		{"review done, merged", review(lifecycle.Done, lifecycle.OutcomeMerged), "#7 merged"},
 		{"review done, skipped", review(lifecycle.Done, lifecycle.OutcomeSkipped), "#7 skipped"},
-		{"review done, worktree kept", kept, "#7 reviewed · worktree kept: /tmp/wt"},
+		{"review done, worktree kept", kept, "#7 reviewed · worktree kept until Nov 14: /tmp/wt"},
 	} {
 		if got := c.r.view().Note; got != c.want {
 			t.Errorf("%s: note %q, want %q", c.name, got, c.want)
@@ -80,8 +89,9 @@ func TestTheNoteSaysWhatHappensAndWhereTheReviewStands(t *testing.T) {
 // The Board reads the worktree note apart from the note, because a Follow-up
 // row puts the Tracker state in the note's place.
 func TestTheViewNamesTheWorktreeNoteApart(t *testing.T) {
-	r := Record{Task: lifecycle.Task{Stage: lifecycle.Done, Outcome: lifecycle.OutcomeMerged}, Worktree: "/wt/a", WorktreeKept: true}
-	if got, want := r.view().WorktreeNote, "worktree kept: uncommitted changes in /wt/a"; got != want {
+	r := Record{Task: lifecycle.Task{Stage: lifecycle.Done, Outcome: lifecycle.OutcomeMerged}, Worktree: "/wt/a", WorktreeKept: true,
+		KeepUntil: time.Date(2026, 11, 14, 9, 0, 0, 0, time.UTC)}
+	if got, want := r.view().WorktreeNote, "worktree kept until Nov 14: uncommitted changes in /wt/a"; got != want {
 		t.Fatalf("WorktreeNote = %q, want %q", got, want)
 	}
 	if r.Worktree, r.WorktreeKept = "", false; r.view().WorktreeNote != "" {

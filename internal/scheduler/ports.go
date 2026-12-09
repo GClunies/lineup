@@ -179,6 +179,15 @@ type Worktrees interface {
 	// RemoveQA removes the QA worktree unless it holds an uncommitted
 	// change. kept reports that the worktree stays.
 	RemoveQA(ctx context.Context, repo, path string) (kept bool, err error)
+	// Evict commits the uncommitted changes of the build worktree that Remove
+	// finds on its branch, then removes it with force. It returns the branch
+	// of the commit, or "" with no commit (ARCH-TREE-007).
+	Evict(ctx context.Context, repo, branch, path, task string) (string, error)
+	// EvictDetached saves the changes and the commits on no remote of the
+	// review or QA worktree at path on the new branch lineup/<task>, then
+	// removes it with force. It returns that branch, or "" when the worktree
+	// had nothing to save (ARCH-TREE-007).
+	EvictDetached(ctx context.Context, repo, path, task string) (string, error)
 }
 
 // WorkerSpec is what a Harness needs to start a Worker.
@@ -477,12 +486,13 @@ type Config interface {
 	Merged(repo string, overrides map[string]string) (Merged, error)
 }
 
-// Merged is what lineup does with a build Task's tab and worktree after its
-// PR merges.
+// Merged is what lineup does with a build Task's tab after its PR merges,
+// and how long it keeps the worktree of a Done Task.
 type Merged struct {
 	// CloseTab closes the tab once the Worker is not busy.
 	CloseTab bool
-	// KeepWorktree is how long lineup keeps the worktree after the tab's close.
+	// KeepWorktree is how long lineup keeps the worktree after the tab's
+	// close, or after a removal that finds work in it.
 	KeepWorktree time.Duration
 }
 

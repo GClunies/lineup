@@ -1,7 +1,6 @@
 package scheduler
 
 import (
-	"cmp"
 	"fmt"
 	"path/filepath"
 	"regexp"
@@ -108,18 +107,22 @@ type Record struct {
 	LatestHead   string `json:"latest_head,omitempty"`
 	ReviewedHead string `json:"reviewed_head,omitempty"`
 	// WorktreeKept is true when lineup kept a worktree that it meant to
-	// remove: a review worktree that holds work that is on no remote, or a
-	// build worktree with uncommitted changes or a failed removal.
+	// remove: one with uncommitted changes, a review worktree with a commit on
+	// no remote, or one whose removal failed.
 	WorktreeKept bool `json:"worktree_kept,omitempty"`
-	// WorktreeError is why a build Task's worktree stays, when the reason is
-	// not uncommitted changes, for example an error of wt remove.
+	// WorktreeError is why the worktree stays, when the reason is not the work
+	// in it, for example an error of wt remove.
 	WorktreeError string `json:"worktree_error,omitempty"`
+	// WorktreeBranch is the branch that holds the work of a worktree that
+	// lineup removed at the end of its keep period (PROD-TABS-022).
+	WorktreeBranch string `json:"worktree_branch,omitempty"`
 	// CloseAtIdle is true from a build Task's merge, with close_tab on for
 	// the Task, or from a QA Task's end while its Worker works, until lineup
 	// closes its tab.
 	CloseAtIdle bool `json:"close_at_idle,omitempty"`
-	// KeepUntil is when lineup removes the worktree of a Done build Task that
-	// has no tab. Zero means no removal is due.
+	// KeepUntil is the end of the keep period of a Done Task's worktree. Then
+	// lineup removes the worktree, whatever it holds. Zero means no removal is
+	// due (ARCH-TREE-004).
 	KeepUntil time.Time `json:"keep_until,omitzero"`
 	// Archived hides a Done Task from the Board. Its history stays.
 	Archived bool `json:"archived,omitempty"`
@@ -468,31 +471,34 @@ func (r *Record) keepsWork() bool {
 	return r.Stage == lifecycle.Done && (r.WindowID != "" || r.Kind == lifecycle.KindBuild && r.Worktree != "")
 }
 
-// doneState is where a Done build Task stands with its tab and its worktree.
-// Each state derives from the Record's fields.
+// doneState is where a Done Task stands with its tab and its worktree. Each
+// state derives from the Record's fields.
 type doneState int
 
 const (
-	// doneOther is any other Task: one that is not Done, a review or QA
-	// Task, or a Done build Task that lineup has nothing to do for.
+	// doneOther is any other Task: one that is not Done, or a Done Task that
+	// lineup has nothing to do for.
 	doneOther doneState = iota
-	// closing waits for a Worker that is not busy, then lineup closes the tab.
+	// closing is a build Task that waits for a Worker that is not busy, then
+	// lineup closes the tab.
 	closing
-	// kept has no tab, and lineup removes the worktree at KeepUntil.
+	// kept has no tab, and lineup keeps the worktree until KeepUntil.
 	kept
-	// readOnly has no tab and no worktree. open resumes its conversation in
-	// the Repo's main checkout, with no tool that writes files.
+	// readOnly is a build Task with no tab and no worktree. open resumes its
+	// conversation in the Repo's main checkout, with no tool that writes files.
 	readOnly
 )
 
 func (r *Record) done() doneState {
 	switch {
-	case r.Stage != lifecycle.Done || r.Kind != lifecycle.KindBuild:
+	case r.Stage != lifecycle.Done:
+		return doneOther
+	case r.WindowID == "" && r.Worktree != "" && !r.KeepUntil.IsZero():
+		return kept
+	case r.Kind != lifecycle.KindBuild:
 		return doneOther
 	case r.WindowID != "" && r.CloseAtIdle:
 		return closing
-	case r.WindowID == "" && r.Worktree != "" && !r.KeepUntil.IsZero():
-		return kept
 	case r.WindowID == "" && r.Worktree == "" && r.Conversation != "":
 		return readOnly
 	}
@@ -624,15 +630,22 @@ func (r *Record) note(pr int) string {
 	return strings.Join(parts, " · ")
 }
 
-// worktreeNote says why lineup keeps the Task's worktree, or "" when it keeps none.
+// worktreeNote says why lineup keeps the Task's worktree and until when, or
+// which branch holds the work of the worktree that lineup removed. It is ""
+// otherwise (PROD-TABS-008, PROD-TABS-009, PROD-TABS-020, PROD-TABS-022).
 func (r *Record) worktreeNote() string {
+	until := r.KeepUntil.Format("Jan 2")
 	switch {
+	case r.Worktree == "" && r.WorktreeBranch != "":
+		return "worktree removed: changes on " + r.WorktreeBranch
+	case r.WorktreeError != "":
+		return "worktree kept: " + r.WorktreeError
 	case r.WorktreeKept && r.Review == nil:
-		return "worktree kept: " + cmp.Or(r.WorktreeError, "uncommitted changes in "+r.Worktree)
+		return "worktree kept until " + until + ": uncommitted changes in " + r.Worktree
 	case r.WorktreeKept:
-		return "worktree kept: " + r.Worktree
+		return "worktree kept until " + until + ": " + r.Worktree
 	case r.done() == kept:
-		return "worktree until " + r.KeepUntil.Format("Jan 2")
+		return "worktree until " + until
 	}
 	return ""
 }

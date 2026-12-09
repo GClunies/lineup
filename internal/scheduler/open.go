@@ -3,6 +3,7 @@ package scheduler
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/gclunies/lineup/internal/lifecycle"
 	"github.com/gclunies/lineup/internal/store"
@@ -102,6 +103,11 @@ func (s *Scheduler) restore(ctx context.Context, id string, focus bool) (OpenRes
 	if !s.openWorker(ctx, r, r.Stage, fresh) {
 		after, _ := s.snapshot(id)
 		return OpenResult{TaskView: after.view()}, fmt.Errorf("%s did not open: %s", id, after.view().Note)
+	}
+	if r.Stage == lifecycle.Done {
+		// The keep period of the worktree starts again when this tab closes
+		// (ARCH-TREE-004).
+		s.update(id, func(rec *Record) { rec.WorktreeKept, rec.WorktreeError, rec.KeepUntil = false, "", time.Time{} })
 	}
 	if err := s.signal(id, lifecycle.TabOpened{}); err != nil {
 		return res, err

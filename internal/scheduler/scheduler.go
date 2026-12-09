@@ -597,42 +597,65 @@ func (s *Scheduler) cleanup(ctx context.Context, r Record) {
 	}
 	s.closeTab(ctx, r)
 	switch {
-	case r.Review != nil:
-		s.removeReviewWorktree(ctx, r)
-	case r.Kind == lifecycle.KindQA:
-		s.removeQAWorktree(ctx, r)
 	case r.Kind == lifecycle.KindLead:
 		// A Lead runs in the main checkout of its Repo (PROD-PROJ-013).
-	// A Task gets a SessionID when setup opens its tab. Setup can fail after
-	// worktrunk made the worktree but before the Record holds its path.
-	case r.Worktree != "" || r.SessionID != "":
+	// A build Task gets a SessionID when setup opens its tab. Setup can fail
+	// after worktrunk made the worktree but before the Record holds its path.
+	case r.Worktree != "" || r.Kind == lifecycle.KindBuild && r.SessionID != "":
 		s.removeWorktree(ctx, r)
 	}
 	s.removeSession(ctx, r)
 }
 
-// removeWorktree removes a build Task's worktree at the path that setup
-// recorded, also after a switch to another branch (ARCH-TREE-006). A worktree
-// that lineup cannot remove stays, with the reason in the note, and tidy tries
-// again at each tick, for example until the user commits or discards the
-// uncommitted changes.
+// removeWorktree removes the worktree of a build, review, or QA Task. Before
+// the keep period ends, it removes only a worktree with no work in it, and a
+// refusal or an error starts the keep period (PROD-TABS-008, ARCH-TREE-003,
+// ARCH-TREE-004). At its end, it commits the changes and forces the removal
+// (PROD-TABS-022, ARCH-TREE-007). A build worktree goes by the path that
+// setup recorded (ARCH-TREE-006). A worktree that stays has the reason in the
+// note, and tidy tries again at each tick.
 func (s *Scheduler) removeWorktree(ctx context.Context, r Record) {
-	err := s.d.Worktrees.Remove(ctx, r.Repo, r.Branch, r.Worktree)
-	if err == nil {
-		s.update(r.ID, func(r *Record) {
-			r.Worktree, r.WorktreeKept, r.WorktreeError, r.KeepUntil = "", false, "", time.Time{}
-		})
-		return
+	ended := !r.KeepUntil.IsZero() && !s.now().Before(r.KeepUntil)
+	var branch string
+	var refused bool
+	var err error
+	switch {
+	case r.Kind == lifecycle.KindBuild && ended:
+		branch, err = s.d.Worktrees.Evict(ctx, r.Repo, r.Branch, r.Worktree, r.ID)
+	case r.Kind == lifecycle.KindBuild:
+		if err = s.d.Worktrees.Remove(ctx, r.Repo, r.Branch, r.Worktree); errors.Is(err, ErrUncommitted) {
+			refused, err = true, nil
+		}
+	default:
+		// Plain git removes a review or QA worktree, never worktrunk, under
+		// the lock of the Repo that its setup takes.
+		l := s.repoLock(r.Repo)
+		l.Lock()
+		switch {
+		case ended:
+			branch, err = s.d.Worktrees.EvictDetached(ctx, r.Repo, r.Worktree, r.ID)
+		case r.Kind == lifecycle.KindReview:
+			refused, err = s.d.Worktrees.RemoveReview(ctx, r.Repo, r.Worktree, *r.Review)
+		default:
+			refused, err = s.d.Worktrees.RemoveQA(ctx, r.Repo, r.Worktree)
+		}
+		l.Unlock()
 	}
-	why := err.Error()
-	if errors.Is(err, ErrUncommitted) {
-		why = ""
+	if err != nil {
+		s.d.Log.Warn("keep worktree", "task", r.ID, "path", r.Worktree, "err", err)
 	}
-	s.d.Log.Warn("keep worktree", "task", r.ID, "err", err)
 	s.update(r.ID, func(r *Record) {
-		r.WorktreeKept, r.WorktreeError = true, why
+		r.WorktreeBranch = cmp.Or(branch, r.WorktreeBranch)
+		if !refused && err == nil {
+			r.Worktree, r.WorktreeKept, r.WorktreeError, r.KeepUntil = "", false, "", time.Time{}
+			return
+		}
+		r.WorktreeKept, r.WorktreeError = true, ""
+		if err != nil {
+			r.WorktreeError = err.Error()
+		}
 		if r.KeepUntil.IsZero() {
-			r.KeepUntil = s.now()
+			r.KeepUntil = s.now().Add(s.merged(r).KeepWorktree)
 		}
 	})
 }
@@ -1020,8 +1043,10 @@ func (s *Scheduler) recover(ctx context.Context) {
 		}
 		if r.Stage == lifecycle.Done {
 			if r.BlockID == "" {
-				// A worktree with a removal time is tidy's.
-				if r.Worktree != "" && !r.WorktreeKept && r.KeepUntil.IsZero() {
+				// A worktree with a removal time is tidy's. A review or QA
+				// worktree that an older lineup kept with no time gets its
+				// time from this removal.
+				if r.Worktree != "" && r.KeepUntil.IsZero() {
 					s.apply(r, lifecycle.TabClosed{}, "recovered at start")
 				}
 				continue
@@ -1164,10 +1189,11 @@ func (s *Scheduler) readStatus(ctx context.Context, r *Record) {
 	}
 }
 
-// tidy closes the tab of each merged Task whose Worker is not busy, and
-// removes each kept worktree whose time is up. A QA Task that ended while its
-// Worker worked cleans up once the Worker stops (PROD-QA-009). Only the loop
-// calls it.
+// tidy closes the tab of each merged Task whose Worker is not busy. It tries
+// the removal of each kept worktree at each tick while the worktree holds
+// work, and once its keep period ends (ARCH-TREE-003, ARCH-TREE-004). A QA
+// Task that ended while its Worker worked cleans up once the Worker stops
+// (PROD-QA-009). Only the loop calls it.
 func (s *Scheduler) tidy() {
 	for _, r := range s.list() {
 		id := r.ID
@@ -1184,7 +1210,7 @@ func (s *Scheduler) tidy() {
 				s.closeTab(ctx, rec)
 				s.removeSession(ctx, rec)
 			})
-		case r.done() == kept && !s.now().Before(r.KeepUntil):
+		case r.done() == kept && (r.WorktreeKept || !s.now().Before(r.KeepUntil)):
 			s.enqueue(id, func(ctx context.Context) {
 				// An earlier tick can have queued the same removal.
 				if r, ok := s.snapshot(id); ok && r.done() == kept {
