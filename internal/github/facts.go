@@ -6,6 +6,7 @@ import (
 	"github.com/gclunies/lineup/internal/lifecycle"
 )
 
+// Thread is one review thread of a PR.
 type Thread struct {
 	Resolved bool
 	// Opener is the login of the thread's first comment, or "" for a deleted

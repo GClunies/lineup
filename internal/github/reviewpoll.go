@@ -15,6 +15,7 @@ type PRRef struct {
 	Number int
 }
 
+// String returns owner/name#number.
 func (r PRRef) String() string { return r.Repo + "#" + strconv.Itoa(r.Number) }
 
 // ReviewedPR is what a review Task reads of the PR that it reviews.

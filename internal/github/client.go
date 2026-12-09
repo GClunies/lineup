@@ -1,3 +1,6 @@
+// Package github is lineup's GitHub client. It runs the gh CLI to read the
+// PR of each Task, the user's Issues and Projects, and the PRs of the review
+// queues, and it turns two reads of a PR into Signals.
 package github
 
 import (
@@ -14,6 +17,7 @@ import (
 	"github.com/gclunies/lineup/internal/lifecycle"
 )
 
+// Key names the PR of a Task: the newest PR on Branch in Repo.
 type Key struct {
 	Repo   string // owner/name
 	Branch string
@@ -21,6 +25,7 @@ type Key struct {
 	Bot string
 }
 
+// Review is one review of a PR.
 type Review struct {
 	Author      string
 	State       string // APPROVED, CHANGES_REQUESTED, COMMENTED, DISMISSED, PENDING
@@ -35,6 +40,7 @@ type Review struct {
 	Bot, Viewer     bool
 }
 
+// PR is a pull request as the branch poll reads it.
 type PR struct {
 	Number           int
 	URL              string
@@ -99,6 +105,7 @@ func (c *Client) run(ctx context.Context, args ...string) ([]byte, error) {
 	return stdout.Bytes(), nil
 }
 
+// Viewer returns the login of the account that gh is signed in to.
 func (c *Client) Viewer(ctx context.Context) (string, error) {
 	out, err := c.run(ctx, "api", "user", "--jq", ".login")
 	if err != nil {
