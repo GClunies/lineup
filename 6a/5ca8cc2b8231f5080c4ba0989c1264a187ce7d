@@ -1,0 +1,20 @@
+internal/worktree/review.go
+  s_4166a0a1f7b04c::t_322b83d3ea2c30 88-91
+  s_4166a0a1f7b04c::t_3b75daea706d14 80-83
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "6a5ca8cc2b8231f5080c4ba0989c1264a187ce7d",
+  "prompts": {},
+  "sessions": {
+    "s_4166a0a1f7b04c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1c3137f7-ae36-4cbf-b05b-d14123c6cb90",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
