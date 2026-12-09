@@ -72,21 +72,13 @@ func TestTheAgentLearnsWhichTrackersAreOnAtEachPrompt(t *testing.T) {
 func TestAgentRoleLeavesNeedsYouToTheBoard(t *testing.T) {
 	raw, _ := agentFiles(agentRole, agentSettings, "/Users/g/issues", "/Users/g/.config/lineup/config.toml", "/Users/g/bin/lineup", "/Users/g/.claude/projects/-Users-g-state-lineup", nil, nil)
 	role := string(raw)
-	_, questions, ok := strings.Cut(role, "\n## Questions\n")
-	if !ok {
-		t.Fatalf("the role has no Questions section:\n%s", role)
-	}
-	questions, _, _ = strings.Cut(questions, "\n## ")
+	questions := section(t, role, "## Questions")
 	for _, want := range []string{"`AskUserQuestion`", "`over threshold`", "`--over-threshold`", "Start anyway", "Do not start", "`no Repo mapping`", "`pick a Repo`"} {
 		if !strings.Contains(questions, want) {
 			t.Errorf("the Questions section has no %s", want)
 		}
 	}
-	_, needs, ok := strings.Cut(role, "\n## Needs you\n")
-	if !ok {
-		t.Fatalf("the role has no Needs you section:\n%s", role)
-	}
-	needs, _, _ = strings.Cut(needs, "\n## ")
+	needs := section(t, role, "## Needs you")
 	for _, want := range []string{"on the Board", "`lineup decide`", "`lineup decide <task> <choice>`", "Ready to land: ENG-571, PR #4636", "These lines are your only alert."} {
 		if !strings.Contains(needs, want) {
 			t.Errorf("the Needs you section has no %s", want)
@@ -103,11 +95,7 @@ func TestAgentRoleLeavesNeedsYouToTheBoard(t *testing.T) {
 }
 
 func TestAgentRoleAsksForAPrefixInTheRepoSetup(t *testing.T) {
-	_, setup, ok := strings.Cut(string(agentRole), "\n## Repo setup\n")
-	if !ok {
-		t.Fatal("the role has no Repo setup section")
-	}
-	setup, _, _ = strings.Cut(setup, "\n## ")
+	setup := section(t, string(agentRole), "## Repo setup")
 	for _, want := range []string{
 		"Ask the Tracker, Review bot, Landing bar, and Prefix questions below in one `AskUserQuestion` call.",
 		"| Prefix | `prefix` in upper case",
@@ -386,25 +374,7 @@ func TestOpenHubReopensATabThatRexRestoredAsShells(t *testing.T) {
 }
 
 func TestOpenHubRewritesTheAgentFilesWhenTheTabExists(t *testing.T) {
-	bin := t.TempDir()
-	for name, body := range map[string]string{
-		"rex": `case "$1 $2" in
-"session inspect") echo '{"windows":[
-{"window_id":"w2","label":"my-lineup","layers":[{"blocks":[{"label":"BOARD"},{"label":"LINEUP"}]}]}]}';;
-esac`,
-		"launchctl": "",
-		"gh":        "",
-		"wt":        "",
-		"claude":    "",
-	} {
-		os.WriteFile(filepath.Join(bin, name), []byte("#!/bin/sh\n"+body+"\n"), 0o755)
-	}
-	t.Setenv("PATH", bin+":/usr/bin:/bin")
-	t.Setenv("HOME", t.TempDir())
-	t.Setenv("LINEUP_STATE_DIR", t.TempDir())
-	t.Setenv("LINEUP_CONFIG", filepath.Join(t.TempDir(), "config.toml"))
-	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
-
+	fakeHubRex(t, livePanes)
 	dir := filepath.Join(stateDir(), "lineup")
 	os.MkdirAll(filepath.Join(dir, ".claude"), 0o700)
 	settings := filepath.Join(dir, ".claude", "settings.json")
@@ -438,37 +408,18 @@ func TestOpenHubRenamesTheOldHubInPlace(t *testing.T) {
 		{"the lineup hub session", "lineup hub", "hub", []string{"session rename lineup hub my-lineup", "window rename -s my-lineup w2 my-lineup"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			bin, tmp := t.TempDir(), t.TempDir()
-			log, renamedMark := filepath.Join(tmp, "rex.log"), filepath.Join(tmp, "renamed")
-			for name, body := range map[string]string{
-				"rex": `echo "$@" >> '` + log + `'
-case "$1 $2" in
-"session inspect")
-  if [ "$4" = '` + c.session + `' ] || [ -f '` + renamedMark + `' ]; then
-    echo '{"windows":[{"window_id":"w2","label":"` + c.tab + `","layers":[{"blocks":[{"label":"BOARD"},{"label":"LINEUP"}]}]}]}'
+			renamedMark := filepath.Join(t.TempDir(), "renamed")
+			log := fakeRex(t, `"session inspect")
+  if [ "$4" = '`+c.session+`' ] || [ -f '`+renamedMark+`' ]; then
+    echo '{"windows":[{"window_id":"w2","label":"`+c.tab+`","layers":[{"blocks":[{"label":"BOARD"},{"label":"LINEUP"}]}]}]}'
   else
     echo "session $4 not found" >&2; exit 1
   fi;;
-"session rename") touch '` + renamedMark + `';;
-esac`,
-				"launchctl": "",
-				"gh":        "",
-				"wt":        "",
-				"claude":    "",
-			} {
-				os.WriteFile(filepath.Join(bin, name), []byte("#!/bin/sh\n"+body+"\n"), 0o755)
-			}
-			t.Setenv("PATH", bin+":/usr/bin:/bin")
-			t.Setenv("HOME", t.TempDir())
-			t.Setenv("LINEUP_STATE_DIR", t.TempDir())
-			t.Setenv("LINEUP_CONFIG", filepath.Join(t.TempDir(), "config.toml"))
-			t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
-
+"session rename") touch '`+renamedMark+`';;`)
 			if err := openHub(hubRepair); err != nil {
 				t.Fatal(err)
 			}
-			raw, _ := os.ReadFile(log)
-			calls := string(raw)
+			calls := rexCalls(t, log)
 			for _, want := range c.want {
 				if !strings.Contains(calls, want) {
 					t.Errorf("rex calls lack %q:\n%s", want, calls)
@@ -487,32 +438,18 @@ const (
 	livePanes     = `[{"block_id":"b3","label":"BOARD"},{"block_id":"b2","label":"LINEUP"}]`
 )
 
-// fakeHubRex is a rex whose Hub has one my-lineup tab, w2, with blocks, a JSON
-// list. Block b1 holds an idle shell, as a pane does after a Rex restart, and
-// each other block runs a program. An empty blocks means no Hub session. The
-// fake logs each call. lineup runs outside the Hub, and a detach fails the test.
-func fakeHubRex(t *testing.T, blocks string) string {
+// fakeRex puts on PATH a rex that logs each call and then runs cases, the
+// arms of a shell case on "$1 $2", and an empty launchctl, gh, wt, and claude.
+// The test gets its own home, state folder, config file, and Claude profile.
+// lineup runs outside the Hub, and a detach fails the test. fakeRex returns
+// the path of the log.
+func fakeRex(t *testing.T, cases string) string {
 	t.Helper()
 	bin := t.TempDir()
 	log := filepath.Join(t.TempDir(), "rex.log")
-	idle := `{"child":{"name":"login","path":"/usr/bin/login"},"foreground":{"name":"zsh","path":"/bin/zsh"},"ancestors":[{"name":"login","path":"/usr/bin/login"}]}`
-	live := `{"child":{"name":"claude","path":"/bin/claude"},"foreground":{"name":"claude","path":"/bin/claude"}}`
-	inspect := `echo '{"windows":[{"window_id":"w2","label":"my-lineup","layers":[{"blocks":` + blocks + `}]}]}'`
-	if blocks == "" {
-		inspect = `echo "session $4 not found" >&2; exit 1`
-	}
 	for name, body := range map[string]string{
-		"rex": `echo "$@" >> '` + log + `'
-case "$1 $2" in
-"session inspect") ` + inspect + `;;
-"block call") if [ "$7" = process ] && [ "$6" = b1 ]; then echo '` + idle + `'; elif [ "$7" = process ]; then echo '` + live + `'; fi;;
-"window new") echo '{"window_id":"w9","block_ids":["b9"]}';;
-"split -s") echo '{"block_ids":["b10"]}';;
-esac`,
-		"launchctl": "",
-		"gh":        "",
-		"wt":        "",
-		"claude":    "",
+		"rex":       `echo "$@" >> '` + log + "'\ncase \"$1 $2\" in\n" + cases + "\nesac",
+		"launchctl": "", "gh": "", "wt": "", "claude": "",
 	} {
 		os.WriteFile(filepath.Join(bin, name), []byte("#!/bin/sh\n"+body+"\n"), 0o755)
 	}
@@ -528,6 +465,23 @@ esac`,
 	}
 	t.Cleanup(func() { detachHub = startDetached })
 	return log
+}
+
+// fakeHubRex is a fakeRex whose Hub has one my-lineup tab, w2, with blocks, a
+// JSON list. Block b1 holds an idle shell, as a pane does after a Rex restart,
+// and each other block runs a program. An empty blocks means no Hub session.
+func fakeHubRex(t *testing.T, blocks string) string {
+	t.Helper()
+	idle := `{"child":{"name":"login","path":"/usr/bin/login"},"foreground":{"name":"zsh","path":"/bin/zsh"},"ancestors":[{"name":"login","path":"/usr/bin/login"}]}`
+	live := `{"child":{"name":"claude","path":"/bin/claude"},"foreground":{"name":"claude","path":"/bin/claude"}}`
+	inspect := `echo '{"windows":[{"window_id":"w2","label":"my-lineup","layers":[{"blocks":` + blocks + `}]}]}'`
+	if blocks == "" {
+		inspect = `echo "session $4 not found" >&2; exit 1`
+	}
+	return fakeRex(t, `"session inspect") `+inspect+`;;
+"block call") if [ "$7" = process ] && [ "$6" = b1 ]; then echo '`+idle+`'; elif [ "$7" = process ]; then echo '`+live+`'; fi;;
+"window new") echo '{"window_id":"w9","block_ids":["b9"]}';;
+"split -s") echo '{"block_ids":["b10"]}';;`)
 }
 
 // claudeSessions is the folder where Claude keeps the Orchestrator's
@@ -577,8 +531,7 @@ func TestOnlyARepairContinuesTheOrchestratorsConversation(t *testing.T) {
 			if !reopened(calls) {
 				t.Fatalf("lineup did not close the tab, then open it again:\n%s", calls)
 			}
-			split := calls[strings.Index(calls, "split -s"):]
-			split, _, _ = strings.Cut(split, "\n")
+			split := splitCall(calls)
 			if got := strings.HasSuffix(split, " --continue"); got != c.wantContinue {
 				t.Errorf("the agent's command continues the conversation: %v, want %v:\n%s", got, c.wantContinue, split)
 			}
@@ -710,10 +663,9 @@ func TestTheOrchestratorCanReadItsEarlierSessions(t *testing.T) {
 	}
 	dir := filepath.Join(stateDir(), "lineup")
 	role, _ := os.ReadFile(filepath.Join(dir, "CLAUDE.md"))
-	_, section, ok := strings.Cut(string(role), "\n## Earlier sessions\n")
-	section, _, _ = strings.Cut(section, "\n## ")
-	if !ok || !strings.Contains(section, "`"+claudeSessions()+"`") || !strings.Contains(section, "`lineup restart`") {
-		t.Errorf("the role does not name the folder of the earlier sessions:\n%s", section)
+	earlier := section(t, string(role), "## Earlier sessions")
+	if !strings.Contains(earlier, "`"+claudeSessions()+"`") || !strings.Contains(earlier, "`lineup restart`") {
+		t.Errorf("the role does not name the folder of the earlier sessions:\n%s", earlier)
 	}
 	settings, _ := os.ReadFile(filepath.Join(dir, ".claude", "settings.json"))
 	var v struct {
@@ -772,18 +724,14 @@ func TestTheRoleNamesEachRepoTableAndItsTracker(t *testing.T) {
 		t.Fatal(err)
 	}
 	raw, _ := agentFiles(agentRole, agentSettings, "/Users/g/issues", path, "/Users/g/bin/lineup", "/Users/g/.claude/projects/-Users-g-state-lineup", cfg.TrackedRepos(), cfg.PrefixedRepos())
-	_, section, ok := strings.Cut(string(raw), "\n## Trackers\n")
-	if !ok {
-		t.Fatalf("the role has no Trackers section:\n%s", raw)
-	}
-	section, _, _ = strings.Cut(section, "\n## ")
+	trackers := section(t, string(raw), "## Trackers")
 	for _, want := range []string{
 		"| `GClunies/hod` | `local` |", "| `crexi/*` | `linear` |",
 		"`tracker` key of its `[repos.\"<owner>/<repo>\"]` table", "The Repo's own table wins over the owner's table.",
 		"Plan the Issues of a Repo only in its Tracker", "A Repo with no `tracker` takes no Issues. It takes only ad hoc Tasks", path,
 	} {
-		if !strings.Contains(section, want) {
-			t.Errorf("the Trackers section has no %q:\n%s", want, section)
+		if !strings.Contains(trackers, want) {
+			t.Errorf("the Trackers section has no %q:\n%s", want, trackers)
 		}
 	}
 	_, questions, _ := strings.Cut(string(raw), "\n## Questions\n")
@@ -808,14 +756,10 @@ func TestTheRoleNamesEachRepoPrefixAndItsFileRule(t *testing.T) {
 		t.Fatal(err)
 	}
 	raw, _ := agentFiles(agentRole, agentSettings, "/Users/g/issues", path, "/Users/g/bin/lineup", "/Users/g/.claude/projects/-Users-g-state-lineup", cfg.TrackedRepos(), cfg.PrefixedRepos())
-	_, section, ok := strings.Cut(string(raw), "\n## Repo prefixes\n")
-	if !ok {
-		t.Fatalf("the role has no Repo prefixes section:\n%s", raw)
-	}
-	section, _, _ = strings.Cut(section, "\n## ")
+	prefixes := section(t, string(raw), "## Repo prefixes")
 	for _, want := range []string{"| `GClunies/hod` | `HOD` | `HOD-<n>` | `/Users/g/issues/hod-<n>.md` |", "Name a new Local Issue file for a Repo with a prefix `<prefix>-<n>.md`, in lower case", "A `<PREFIX>-<n>` ID is a Local Issue ID", "`prefix` key of its `[repos.\"<owner>/<repo>\"]` table", path} {
-		if !strings.Contains(section, want) {
-			t.Errorf("the Repo prefixes section has no %q:\n%s", want, section)
+		if !strings.Contains(prefixes, want) {
+			t.Errorf("the Repo prefixes section has no %q:\n%s", want, prefixes)
 		}
 	}
 	_, local, _ := strings.Cut(string(raw), "\n## Local\n")

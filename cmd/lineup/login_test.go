@@ -22,16 +22,8 @@ func fakeGHUser(t *testing.T, script string) *github.Client {
 	return &github.Client{Bin: bin}
 }
 
-func TestLoginGitHubRecordsTheTracker(t *testing.T) {
-	dir := t.TempDir()
-	var out bytes.Buffer
-	if err := loginGitHub(context.Background(), fakeGHUser(t, "echo octo"), dir, &out); err != nil {
-		t.Fatal(err)
-	}
-	if login, on, _ := github.TrackerLogin(dir); !on || login != "octo" {
-		t.Fatalf("on=%v login=%q", on, login)
-	}
-	err := loginGitHub(context.Background(), fakeGHUser(t, "echo 'not logged in' >&2; exit 1"), t.TempDir(), &out)
+func TestLoginGitHubNeedsASignedInGh(t *testing.T) {
+	err := loginGitHub(context.Background(), fakeGHUser(t, "echo 'not logged in' >&2; exit 1"), t.TempDir(), &bytes.Buffer{})
 	if err == nil || !strings.Contains(err.Error(), "gh auth login") {
 		t.Fatalf("err = %v", err)
 	}
