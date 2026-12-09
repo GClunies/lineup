@@ -239,11 +239,7 @@ func fakeScheduler(t *testing.T, replies map[string]scheduler.Response) (schedul
 }
 
 func reviewReply(t *testing.T, action scheduler.ReviewAction) scheduler.Response {
-	data, err := json.Marshal(scheduler.ReviewResult{TaskView: scheduler.TaskView{ID: "R-1", Repo: "data", Stage: "Reviewing", Title: "data#4955 Pull the base images"}, Action: action})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return scheduler.Response{OK: true, Data: data}
+	return dataReply(t, scheduler.ReviewResult{TaskView: scheduler.TaskView{ID: "R-1", Repo: "data", Stage: "Reviewing", Title: "data#4955 Pull the base images"}, Action: action})
 }
 
 func TestLineupReviewStartsANewReview(t *testing.T) {
@@ -340,12 +336,9 @@ func TestLineupShowPrintsTheChangedFiles(t *testing.T) {
 		{[]string{"README.md", "models/billing.sql"}, head + "Changed files\n  README.md\n  models/billing.sql\nusage  unknown\n"},
 		{nil, head + "usage  unknown\n"},
 	} {
-		data, err := json.Marshal(scheduler.TaskDetail{TaskView: scheduler.TaskView{ID: "ENG-590", Repo: "data", Stage: "Ready to land", Title: "Add billing model"},
-			Branch: "ada/eng-590-billing", Bar: []string{"✓ required checks passed", "! optional checks failed: lint"}, Files: tc.files})
-		if err != nil {
-			t.Fatal(err)
-		}
-		c, _ := fakeScheduler(t, map[string]scheduler.Response{"show": {OK: true, Data: data}})
+		detail := scheduler.TaskDetail{TaskView: scheduler.TaskView{ID: "ENG-590", Repo: "data", Stage: "Ready to land", Title: "Add billing model"},
+			Branch: "ada/eng-590-billing", Bar: []string{"✓ required checks passed", "! optional checks failed: lint"}, Files: tc.files}
+		c, _ := fakeScheduler(t, map[string]scheduler.Response{"show": dataReply(t, detail)})
 		var out bytes.Buffer
 		if err := cmdShow(c, []string{"ENG-590"}, &out); err != nil {
 			t.Fatal(err)
@@ -449,14 +442,6 @@ func TestLineupReviewsStartWithNoPRThatWaitsStartsNothing(t *testing.T) {
 	}
 }
 
-func reviewsReply(t *testing.T, v scheduler.ReviewsView) scheduler.Response {
-	data, err := json.Marshal(v)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return scheduler.Response{OK: true, Data: data}
-}
-
 func TestLineupReviewsListsEachQueue(t *testing.T) {
 	view := scheduler.ReviewsView{
 		Paused: true, Threshold: 5, Started: 1,
@@ -471,7 +456,7 @@ func TestLineupReviewsListsEachQueue(t *testing.T) {
 		Skips:    []github.Skip{{URL: "https://github.com/umbrella/data/pull/4945", Title: "Write the usage logs again", At: time.Date(2026, 11, 9, 17, 0, 0, 0, time.UTC)}},
 		Unmapped: []string{"no Repo mapping for umbrella/infra: no checkout below the roots has it as its origin"},
 	}
-	c, got := fakeScheduler(t, map[string]scheduler.Response{"reviews": reviewsReply(t, view)})
+	c, got := fakeScheduler(t, map[string]scheduler.Response{"reviews": dataReply(t, view)})
 	var out bytes.Buffer
 	if err := cmdReviews(c, nil, &out); err != nil {
 		t.Fatal(err)
@@ -539,14 +524,6 @@ func TestLineupReviewsPauseAndResume(t *testing.T) {
 	}
 }
 
-func skipReply(t *testing.T, res scheduler.SkipResult) scheduler.Response {
-	data, err := json.Marshal(res)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return scheduler.Response{OK: true, Data: data}
-}
-
 func TestLineupReviewsSkipAndUnskip(t *testing.T) {
 	skipped := github.Skip{URL: "https://github.com/umbrella/data/pull/4945", Title: "Write the usage logs again"}
 	cases := []struct {
@@ -565,7 +542,7 @@ func TestLineupReviewsSkipAndUnskip(t *testing.T) {
 		{[]string{"unskip", "umbrella/data#4945"}, scheduler.SkipResult{}, "umbrella/data#4945 is not skipped.\n"},
 	}
 	for _, c := range cases {
-		c1, got := fakeScheduler(t, map[string]scheduler.Response{"reviews-" + c.args[0]: skipReply(t, c.reply)})
+		c1, got := fakeScheduler(t, map[string]scheduler.Response{"reviews-" + c.args[0]: dataReply(t, c.reply)})
 		var out bytes.Buffer
 		if err := cmdReviews(c1, c.args, &out); err != nil {
 			t.Fatal(err)

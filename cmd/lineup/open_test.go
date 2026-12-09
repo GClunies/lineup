@@ -2,23 +2,14 @@ package main
 
 import (
 	"bytes"
-	"encoding/json"
 	"errors"
 	"testing"
 
 	"github.com/gclunies/lineup/internal/scheduler"
 )
 
-func openReply(t *testing.T, action scheduler.OpenAction) scheduler.Response {
-	data, err := json.Marshal(scheduler.OpenResult{TaskView: scheduler.TaskView{ID: "AH-1", Title: "Add billing model"}, Action: action})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return scheduler.Response{OK: true, Data: data}
-}
-
 func TestLineupOpenSendsOpen(t *testing.T) {
-	c, got := fakeScheduler(t, map[string]scheduler.Response{"open": openReply(t, scheduler.OpenRestored)})
+	c, got := fakeScheduler(t, map[string]scheduler.Response{"open": dataReply(t, scheduler.OpenResult{TaskView: scheduler.TaskView{ID: "AH-1", Title: "Add billing model"}, Action: scheduler.OpenRestored})})
 	var out bytes.Buffer
 	if err := clientCommands["open"](c, []string{"AH-1"}, &out); err != nil {
 		t.Fatal(err)

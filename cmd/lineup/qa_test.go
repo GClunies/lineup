@@ -2,7 +2,6 @@ package main
 
 import (
 	"bytes"
-	"encoding/json"
 	"errors"
 	"reflect"
 	"strings"
@@ -101,11 +100,7 @@ func TestLineupLsListsAQATask(t *testing.T) {
 // lineup show names a QA Task's Stage, its note, its Issue, its PR, and its
 // worktree (PROD-QA-012).
 func TestLineupShowShowsAQATask(t *testing.T) {
-	data, err := json.Marshal(scheduler.TaskDetail{TaskView: waitingQA()})
-	if err != nil {
-		t.Fatal(err)
-	}
-	c, _ := fakeScheduler(t, map[string]scheduler.Response{"show": {OK: true, Data: data}})
+	c, _ := fakeScheduler(t, map[string]scheduler.Response{"show": dataReply(t, scheduler.TaskDetail{TaskView: waitingQA()})})
 	var out bytes.Buffer
 	if err := cmdShow(c, []string{"QA-ENG-12"}, &out); err != nil {
 		t.Fatal(err)
