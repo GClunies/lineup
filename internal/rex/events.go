@@ -8,16 +8,19 @@ import (
 	"os/exec"
 )
 
+// An EventKind names what happened in an Event.
 type EventKind int
 
+// The kinds of Event that ParseEvent reads.
 const (
-	ProgramStatusChanged EventKind = iota + 1
-	ChildExited
-	BlockClosed
-	WindowClosed
-	SessionDestroyed
+	ProgramStatusChanged EventKind = iota + 1 // the program of a block sent a status record
+	ChildExited                               // the command of a block exited
+	BlockClosed                               // a block closed
+	WindowClosed                              // a tab closed
+	SessionDestroyed                          // a session ended
 )
 
+// An Event is one event from the stream of the Rex server.
 type Event struct {
 	Kind                         EventKind
 	SessionID, BlockID, WindowID string
@@ -25,8 +28,8 @@ type Event struct {
 	Status                       StatusRecord // ProgramStatusChanged
 }
 
-// ParseEvent reads one line of `rex events --all --json`. It returns false for
-// events that the Scheduler does not use.
+// ParseEvent reads one line of `rex events --all --json`. It returns false
+// for a line that holds no event of an EventKind.
 func ParseEvent(line []byte) (Event, bool) {
 	var top struct {
 		Type    string `json:"type"`
