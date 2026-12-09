@@ -214,28 +214,44 @@ func moved(order []string, window, after string) []string {
 	return slices.Insert(out, slices.Index(out, after)+1, window)
 }
 
+// ShapeResult is the Lead that a shape started, and the Project that it
+// created for --new, else nil (PROD-PROJ-023).
+type ShapeResult struct {
+	TaskView
+	Created *Project `json:"created,omitempty"`
+}
+
 // shape adds the Lead of the Project that req.Text names and starts it in
-// Shaping (PROD-PROJ-002). The Repos of the Project are those of its Linear
-// teams, or the checkouts of the repositories of its GitHub Project. The Lead
-// runs in the main checkout of the Repo that req.Repo names, else of the
-// first Repo by key, and it reads each other Repo (PROD-PROJ-017). Past the
+// Shaping (PROD-PROJ-002). With req.New, req.Text is the name of a Project
+// that shape creates first, unless a Tracker holds a Project of the name
+// (PROD-PROJ-023). The Repos of the Project are those of its Linear teams,
+// or the checkouts of the repositories of its GitHub Project. The Lead runs
+// in the main checkout of the Repo that req.Repo names, else of the first
+// Repo by key, and it reads each other Repo (PROD-PROJ-017). Past the
 // projects threshold it adds nothing unless req.OverThreshold is the user's
 // yes (PROD-LIFE-003).
-func (s *Scheduler) shape(ctx context.Context, req Request) (TaskView, error) {
+func (s *Scheduler) shape(ctx context.Context, req Request) (ShapeResult, error) {
 	ref := strings.TrimSpace(req.Text)
 	if ref == "" {
-		return TaskView{}, errors.New("shape needs a Project: its name, its ID, or its URL")
+		return ShapeResult{}, errors.New("shape needs a Project: its name, its ID, or its URL")
 	}
 	var picked string
 	if req.Repo != "" {
 		var err error
 		if picked, err = s.d.Config.ResolveRepo(req.Repo); err != nil {
-			return TaskView{}, err
+			return ShapeResult{}, err
 		}
 	}
-	p, err := s.d.Tracker.Project(ctx, req.Kind, ref)
+	var p Project
+	var created bool
+	var err error
+	if req.New {
+		p, created, err = s.newProject(ctx, req, ref, picked)
+	} else {
+		p, err = s.d.Tracker.Project(ctx, req.Kind, ref)
+	}
 	if err != nil {
-		return TaskView{}, err
+		return ShapeResult{}, err
 	}
 	repos := s.d.Config.ReposForTeams(p.TeamKeys)
 	for _, slug := range p.Repos {
@@ -254,12 +270,16 @@ func (s *Scheduler) shape(ctx context.Context, req Request) (TaskView, error) {
 		case len(p.Repos) > 0:
 			why = fmt.Sprintf("no checkout below the roots holds a repository of %s (%s)", p.Name, strings.Join(p.Repos, ", "))
 		}
-		return TaskView{}, fmt.Errorf("%s: name one with lineup shape <project> --repo <repo>", why)
+		return ShapeResult{}, fmt.Errorf("%s: name one with lineup shape <project> --repo <repo>", why)
 	}
 	// The user can edit the Brief, the Issues, and the repositories at any
 	// time, so the Record keeps none of them (PROD-PROJ-003).
 	p.Brief, p.Issues, p.Repos = "", nil, nil
-	var v TaskView
+	var res ShapeResult
+	if created {
+		made := p
+		res.Created = &made
+	}
 	err = s.withLoop(func() error {
 		if lead, ok := s.leadOf(p.ID); ok {
 			return fmt.Errorf("%s already has its Lead %s: lineup open %s", p.Name, lead.ID, lead.ID)
@@ -277,10 +297,90 @@ func (s *Scheduler) shape(ctx context.Context, req Request) (TaskView, error) {
 		s.board.Tasks[r.ID] = &r.Task
 		s.recs[r.ID] = r
 		s.transition(r, store.Event{Signal: "shape", Detail: p.URL}, effects)
-		v = r.view()
+		res.TaskView = r.view()
 		return nil
 	})
-	return v, err
+	return res, err
+}
+
+// newProject is the Project of the name for lineup shape --new in the Repo:
+// the one Project of the name in a Tracker, else a new empty Project.
+// created reports that lineup created it. Past the projects threshold it
+// creates nothing unless req.OverThreshold is the user's yes
+// (PROD-PROJ-023, PROD-LIFE-003).
+func (s *Scheduler) newProject(ctx context.Context, req Request, name, repo string) (p Project, created bool, err error) {
+	if repo == "" {
+		return Project{}, false, errors.New("a new Project needs its Repo: pass --repo <repo>")
+	}
+	// A Project of the name, or a failed read, creates nothing. So a second
+	// shape --new, after a Lead that did not start, takes the Project of
+	// the first.
+	if p, err = s.d.Tracker.Project(ctx, "", name); !errors.Is(err, ErrNoProject) {
+		return p, false, err
+	}
+	kind, np, err := s.newProjectIn(ctx, req, name, repo)
+	if err != nil {
+		return Project{}, false, err
+	}
+	if err := s.withLoop(func() error { return s.board.Check(lifecycle.ThresholdProjects) }); err != nil && !req.OverThreshold {
+		return Project{}, false, err
+	}
+	p, err = s.d.Tracker.CreateProject(ctx, kind, np)
+	return p, err == nil, err
+}
+
+// newProjectIn picks the Tracker of a new Project in the Repo: req.Kind,
+// else the Repo's own Tracker when it is Linear or GitHub, else the one
+// Tracker whose Projects are on (PROD-PROJ-024). A new Linear Project takes
+// a team of the Repo (PROD-PROJ-032), and a new GitHub Project links to the
+// repository of the Repo (PROD-PROJ-023).
+func (s *Scheduler) newProjectIn(ctx context.Context, req Request, name, repo string) (string, NewProject, error) {
+	key, kind := s.d.Config.RepoTracker(repo)
+	switch {
+	case req.Kind != "":
+		kind = req.Kind
+	case kind == KindLinear || kind == KindGitHub:
+	default:
+		switch on := s.d.Tracker.ProjectsOn(ctx); len(on) {
+		case 0:
+			return "", NewProject{}, errors.New("a Project needs Linear or GitHub: sign in with lineup login, or with lineup login github")
+		case 1:
+			kind = on[0]
+		default:
+			return "", NewProject{}, errors.New("Linear and GitHub are both on: pass --tracker linear or --tracker github")
+		}
+	}
+	switch kind {
+	case KindLinear:
+		team, err := newProjectTeam(key, req.Team, s.d.Config.Teams(key))
+		return kind, NewProject{Name: name, Team: team}, err
+	case KindGitHub:
+		// A Repo with no GitHub origin has the key local/<folder>.
+		if strings.HasPrefix(key, "local/") {
+			return "", NewProject{}, fmt.Errorf("%s has no GitHub repository, so a new GitHub Project cannot link to it", key)
+		}
+		return kind, NewProject{Name: name, Repo: key}, nil
+	}
+	return "", NewProject{}, fmt.Errorf("--tracker takes linear or github, not %s", kind)
+}
+
+// newProjectTeam is the Linear team of a new Project in the Repo key: the
+// team of the Repo that flag names, with case ignored, else the Repo's one
+// team (PROD-PROJ-032).
+func newProjectTeam(key, flag string, teams []string) (string, error) {
+	list := strings.Join(teams, ", ")
+	switch {
+	case len(teams) == 0:
+		return "", fmt.Errorf("%s has no Linear teams, so a new Linear Project has no team: set teams in [repos.%q], on the Repo tab of lineup config", key, key)
+	case flag != "":
+		if i := slices.IndexFunc(teams, func(t string) bool { return strings.EqualFold(t, flag) }); i >= 0 {
+			return teams[i], nil
+		}
+		return "", fmt.Errorf("%s is not a team of %s: pass --team with one of %s", flag, key, list)
+	case len(teams) > 1:
+		return "", fmt.Errorf("%s has more than one Linear team: pass --team with one of %s", key, list)
+	}
+	return teams[0], nil
 }
 
 // leadOf is the Lead of the Project that is not Done. One Lead serves one

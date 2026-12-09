@@ -128,6 +128,37 @@ func TestCompleteProjectFailsWithNoCompletedStatusOrARefusal(t *testing.T) {
 	}
 }
 
+// A new Project belongs to the team, with the name and no Issues
+// (PROD-PROJ-023).
+func TestCreateProjectCreatesAnEmptyProjectOfTheTeam(t *testing.T) {
+	signedIn(t)
+	var reqs []request
+	fakeLinear(t, record(&reqs, reply(200, data(map[string]any{"projectCreate": map[string]any{"success": true, "project": map[string]any{
+		"id": "p-search", "slugId": "4b5c6d7e8f90", "name": "Search", "url": "https://linear.app/acme/project/search-4b5c6d7e8f90",
+		"teams": map[string]any{"nodes": []any{map[string]any{"key": "ENG"}}},
+	}}}))))
+	p, err := NewClient(acme).CreateProject(context.Background(), "Search", "team-eng")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := ProjectDetail{ID: "p-search", SlugID: "4b5c6d7e8f90", Name: "Search", URL: "https://linear.app/acme/project/search-4b5c6d7e8f90", TeamKeys: []string{"ENG"}}
+	if !reflect.DeepEqual(p, want) {
+		t.Errorf("Project = %+v, want %+v", p, want)
+	}
+	if len(reqs) != 1 || !strings.Contains(reqs[0].Query, "projectCreate") ||
+		!reflect.DeepEqual(reqs[0].Variables["input"], map[string]any{"name": "Search", "teamIds": []any{"team-eng"}}) {
+		t.Errorf("requests %+v, want one projectCreate of Search in team-eng", reqs)
+	}
+}
+
+func TestCreateProjectReportsARefusal(t *testing.T) {
+	signedIn(t)
+	fakeLinear(t, reply(200, data(map[string]any{"projectCreate": map[string]any{"success": false}})))
+	if _, err := NewClient(acme).CreateProject(context.Background(), "Search", "team-eng"); err == nil || !strings.Contains(err.Error(), "didn't create") {
+		t.Fatalf("err = %v, want a refusal", err)
+	}
+}
+
 func TestFindProjectByURLAsksTheWorkspaceOfTheURL(t *testing.T) {
 	signedIn(t)
 	var reqs []request

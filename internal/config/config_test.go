@@ -431,6 +431,17 @@ func TestATeamCanBeOnMoreThanOneRepo(t *testing.T) {
 	}
 }
 
+// The teams of a Repo come from its own table, by its key in any case
+// (PROD-PROJ-032).
+func TestTeamsAreTheTeamsOfTheReposOwnTable(t *testing.T) {
+	g := load(t, "[repos.\"crexi/*\"]\ntracker = \"linear\"\n[repos.\"crexi/data\"]\nteams = [\"PD\", \"ENG\"]\n[repos.\"crexi/web\"]\n")
+	for key, want := range map[string][]string{"crexi/data": {"PD", "ENG"}, "Crexi/Data": {"PD", "ENG"}, "crexi/web": nil, "acme/none": nil} {
+		if got := g.Teams(key); !slices.Equal(got, want) {
+			t.Errorf("Teams(%s) = %q, want %q", key, got, want)
+		}
+	}
+}
+
 func TestTildeExpansion(t *testing.T) {
 	g, home := loadFixture(t, "roots = [\"~/repos\"]\n[repos.\"crexi/data\"]\nteams = [\"APP\", \"ENG\"]\ntracker = \"linear\"\nbudgets.responding = 4\n")
 	if repo, ok := g.CheckoutFor("crexi/data"); !ok || repo != filepath.Join(home, "repos/crexi/data") {

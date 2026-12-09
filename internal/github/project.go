@@ -227,6 +227,46 @@ func (c *Client) readProject(ctx context.Context, ref, q string, vars ...string)
 	return w.project()
 }
 
+// CreateProject creates an empty Project of the user's own account with the
+// title, and links it to the repository owner/name (PROD-PROJ-023).
+func (c *Client) CreateProject(ctx context.Context, title, repo string) (Project, error) {
+	owner, name, _ := strings.Cut(repo, "/")
+	out, err := c.run(ctx, "api", "graphql",
+		"-f", "query=query($owner: String!, $name: String!) { viewer { id } repository(owner: $owner, name: $name) { id } }",
+		"-f", "owner="+owner, "-f", "name="+name)
+	if err != nil {
+		return Project{}, err
+	}
+	var ids struct {
+		Data struct {
+			Viewer, Repository struct {
+				ID string `json:"id"`
+			}
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(out, &ids); err != nil {
+		return Project{}, fmt.Errorf("parse GraphQL response: %w", err)
+	}
+	out, err = c.run(ctx, "api", "graphql",
+		"-f", "query=mutation($owner: ID!, $title: String!, $repo: ID) { createProjectV2(input: {ownerId: $owner, title: $title, repositoryId: $repo}) { projectV2 { id title url } } }",
+		"-f", "owner="+ids.Data.Viewer.ID, "-f", "title="+title, "-f", "repo="+ids.Data.Repository.ID)
+	if err != nil {
+		return Project{}, err
+	}
+	var res struct {
+		Data struct {
+			CreateProjectV2 struct {
+				ProjectV2 projectWire `json:"projectV2"`
+			} `json:"createProjectV2"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(out, &res); err != nil {
+		return Project{}, fmt.Errorf("parse GraphQL response: %w", err)
+	}
+	w := res.Data.CreateProjectV2.ProjectV2
+	return Project{ID: w.ID, Title: w.Title, URL: w.URL, Repos: []string{repo}}, nil
+}
+
 // CloseProject closes the Project, which marks it completed (PROD-PROJ-014).
 func (c *Client) CloseProject(ctx context.Context, id string) error {
 	_, err := c.run(ctx, "api", "graphql",

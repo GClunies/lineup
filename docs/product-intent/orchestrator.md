@@ -19,7 +19,7 @@ Before each turn, the Orchestrator gets the output of `lineup ready`: one line f
 
 ## PROD-ORCH-005: A start past a threshold goes to the user
 
-Before each turn, the Orchestrator gets the count and the threshold of each kind of work. When the user asks it to start work past a threshold, it first asks the user with `AskUserQuestion`: start anyway, or do not start. It asks the same question when `lineup add`, `lineup project`, `lineup run`, `lineup review`, or `lineup reviews start` fails with `over threshold`. The Orchestrator never passes `--over-threshold` without the user's pick.
+Before each turn, the Orchestrator gets the count and the threshold of each kind of work. When the user asks it to start work past a threshold, it first asks the user with `AskUserQuestion`: start anyway, or do not start. It asks the same question when `lineup add`, `lineup shape`, `lineup run`, `lineup review`, or `lineup reviews start` fails with `over threshold`. The Orchestrator never passes `--over-threshold` without the user's pick.
 
 ## PROD-ORCH-006: The Orchestrator plans in the Trackers that are on
 
@@ -63,7 +63,7 @@ Before the Orchestrator writes an Issue, it shows the user one table. Each row h
 
 ## PROD-ORCH-016: The Orchestrator hands each Project to its Lead
 
-The Orchestrator maps "spin up a Project for XYZ" to `lineup project --new`, after it names the Destination. It maps "shape Billing" or "open Billing" to `lineup project`, "run Billing" to `lineup run`, and "stop Billing" to `lineup run --stop`. It never grills the user about a Project, never plans its Issues, and never answers the question of a Project's Worker. The Lead of the Project does each of them.
+The Orchestrator maps "spin up a Project for XYZ" to `lineup shape --new`. It maps "shape Billing" or "open Billing" to `lineup shape`, "run Billing" to `lineup run`, and "stop Billing" to `lineup run --stop`. It never grills the user about a Project, never plans its Issues, and never answers the question of a Project's Worker. The Lead of the Project does each of them.
 
 ## PROD-ORCH-017: The Orchestrator runs `/make-ticket` and `/ticket` itself
 
@@ -71,4 +71,4 @@ The Orchestrator maps "spin up a Project for XYZ" to `lineup project --new`, aft
 
 ## PROD-ORCH-018: The Orchestrator asks for the Tracker of a new Project
 
-Before `lineup project --new`, the Orchestrator picks the Tracker of the new Project. If Linear and GitHub are both on, it asks the user which one. If only the Local Tracker is on, it creates no Project, and it tells the user that a Project needs Linear or GitHub. For Linear, the team comes from the `teams` of the Repo. If the Repo has more than one team, it asks the user which one.
+The Orchestrator runs `lineup shape --new "<name>" --repo <repo>` with the Repo from the user's words. If the words name no Repo, it asks the user for the Repo first. If the command names `--tracker`, the Orchestrator asks the user Linear or GitHub. If the command names `--team`, it asks the user which team. Then it runs the command again with that flag. If the command says that a Project needs Linear or GitHub, the Orchestrator tells the user so.

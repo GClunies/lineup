@@ -77,7 +77,7 @@ Not: a Tracker read for each status line; a read of the store, which only the Sc
 
 ## ARCH-HARNESS-013: A Lead runs with its own allow list
 
-A Lead starts with an allow list of `lineup ask`, `lineup answer`, `lineup run`, `lineup steer`, `lineup decide`, `lineup merge`, `lineup ls`, and `lineup show`, and of the reads and writes of its Tracker. Its deny list holds `Edit`, `Write`, `NotebookEdit`, `EnterWorktree`, `Agent`, `Task`, `lineup add`, `lineup project`, and `lineup review`. It also denies each Tracker command that starts, deletes, or closes work.
+A Lead starts with an allow list of `lineup ask`, `lineup answer`, `lineup run`, `lineup steer`, `lineup decide`, `lineup merge`, `lineup ls`, and `lineup show`, and of the reads and writes of its Tracker. Its deny list holds `Edit`, `Write`, `NotebookEdit`, `EnterWorktree`, `Agent`, `Task`, `lineup add`, `lineup shape`, and `lineup review`. It also denies each Tracker command that starts, deletes, or closes work.
 
 Because: the Lead acts on its Project only through lineup, so every Task change goes through the Scheduler.
 Not: a Lead that starts Tasks with `lineup add`, which skips the order of the run.

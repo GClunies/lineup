@@ -388,6 +388,21 @@ type Dependency struct {
 	State      IssueState
 }
 
+// ErrNoProject is the error of a Project read that no Tracker matched.
+var ErrNoProject = errors.New("no Project")
+
+// NewProject is the Project that lineup shape --new creates: its name, and
+// the Linear team or the GitHub repository that it belongs to
+// (PROD-PROJ-023, PROD-PROJ-032).
+type NewProject struct {
+	Name string
+	// Team is the key of the Linear team of a new Linear Project.
+	Team string
+	// Repo is the owner/name of the repository that a new GitHub Project
+	// links to.
+	Repo string
+}
+
 type Tracker interface {
 	// Lookup finds the Issue in the Tracker of the given Kind, or in the one
 	// that KindOf reads from the identifier when kind is empty.
@@ -407,8 +422,16 @@ type Tracker interface {
 	CreateFix(ctx context.Context, build *Issue, repo, title, description string) (Issue, error)
 	// Project reads the Project that ref names, with its Brief and its
 	// Issues. ref is a name, an ID, or a URL. With an empty kind, the ref
-	// names the Tracker (ARCH-TRACK-007).
+	// names the Tracker. The error is ErrNoProject when no Tracker holds a
+	// Project of the ref (ARCH-TRACK-007).
 	Project(ctx context.Context, kind, ref string) (Project, error)
+	// ProjectsOn lists the Kinds of the Trackers whose Projects are on:
+	// Linear with a signed-in workspace, and GitHub once it is a Tracker
+	// (PROD-PROJ-024).
+	ProjectsOn(ctx context.Context) []string
+	// CreateProject creates the empty Project in the Tracker of kind
+	// (PROD-PROJ-023).
+	CreateProject(ctx context.Context, kind string, np NewProject) (Project, error)
 	// CompleteProject marks the Project completed (PROD-PROJ-014).
 	CompleteProject(ctx context.Context, p Project) error
 }
@@ -432,6 +455,9 @@ type Config interface {
 	// of the Linear team keys, by Repo key. A Repo with no single checkout
 	// below the roots is left out (PROD-PROJ-017).
 	ReposForTeams(teams []string) []string
+	// Teams lists the Linear team keys of the teams list of the Repo key
+	// (PROD-PROJ-032).
+	Teams(key string) []string
 	// RepoForGitHub picks the checkout below the roots whose origin is the
 	// GitHub repository owner/name. ok is false when none is.
 	RepoForGitHub(slug string) (repo string, ok bool)

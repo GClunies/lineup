@@ -579,6 +579,10 @@ func (m trackerMux) CreateFix(ctx context.Context, build *scheduler.Issue, repo,
 // Projects of the Tracker are off.
 type projectTracker interface {
 	Project(ctx context.Context, ref string) (scheduler.Project, error)
+	// ProjectsOn reports whether the Projects of the Tracker are on, for the
+	// pick of the Tracker of a new Project (PROD-PROJ-024).
+	ProjectsOn() bool
+	CreateProject(ctx context.Context, np scheduler.NewProject) (scheduler.Project, error)
 	CompleteProject(ctx context.Context, p scheduler.Project) error
 }
 
@@ -625,6 +629,13 @@ func noMatch(err error) bool {
 	return errors.As(err, &off) || errors.Is(err, linear.ErrNoProject) || errors.Is(err, github.ErrNoProject)
 }
 
+// noProject is the error of a Project read that no Tracker matched. It keeps
+// the text of the errors of the Trackers, and it is scheduler.ErrNoProject.
+type noProject struct{ error }
+
+func (noProject) Is(target error) bool { return target == scheduler.ErrNoProject }
+func (e noProject) Unwrap() error      { return e.error }
+
 // Project reads the Project that ref names in the Tracker of kind. With no
 // kind, the form of ref names the Tracker, else each Tracker with Projects
 // reads ref, and exactly one match wins. A match in more than one Tracker,
@@ -640,6 +651,9 @@ func (m trackerMux) Project(ctx context.Context, kind, ref string) (scheduler.Pr
 			return scheduler.Project{}, err
 		}
 		p, err := pt.Project(ctx, ref)
+		if noMatch(err) {
+			err = noProject{err}
+		}
 		p.Kind = kind
 		return p, err
 	}
@@ -666,10 +680,39 @@ func (m trackerMux) Project(ctx context.Context, kind, ref string) (scheduler.Pr
 			urls[i] = p.URL
 		}
 		return scheduler.Project{}, fmt.Errorf("%d Projects are named %q, so pass the URL of one: %s", len(found), ref, strings.Join(urls, ", "))
-	case len(found) == 0 || failed:
+	case failed:
 		return scheduler.Project{}, errors.Join(errs...)
+	case len(found) == 0:
+		if len(errs) == 0 {
+			errs = append(errs, errors.New("no Tracker has Projects"))
+		}
+		return scheduler.Project{}, noProject{errors.Join(errs...)}
 	}
 	return found[0], nil
+}
+
+// ProjectsOn lists the Trackers whose Projects are on, in the order of
+// projectKinds (PROD-PROJ-024).
+func (m trackerMux) ProjectsOn(context.Context) []string {
+	var on []string
+	for _, kind := range projectKinds {
+		if pt, err := m.projects(kind); err == nil && pt.ProjectsOn() {
+			on = append(on, kind)
+		}
+	}
+	return on
+}
+
+// CreateProject creates the empty Project in the Tracker of kind
+// (PROD-PROJ-023).
+func (m trackerMux) CreateProject(ctx context.Context, kind string, np scheduler.NewProject) (scheduler.Project, error) {
+	pt, err := m.projects(kind)
+	if err != nil {
+		return scheduler.Project{}, err
+	}
+	p, err := pt.CreateProject(ctx, np)
+	p.Kind = kind
+	return p, err
 }
 
 // CompleteProject marks the Project completed in its own Tracker
@@ -709,6 +752,26 @@ func (p *trackerPort) Project(ctx context.Context, ref string) (scheduler.Projec
 		out.Issues = append(out.Issues, pi)
 	}
 	return out, nil
+}
+
+// ProjectsOn reports whether a Linear workspace is signed in.
+func (p *trackerPort) ProjectsOn() bool {
+	wss, err := linear.Workspaces()
+	return err == nil && len(wss) > 0
+}
+
+// CreateProject creates the Linear Project in the signed-in workspace that
+// has its team (PROD-PROJ-032).
+func (p *trackerPort) CreateProject(ctx context.Context, np scheduler.NewProject) (scheduler.Project, error) {
+	c, ws, team, err := p.team(ctx, np.Team)
+	if err != nil {
+		return scheduler.Project{}, err
+	}
+	d, err := c.CreateProject(ctx, np.Name, team.ID)
+	if err != nil {
+		return scheduler.Project{}, err
+	}
+	return scheduler.Project{Kind: scheduler.KindLinear, Workspace: ws.URLKey, ID: d.ID, Name: d.Name, URL: d.URL, TeamKeys: d.TeamKeys}, nil
 }
 
 // issueState maps the type of a Linear workflow state to the state that a
@@ -862,9 +925,15 @@ func (p *trackerPort) fixTeam(ctx context.Context, build *scheduler.Issue, repo 
 		return c, ws, n, nil
 	}
 	_, key := p.cfg.FixTracker(repo)
+	c, ws, team, err := p.team(ctx, key)
+	return c, ws, linear.NewIssue{TeamID: team.ID}, err
+}
+
+// team is the team of the key in the first signed-in workspace that has it.
+func (p *trackerPort) team(ctx context.Context, key string) (*linear.Client, linear.Workspace, linear.Team, error) {
 	wss, err := linear.Workspaces()
 	if err != nil {
-		return nil, linear.Workspace{}, linear.NewIssue{}, err
+		return nil, linear.Workspace{}, linear.Team{}, err
 	}
 	var errs []error
 	for _, ws := range wss {
@@ -875,14 +944,14 @@ func (p *trackerPort) fixTeam(ctx context.Context, build *scheduler.Issue, repo 
 			continue
 		}
 		if i := slices.IndexFunc(teams, func(t linear.Team) bool { return strings.EqualFold(t.Key, key) }); i >= 0 {
-			return c, ws, linear.NewIssue{TeamID: teams[i].ID}, nil
+			return c, ws, teams[i], nil
 		}
 	}
 	err = fmt.Errorf("no signed-in Linear workspace has the team %s: run `lineup login`", key)
 	if len(errs) > 0 {
 		err = fmt.Errorf("%w: %w", err, errors.Join(errs...))
 	}
-	return nil, linear.Workspace{}, linear.NewIssue{}, err
+	return nil, linear.Workspace{}, linear.Team{}, err
 }
 
 // githubTracker reaches GitHub Issues and GitHub Projects through gh. labels
@@ -894,17 +963,48 @@ type githubTracker struct {
 	stateDir string
 }
 
+// on is nil when GitHub is a Tracker, else an offError that names the
+// sign-in (PROD-TRACK-003).
+func (g githubTracker) on() error {
+	_, on, err := github.TrackerLogin(g.stateDir)
+	if err != nil {
+		return err
+	}
+	if !on {
+		return offError{errors.New("GitHub is not a Tracker: run `lineup login github`")}
+	}
+	return nil
+}
+
+// ProjectsOn reports whether GitHub is a Tracker. A missing project scope
+// does not count, so the create of a GitHub Project names the scope
+// (PROD-PROJ-004).
+func (g githubTracker) ProjectsOn() bool { return g.on() == nil }
+
+// CreateProject creates the GitHub Project of the user's own account, and
+// links it to the repository of the Repo. It needs the project scope, as a
+// Project read does (PROD-PROJ-004, PROD-PROJ-023).
+func (g githubTracker) CreateProject(ctx context.Context, np scheduler.NewProject) (scheduler.Project, error) {
+	if err := g.on(); err != nil {
+		return scheduler.Project{}, err
+	}
+	if err := g.c.ProjectScope(ctx); err != nil {
+		return scheduler.Project{}, err
+	}
+	p, err := g.c.CreateProject(ctx, np.Name, np.Repo)
+	if err != nil {
+		return scheduler.Project{}, err
+	}
+	return scheduler.Project{Kind: scheduler.KindGitHub, ID: p.ID, Name: p.Title, URL: p.URL, Repos: p.Repos}, nil
+}
+
 // Project reads the GitHub Project that ref names. Its readme is the Brief
 // (PROD-PROJ-003). Its Projects are off until GitHub is a Tracker, and while
 // gh lacks the project scope, lineup shapes no GitHub Project
 // (PROD-TRACK-003, PROD-PROJ-004).
 func (g githubTracker) Project(ctx context.Context, ref string) (scheduler.Project, error) {
-	_, on, err := github.TrackerLogin(g.stateDir)
-	if err != nil {
+	if err := g.on(); err != nil {
 		return scheduler.Project{}, err
-	}
-	if !on {
-		return scheduler.Project{}, offError{errors.New("GitHub is not a Tracker: run `lineup login github`")}
 	}
 	if err := g.c.ProjectScope(ctx); err != nil {
 		return scheduler.Project{}, offError{err}
@@ -1184,6 +1284,8 @@ func (p configPort) PickedRepo(ctx context.Context, is scheduler.Issue, repo str
 }
 
 func (p configPort) RepoTracker(repo string) (string, string) { return p.cfg.RepoTracker(repo) }
+
+func (p configPort) Teams(key string) []string { return p.cfg.Teams(key) }
 
 // ReposForTeams lists the checkout of each Repo whose teams holds one of the
 // team keys, by Repo key. A Repo with no single checkout below the roots is

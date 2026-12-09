@@ -126,21 +126,32 @@ func positionals(fs *flag.FlagSet, err error) ([]string, error) {
 }
 
 // cmdShape adds the Lead of a Project and starts it in Shaping
-// (PROD-PROJ-002). The flag can come before or after the Project.
+// (PROD-PROJ-002). With --new, it creates the Project first, and it prints
+// the Project that it created (PROD-PROJ-023). The flags can come before or
+// after the Project.
 func cmdShape(c scheduler.Client, args []string, out io.Writer) error {
 	req := scheduler.Request{Op: "shape"}
-	fs, err := parse("shape", "[--over-threshold] <project> [--repo <repo>]", args, func(fs *flag.FlagSet) {
+	fs, err := parse("shape", "[--over-threshold] [--new [--tracker linear|github] [--team <team>]] <project> [--repo <repo>]", args, func(fs *flag.FlagSet) {
 		fs.StringVar(&req.Repo, "repo", "", "one more Repo, where the Lead runs: a folder name such as data, an owner/repo key, or a path")
 		fs.BoolVar(&req.OverThreshold, "over-threshold", false, "start past the projects threshold; only with the user's yes")
+		fs.BoolVar(&req.New, "new", false, "create an empty Project with the name first; needs --repo")
+		fs.StringVar(&req.Kind, "tracker", "", "the Tracker of the new Project: linear or github")
+		fs.StringVar(&req.Team, "team", "", "the Linear team of the new Project, one of the Repo's teams")
 	})
 	if req.Text, err = positional(fs, err); err != nil {
 		return err
 	}
-	var v scheduler.TaskView
-	if err := c.Do(req, &v); err != nil {
+	if !req.New && (req.Kind != "" || req.Team != "") {
+		return fmt.Errorf("%w: --tracker and --team need --new", errUsage)
+	}
+	var res scheduler.ShapeResult
+	if err := c.Do(req, &res); err != nil {
 		return err
 	}
-	fmt.Fprintf(out, "%s started in %s: %s\n", v.ID, v.Repo, v.Title)
+	if p := res.Created; p != nil {
+		fmt.Fprintf(out, "Created the %s Project %s: %s\n", trackerNames[p.Kind], p.Name, p.URL)
+	}
+	fmt.Fprintf(out, "%s started in %s: %s\n", res.ID, res.Repo, res.Title)
 	return nil
 }
 

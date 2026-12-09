@@ -40,6 +40,13 @@ func (p projectSpy) Project(_ context.Context, ref string) (scheduler.Project, e
 	return scheduler.Project{}, fmt.Errorf("%w is named %q", none, ref)
 }
 
+func (p projectSpy) ProjectsOn() bool { return true }
+
+func (p projectSpy) CreateProject(_ context.Context, np scheduler.NewProject) (scheduler.Project, error) {
+	*p.refs = append(*p.refs, p.name+" create "+np.Name)
+	return scheduler.Project{ID: "new", Name: np.Name}, nil
+}
+
 func (p projectSpy) CompleteProject(_ context.Context, pr scheduler.Project) error {
 	*p.refs = append(*p.refs, p.name+" complete "+pr.ID)
 	return nil
@@ -106,6 +113,47 @@ func TestTheMuxRefusesANameInTwoTrackersOrInNone(t *testing.T) {
 	_, err = mux.Project(context.Background(), "", "Nothing")
 	if !errors.Is(err, linear.ErrNoProject) || !errors.Is(err, github.ErrNoProject) {
 		t.Errorf("a name in no Tracker: err = %v, want the no match of each", err)
+	}
+}
+
+// A read that no Tracker matches is scheduler.ErrNoProject, and its text is
+// the no match of each Tracker. A failed read, and a mux with no Tracker
+// of Projects, keep that apart (ARCH-TRACK-007).
+func TestTheMuxNamesAReadWithNoMatch(t *testing.T) {
+	var refs []string
+	_, err := projectMux(&refs, nil, nil).Project(context.Background(), "", "Nothing")
+	if want := "no Linear Project is named \"Nothing\"\nno GitHub Project is named \"Nothing\""; !errors.Is(err, scheduler.ErrNoProject) || err.Error() != want {
+		t.Errorf("a name in no Tracker: err = %q, want %q and ErrNoProject", err, want)
+	}
+	_, err = projectMux(&refs, nil, nil).Project(context.Background(), scheduler.KindGitHub, "Nothing")
+	if !errors.Is(err, scheduler.ErrNoProject) || !errors.Is(err, github.ErrNoProject) {
+		t.Errorf("a GitHub read of no Project: err = %v, want ErrNoProject", err)
+	}
+	_, err = projectMux(&refs, errors.New("linear: 503"), nil).Project(context.Background(), "", "Nothing")
+	if err == nil || errors.Is(err, scheduler.ErrNoProject) {
+		t.Errorf("a failed read: err = %v, want no ErrNoProject", err)
+	}
+	var calls []string
+	local := trackerMux{kinds: map[string]issueTracker{scheduler.KindLocal: spyTracker{name: "local", calls: &calls}}}
+	if p, err := local.Project(context.Background(), "", "Nothing"); !errors.Is(err, scheduler.ErrNoProject) || p.ID != "" {
+		t.Errorf("no Tracker of Projects: %+v, %v, want ErrNoProject", p, err)
+	}
+}
+
+// The mux creates a Project in the Tracker of the Kind, and lists the
+// Trackers whose Projects are on (PROD-PROJ-023, PROD-PROJ-024).
+func TestTheMuxCreatesAProjectInTheTrackerOfTheKind(t *testing.T) {
+	var refs []string
+	mux := projectMux(&refs, nil, nil)
+	p, err := mux.CreateProject(context.Background(), scheduler.KindGitHub, scheduler.NewProject{Name: "Search", Repo: "octo/site"})
+	if err != nil || p.Kind != scheduler.KindGitHub || !slices.Equal(refs, []string{"github create Search"}) {
+		t.Errorf("create = %+v, %v, calls %q", p, err, refs)
+	}
+	if _, err := mux.CreateProject(context.Background(), scheduler.KindLocal, scheduler.NewProject{Name: "Search"}); err == nil || !strings.Contains(err.Error(), "has no Projects") {
+		t.Errorf("a local create: err = %v", err)
+	}
+	if on := mux.ProjectsOn(context.Background()); !slices.Equal(on, []string{scheduler.KindLinear, scheduler.KindGitHub}) {
+		t.Errorf("ProjectsOn = %q, want linear and github", on)
 	}
 }
 
@@ -229,6 +277,36 @@ func TestTheGitHubTrackerReadsAProjectOnlyWithTheProjectScope(t *testing.T) {
 	lines := strings.Split(strings.TrimSpace(string(calls)), "\n")
 	if last := lines[len(lines)-1]; !strings.Contains(last, "updateProjectV2") || !strings.HasSuffix(last, "|id=PVT_docs|") {
 		t.Errorf("the close ran %q", last)
+	}
+}
+
+// GitHub's Projects are on once GitHub is a Tracker, also while gh lacks
+// the project scope. Then the create names the scope, and it creates
+// nothing (PROD-PROJ-004, PROD-PROJ-024).
+func TestTheGitHubTrackerCreatesAProjectOnlyWithTheProjectScope(t *testing.T) {
+	ctx := context.Background()
+	np := scheduler.NewProject{Name: "Search", Repo: "octo/site"}
+	gh, log := fakeProjectGH(t, "read:project, repo")
+	dir := t.TempDir()
+	tr := githubTracker{c: gh, stateDir: dir}
+	var off offError
+	if _, err := tr.CreateProject(ctx, np); !errors.As(err, &off) || !strings.Contains(err.Error(), "lineup login github") {
+		t.Fatalf("GitHub not a Tracker: err = %v", err)
+	}
+	if tr.ProjectsOn() {
+		t.Error("GitHub's Projects are on before GitHub is a Tracker")
+	}
+	if err := github.SaveTracker(dir, "octo"); err != nil {
+		t.Fatal(err)
+	}
+	if !tr.ProjectsOn() {
+		t.Error("GitHub's Projects are off while GitHub is a Tracker")
+	}
+	if _, err := tr.CreateProject(ctx, np); err == nil || !strings.Contains(err.Error(), "project scope") || !strings.Contains(err.Error(), "gh auth refresh -s project") {
+		t.Fatalf("no project scope: err = %v", err)
+	}
+	if calls, _ := os.ReadFile(log); string(calls) != "api|-i|user|\n" {
+		t.Errorf("a create with no project scope ran %q", calls)
 	}
 }
 
@@ -362,13 +440,33 @@ func TestShapeTakesTheProjectAndTheRepoInAnyOrder(t *testing.T) {
 		}
 	}
 	sched, got := fakeScheduler(t, nil)
-	for _, args := range [][]string{{}, {"Billing", "Payments"}, {"Billing", "--bogus"}, {"--over-threshold"}} {
+	for _, args := range [][]string{{}, {"Billing", "Payments"}, {"Billing", "--bogus"}, {"--over-threshold"},
+		{"--tracker", "linear", "Billing"}, {"Billing", "--team", "ENG"}} {
 		if err := cmdShape(sched, args, io.Discard); !errors.Is(err, errUsage) {
 			t.Errorf("lineup shape %q: %v, want the usage", args, err)
 		}
 	}
 	if n := len(got()); n != 0 {
 		t.Fatalf("a usage error sent %d requests", n)
+	}
+}
+
+// --new sends the name, the Repo, the Tracker, and the team, and the output
+// names the new Project before the Lead (PROD-PROJ-023).
+func TestShapeNewSendsTheNewProjectAndPrintsIt(t *testing.T) {
+	want := scheduler.Request{Op: "shape", Text: "Search", Repo: "data", New: true, Kind: "github", Team: "ENG"}
+	res := scheduler.ShapeResult{TaskView: scheduler.TaskView{ID: "LEAD-3", Repo: "data", Title: "Search"},
+		Created: &scheduler.Project{Kind: scheduler.KindGitHub, Name: "Search", URL: "https://github.com/users/octo/projects/9"}}
+	sched, got := fakeScheduler(t, map[string]scheduler.Response{"shape": dataReply(t, res)})
+	var out bytes.Buffer
+	if err := cmdShape(sched, []string{"--new", "--tracker", "github", "--team", "ENG", "Search", "--repo", "data"}, &out); err != nil {
+		t.Fatal(err)
+	}
+	if reqs := got(); len(reqs) != 1 || !reflect.DeepEqual(reqs[0], want) {
+		t.Errorf("requests %+v, want %+v", reqs, want)
+	}
+	if want := "Created the GitHub Project Search: https://github.com/users/octo/projects/9\nLEAD-3 started in data: Search\n"; out.String() != want {
+		t.Errorf("out %q, want %q", out.String(), want)
 	}
 }
 

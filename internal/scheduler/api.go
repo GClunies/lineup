@@ -26,7 +26,7 @@ type Request struct {
 	Op    string `json:"op"`
 	Task  string `json:"task,omitempty"`
 	Issue string `json:"issue,omitempty"`
-	Kind  string `json:"kind,omitempty"` // the Issue's Tracker; empty reads it from the ID
+	Kind  string `json:"kind,omitempty"` // the Tracker of the Issue, read from the ID when empty, or of a new Project
 	Repo  string `json:"repo,omitempty"`
 	Text  string `json:"text,omitempty"`
 	Stage string `json:"stage,omitempty"`
@@ -57,6 +57,10 @@ type Request struct {
 	// of the Brief that a Lead's answer cites (PROD-PROJ-010, PROD-PROJ-011).
 	About string `json:"about,omitempty"`
 	Cite  string `json:"cite,omitempty"`
+	// New asks a shape to create its Project first, and Team is the Linear
+	// team of the new Project (PROD-PROJ-023, PROD-PROJ-032).
+	New  bool   `json:"new,omitempty"`
+	Team string `json:"team,omitempty"`
 }
 
 type Response struct {

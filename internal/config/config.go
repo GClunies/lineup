@@ -1209,6 +1209,13 @@ func (g *Global) ReposForTeam(teamKey string) []string {
 	return out
 }
 
+// Teams lists the Linear team keys of the teams list of the Repo key. Only
+// the Repo's own table holds one.
+func (g *Global) Teams(key string) []string {
+	t, _ := g.table(key)
+	return t.Teams
+}
+
 // TeamKeys lists the Linear team keys of every teams list, sorted, each once.
 func (g *Global) TeamKeys() []string {
 	var out []string

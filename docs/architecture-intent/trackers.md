@@ -4,7 +4,7 @@ This file states how lineup reaches its Trackers.
 
 ## ARCH-TRACK-001: Every Tracker sits behind one port
 
-Linear, GitHub Issues, and the Local Tracker are each one adapter behind the Scheduler's one Tracker port. The port looks up an Issue, begins its Task, writes the state for a lifecycle event, reads the description, and creates a fix Issue. It also reads a Project with its Brief, its Issues, and their blockers, and marks a Project completed. A mux implements the port and routes each call to the adapter that the Kind of the Issue or the Project names. The Scheduler speaks only the port and holds no rule of one Tracker.
+Linear, GitHub Issues, and the Local Tracker are each one adapter behind the Scheduler's one Tracker port. The port looks up an Issue, begins its Task, writes the state for a lifecycle event, reads the description, and creates a fix Issue. It also reads a Project with its Brief, its Issues, and their blockers, creates an empty Project, and marks a Project completed. A mux implements the port and routes each call to the adapter that the Kind of the Issue or the Project names. The Scheduler speaks only the port and holds no rule of one Tracker.
 
 Because: the start, status, and create actions are the same for every Tracker, so a path for each Tracker builds them three times.
 Not: a separate browser or code path for each Tracker.

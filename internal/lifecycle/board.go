@@ -142,7 +142,7 @@ type Board struct {
 // then holds nothing new (ARCH-LIFE-005). The Task's PR has no Feedback yet,
 // so each comment counts as new.
 func (b *Board) Add(id string, p Policy, yes bool) (*Task, []Effect, error) {
-	if err := b.check(ThresholdBuild); err != nil && !yes {
+	if err := b.Check(ThresholdBuild); err != nil && !yes {
 		return nil, nil, err
 	}
 	t := newTask(id, KindBuild, p)
@@ -155,7 +155,7 @@ func (b *Board) Add(id string, p Policy, yes bool) (*Task, []Effect, error) {
 // refuses the Task unless yes is the user's yes, and the Board then holds
 // nothing new. A queue's fill never has a yes (ARCH-REVIEW-002).
 func (b *Board) AddReview(id, queue string, p Policy, yes bool) (*Task, []Effect, error) {
-	if err := b.check(ThresholdReview); err != nil && !yes {
+	if err := b.Check(ThresholdReview); err != nil && !yes {
 		return nil, nil, err
 	}
 	t := newTask(id, KindReview, p)
@@ -179,7 +179,7 @@ func (b *Board) AddQA(id string, p Policy, now, deadline time.Time) *Task {
 // (PROD-LIFE-003). lineup writes no Tracker status for a Lead. A Lead has no
 // PR, so it has no budget and no Landing bar.
 func (b *Board) AddLead(id string, yes bool) (*Task, []Effect, error) {
-	if err := b.check(ThresholdProjects); err != nil && !yes {
+	if err := b.Check(ThresholdProjects); err != nil && !yes {
 		return nil, nil, err
 	}
 	t := newTask(id, KindLead, Policy{})
@@ -287,7 +287,7 @@ func (b *Board) Apply(id string, s Signal) ([]Effect, error) {
 			return nil, nil
 		}
 		var over *OverThresholdError
-		if errors.As(b.check(ThresholdQA), &over) {
+		if errors.As(b.Check(ThresholdQA), &over) {
 			t.flag(ReasonThreshold, fmt.Sprintf("qa %d/%d", over.Count, over.Threshold))
 			return nil, nil
 		}

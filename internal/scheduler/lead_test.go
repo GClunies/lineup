@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -17,7 +18,7 @@ import (
 
 func (h *harness) shape(project, repo string) TaskView {
 	h.t.Helper()
-	return h.do(Request{Op: "shape", Text: project, Repo: repo}).(TaskView)
+	return h.do(Request{Op: "shape", Text: project, Repo: repo}).(ShapeResult).TaskView
 }
 
 // shaping shapes Billing and returns the Lead's tab once its Worker is live.
@@ -256,7 +257,7 @@ func TestAShapeAtTheProjectsThresholdAsksAndLeavesNothing(t *testing.T) {
 			t.Fatalf("a second shape of Billing, yes %v: err = %v, want its Lead", yes, err)
 		}
 	}
-	v := h.do(Request{Op: "shape", Text: "Payments", OverThreshold: true}).(TaskView)
+	v := h.do(Request{Op: "shape", Text: "Payments", OverThreshold: true}).(ShapeResult)
 	if v.ID != "LEAD-2" || v.Stage != "Shaping" {
 		t.Fatalf("shape with the yes = %+v, want LEAD-2 in Shaping", v)
 	}
@@ -280,6 +281,237 @@ func TestTheViewOfATaskNamesItsProject(t *testing.T) {
 	if v := (&Record{Task: lifecycle.Task{ID: "ENG-2"}}).view(); v.Project != "" {
 		t.Fatalf("a Task with no Issue names the Project %q", v.Project)
 	}
+}
+
+// shapeNew runs lineup shape --new with req, in a Tracker that holds no
+// Project of any name.
+func (h *harness) shapeNew(req Request) (ShapeResult, error) {
+	h.t.Helper()
+	h.tr.mu.Lock()
+	if h.tr.projectErr == nil {
+		h.tr.projectErr = fmt.Errorf("%w is named %q", ErrNoProject, req.Text)
+	}
+	h.tr.mu.Unlock()
+	req.Op, req.New = "shape", true
+	v, err := h.s.Handle(context.Background(), req)
+	res, _ := v.(ShapeResult)
+	return res, err
+}
+
+// creates is each CreateProject call so far.
+func (h *harness) creates() []createCall {
+	h.tr.mu.Lock()
+	defer h.tr.mu.Unlock()
+	return slices.Clone(h.tr.creates)
+}
+
+// refusedNew checks that a shape --new failed with an error that names each
+// of want, and that it created no Project and added no Task.
+func (h *harness) refusedNew(req Request, want ...string) {
+	h.t.Helper()
+	_, err := h.shapeNew(req)
+	for _, w := range want {
+		if err == nil || !strings.Contains(err.Error(), w) {
+			h.t.Errorf("shape --new %+v: err = %v, want one that names %q", req, err, w)
+		}
+	}
+	if got := h.creates(); len(got) != 0 {
+		h.t.Errorf("shape --new %+v created %+v", req, got)
+	}
+	if b := h.do(Request{Op: "ls"}).(BoardView); len(b.Tasks) != 0 {
+		h.t.Errorf("shape --new %+v added %+v", req, b.Tasks)
+	}
+}
+
+// A new Linear Project belongs to the one team of the Repo, and its Lead
+// starts in Shaping in the session of the new Project. The result names the
+// new Project (PROD-PROJ-023, PROD-PROJ-032).
+func TestShapeNewCreatesALinearProjectInTheTeamOfTheRepo(t *testing.T) {
+	h := newHarness(t, filepath.Join(t.TempDir(), "state.db"), nil)
+	res, err := h.shapeNew(Request{Text: "Search", Repo: "data"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []createCall{{KindLinear, NewProject{Name: "Search", Team: "ENG"}}}; !slices.Equal(h.creates(), want) {
+		t.Fatalf("creates %+v, want %+v", h.creates(), want)
+	}
+	if res.Created == nil || res.Created.Kind != KindLinear || res.Created.Name != "Search" || res.Created.URL != "https://linear.app/acme/project/new-9a8b7c6d5e4f" {
+		t.Fatalf("created = %+v, want the new Linear Project", res.Created)
+	}
+	if res.ID != "LEAD-1" || res.Stage != "Shaping" || res.Repo != "data" || res.Project != "Search" {
+		t.Fatalf("shaped = %+v", res.TaskView)
+	}
+	if ids := boardIDs(h.do(Request{Op: "ls"}).(BoardView)); !slices.Equal(ids, []string{"LEAD-1"}) {
+		t.Fatalf("board = %v, want LEAD-1", ids)
+	}
+	if w := h.waitTab("claude shaping"); w.cwd != "/repos/acme/data" || w.SessionID != "session:◆ Search" {
+		t.Fatalf("Lead tab = %+v", w)
+	}
+	if spec := h.lastSpec(); spec.Project == nil || spec.Project.ID != "p-new" {
+		t.Fatalf("Lead spec project = %+v, want p-new", spec.Project)
+	}
+}
+
+// A new GitHub Project links to the repository of the Repo (PROD-PROJ-023).
+func TestShapeNewCreatesAGitHubProjectOfTheRepository(t *testing.T) {
+	h := newHarness(t, filepath.Join(t.TempDir(), "state.db"), nil)
+	res, err := h.shapeNew(Request{Text: "Search", Repo: "issues"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []createCall{{KindGitHub, NewProject{Name: "Search", Repo: "acme/issues"}}}; !slices.Equal(h.creates(), want) {
+		t.Fatalf("creates %+v, want %+v", h.creates(), want)
+	}
+	if res.Created == nil || res.Created.Kind != KindGitHub || res.ID != "LEAD-1" || res.Repo != "issues" {
+		t.Fatalf("shaped = %+v, created %+v", res.TaskView, res.Created)
+	}
+}
+
+// --tracker picks the Tracker. Else a Repo whose Tracker is Linear or GitHub
+// gives it, else the one Tracker that is on. With both on or neither on,
+// the command creates nothing (PROD-PROJ-024).
+func TestShapeNewPicksTheTrackerOfTheNewProject(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		req  Request
+		on   []string
+		want createCall
+	}{
+		{"--tracker beats the Repo's Tracker", Request{Text: "Search", Repo: "data", Kind: KindGitHub}, nil, createCall{KindGitHub, NewProject{Name: "Search", Repo: "acme/data"}}},
+		{"the Repo's Tracker beats the one that is on", Request{Text: "Search", Repo: "data"}, []string{KindGitHub}, createCall{KindLinear, NewProject{Name: "Search", Team: "ENG"}}},
+		{"a local Repo takes the one that is on", Request{Text: "Search", Repo: "notes"}, []string{KindGitHub}, createCall{KindGitHub, NewProject{Name: "Search", Repo: "acme/notes"}}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			h := newHarness(t, filepath.Join(t.TempDir(), "state.db"), nil)
+			h.tr.on = c.on
+			if _, err := h.shapeNew(c.req); err != nil {
+				t.Fatal(err)
+			}
+			if got := h.creates(); !slices.Equal(got, []createCall{c.want}) {
+				t.Fatalf("creates %+v, want %+v", got, c.want)
+			}
+		})
+	}
+	for _, c := range []struct {
+		name string
+		req  Request
+		on   []string
+		want []string
+	}{
+		{"both on", Request{Text: "Search", Repo: "notes"}, []string{KindLinear, KindGitHub}, []string{"--tracker linear", "--tracker github"}},
+		{"neither on", Request{Text: "Search", Repo: "notes"}, nil, []string{"needs Linear or GitHub", "lineup login", "lineup login github"}},
+		{"a Tracker with no Projects", Request{Text: "Search", Repo: "data", Kind: KindLocal}, nil, []string{"--tracker takes linear or github"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			h := newHarness(t, filepath.Join(t.TempDir(), "state.db"), nil)
+			h.tr.on = c.on
+			h.refusedNew(c.req, c.want...)
+		})
+	}
+}
+
+// --team picks a team of the Repo, with case ignored. Without it, a Repo
+// with more than one team, or with none, gets no new Linear Project
+// (PROD-PROJ-032).
+func TestShapeNewTakesATeamOfTheRepo(t *testing.T) {
+	h := newHarness(t, filepath.Join(t.TempDir(), "state.db"), nil)
+	if _, err := h.shapeNew(Request{Text: "Search", Repo: "platform", Team: "ops"}); err != nil {
+		t.Fatal(err)
+	}
+	if want := []createCall{{KindLinear, NewProject{Name: "Search", Team: "OPS"}}}; !slices.Equal(h.creates(), want) {
+		t.Fatalf("creates %+v, want %+v", h.creates(), want)
+	}
+	for _, c := range []struct {
+		name string
+		req  Request
+		want []string
+	}{
+		{"two teams and no --team", Request{Text: "Search", Repo: "platform"}, []string{"--team", "ENG, OPS"}},
+		{"a team of another Repo", Request{Text: "Search", Repo: "platform", Team: "WEB"}, []string{"WEB is not a team of acme/platform", "ENG, OPS"}},
+		{"no team", Request{Text: "Search", Repo: "bare"}, []string{"acme/bare has no Linear teams", "teams", "lineup config"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			newHarness(t, filepath.Join(t.TempDir(), "state.db"), nil).refusedNew(c.req, c.want...)
+		})
+	}
+}
+
+// localKeyConfig gives each Repo a key with no GitHub repository, and no
+// Tracker.
+type localKeyConfig struct{ fakeConfig }
+
+func (localKeyConfig) RepoTracker(repo string) (string, string) {
+	return "local/" + filepath.Base(repo), ""
+}
+
+// A Repo with no GitHub origin has no repository for a new GitHub Project.
+func TestShapeNewMakesNoGitHubProjectForARepoWithNoRepository(t *testing.T) {
+	h := newHarness(t, filepath.Join(t.TempDir(), "state.db"), nil, func(d *Deps) { d.Config = localKeyConfig{} })
+	h.tr.on = []string{KindGitHub}
+	h.refusedNew(Request{Text: "Search", Repo: "scratch"}, "local/scratch has no GitHub repository")
+}
+
+// A Project of the name in a Tracker gets its Lead, and lineup creates no
+// second Project. So a second shape --new converges (PROD-PROJ-023).
+func TestShapeNewOfAProjectThatExistsCreatesNothing(t *testing.T) {
+	h := newHarness(t, filepath.Join(t.TempDir(), "state.db"), nil)
+	res, err := h.s.Handle(context.Background(), Request{Op: "shape", New: true, Text: "Billing", Repo: "data"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := h.creates(); len(got) != 0 {
+		t.Fatalf("creates %+v, want none", got)
+	}
+	if r := res.(ShapeResult); r.Created != nil || r.ID != "LEAD-1" || r.Project != "Billing" {
+		t.Fatalf("shaped = %+v, created %+v, want the Lead of Billing and no new Project", r.TaskView, r.Created)
+	}
+	if spec := h.waitSpecs(1); spec.Project == nil || spec.Project.ID != "p-billing" {
+		t.Fatalf("Lead spec = %+v, want the Project p-billing", spec)
+	}
+}
+
+// A failed create starts no Lead and passes its error on unchanged. A read
+// that fails for another reason than no match creates nothing.
+func TestShapeNewThatCannotCreateStartsNoLead(t *testing.T) {
+	scope := errors.New("gh lacks the project scope, which GitHub Projects need: run `gh auth refresh -s project`")
+	h := newHarness(t, filepath.Join(t.TempDir(), "state.db"), nil)
+	h.tr.createErr = scope
+	if _, err := h.shapeNew(Request{Text: "Search", Repo: "issues"}); err != scope {
+		t.Fatalf("err = %v, want the error of the create", err)
+	}
+	if b := h.do(Request{Op: "ls"}).(BoardView); len(b.Tasks) != 0 {
+		t.Fatalf("a failed create added %+v", b.Tasks)
+	}
+
+	h = newHarness(t, filepath.Join(t.TempDir(), "state.db"), nil)
+	h.tr.projectErr = errors.New("linear: 503")
+	h.refusedNew(Request{Text: "Search", Repo: "data"}, "linear: 503")
+}
+
+// Past the projects threshold, shape --new creates nothing. The user's yes
+// creates the Project and starts its Lead (PROD-LIFE-003).
+func TestShapeNewAtTheProjectsThresholdCreatesNothing(t *testing.T) {
+	h := newHarness(t, filepath.Join(t.TempDir(), "state.db"), nil)
+	h.do(Request{Op: "threshold", Key: "projects", Value: "1"})
+	h.shape("Billing", "")
+	_, err := h.shapeNew(Request{Text: "Search", Repo: "data"})
+	var over *lifecycle.OverThresholdError
+	if !errors.As(err, &over) || err.Error() != "over threshold: projects 1/1" {
+		t.Fatalf("err = %v, want over threshold: projects 1/1", err)
+	}
+	if got := h.creates(); len(got) != 0 {
+		t.Fatalf("creates %+v past the threshold", got)
+	}
+	res, err := h.shapeNew(Request{Text: "Search", Repo: "data", OverThreshold: true})
+	if err != nil || res.ID != "LEAD-2" || len(h.creates()) != 1 {
+		t.Fatalf("shape --new with the yes = %+v, %v, creates %+v", res.TaskView, err, h.creates())
+	}
+}
+
+// A new Project needs its Repo (PROD-PROJ-023).
+func TestShapeNewNeedsTheRepo(t *testing.T) {
+	h := newHarness(t, filepath.Join(t.TempDir(), "state.db"), nil)
+	h.refusedNew(Request{Text: "Search"}, "--repo")
 }
 
 // seedLead stores LEAD-1 in Shaping. A Lead that had a Worker has its
