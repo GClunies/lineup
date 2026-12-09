@@ -36,7 +36,7 @@ The Repo setup writes only the config file, never a file in the Repo. `lineup re
 
 ## PROD-REPO-009: lineup picks the Repo of a Linear Issue in fixed steps
 
-A Linear Issue's candidates are the Repos whose `teams` list holds its team. For an Issue with candidates, lineup stops at the first step that names exactly one. The steps, in order, are the only candidate, a `Repo: <owner>/<repo>` line or a `repo:<name>` label on the Issue, and the Repo that the user picked for its Project. Then come the GitHub links of the Issue, and a model that reads it and each candidate. If no step names one, `lineup add` fails and names the candidates, the Orchestrator asks the user, and the Board opens its Repo picker with only the candidates.
+A Linear Issue's candidates are the Repos whose `teams` list holds its team. For an Issue with candidates, lineup stops at the first step that names exactly one. The steps, in order, are a `Repo: <owner>/<repo>` line or a `repo:<name>` label on the Issue, the only candidate, and the Repo that the user picked for its Project. Then come the GitHub links of the Issue, and a model that reads it and each candidate. If no step names one, `lineup add` fails and names the candidates, the Orchestrator asks the user, and the Board opens its Repo picker with only the candidates.
 
 ## PROD-REPO-010: lineup records an inferred Repo on the Issue
 
@@ -48,7 +48,7 @@ A GitHub Issue works in the one checkout below the roots whose Repo key is the I
 
 ## PROD-REPO-012: An Issue whose team is on no Repo takes its Repo line or the Repo of its Project
 
-When no `teams` list holds the team of a Linear Issue, lineup stops at the first of two steps that names a Repo. First comes a `Repo: <owner>/<repo>` line or a `repo:<name>` label on the Issue that names exactly one Repo whose Tracker is Linear. Then comes the Repo that the user picked for the Issue's Project. Without either, `lineup add` fails with `no Repo mapping`, and the Board's Repo picker lists each Repo whose Tracker is Linear. The Board keeps each pick in its Repo picker as the Repo of the Issue's Project.
+When no `teams` list holds the team of a Linear Issue, lineup stops at the first of two steps that names a Repo. First comes a `Repo: <owner>/<repo>` line or a `repo:<name>` label on the Issue that names exactly one Repo. Then comes the Repo that the user picked for the Issue's Project. Without either, `lineup add` fails with `no Repo mapping`, and the Board's Repo picker lists each Repo whose Tracker is Linear. The Board keeps each pick in its Repo picker as the Repo of the Issue's Project.
 
 ## PROD-REPO-013: The Repo setup suggests a prefix
 
@@ -57,3 +57,7 @@ When no `teams` list holds the team of a Linear Issue, lineup stops at the first
 ## PROD-REPO-014: `lineup project repo` sets the Repo of a Linear Project
 
 `lineup project repo <project> <repo>` sets the Repo that the user picked for a Linear Project, and it starts no Task. The Project argument takes the name, the ID, or the URL of the Project. The Repo argument takes a folder name, an `<owner>/<repo>` key, or a path, as `lineup add --repo` does. It refuses a Repo whose Tracker is not Linear. The command prints one line, for example `Billing works in crexi/data`. A later start of an Issue that takes the Repo of its Project takes the new Repo. The Board shows it within a minute, without a restart.
+
+## PROD-REPO-015: A Repo line names a Repo outside the candidates
+
+A `Repo: <owner>/<repo>` line on a Linear Issue names its Repo, also when that Repo is not a candidate and not the Repo of its Project. A `repo:<name>` label names a candidate first, then a Repo whose Tracker is Linear. If no checkout below the roots has the key of the named Repo, the start fails and names that key. A start in a named Repo that is not set up fails with `repo not set up: <owner>/<repo>`.

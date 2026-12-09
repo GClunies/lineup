@@ -15,7 +15,7 @@ Use the `linear` CLI. Run `linear auth list` to see the workspaces. The default 
 | Group | "put these in milestone M2" | `linear issue update <issue>`, `linear milestone` |
 | Discuss | "leave a note on ENG-12" | `linear issue comment add ENG-12` |
 
-- Name the one Repo of each Issue with a line `Repo: <owner>/<repo>` in its description, for example `Repo: crexi/data`. When the Issue's team is on more than one Repo, lineup reads this line to pick the Repo.
+- Name the one Repo of each Issue with a line `Repo: <owner>/<repo>` in its description, for example `Repo: crexi/data`. lineup starts the Issue in the Repo that this line names, also when that Repo is not on the Issue's team.
 - If work spans Repos, split it into one Issue for each Repo. Join the Issues with `blocks` relations, in the order of the work.
 - Record each link as a relation with `linear issue relation add <issue> <kind> <other>`:
   - `blocked-by`: `linear issue relation add ENG-13 blocked-by ENG-12` records that ENG-12 blocks ENG-13.

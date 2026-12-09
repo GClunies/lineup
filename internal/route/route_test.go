@@ -60,6 +60,7 @@ func TestEachStepPicksTheRepo(t *testing.T) {
 		{"the model fails", both, "", Clues{Title: "Tidy up"}, "", "", ""},
 		{"links to two candidates", both, "", Clues{Description: "https://github.com/crexi/data/pull/1 https://github.com/crexi/backend/pull/2"}, "", "", ""},
 		{"Repo lines that name two candidates", both, "", Clues{Description: "Repo: crexi/data\nRepo: crexi/backend"}, "crexi/data", "crexi/data", Content},
+		{"Repo lines that name two Repos in no list", both, "", Clues{Description: "Repo: acme/site\nRepo: acme/app"}, "crexi/data", "crexi/data", Content},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			key, step, _ := choose(t, c.cands, c.project, c.clues, c.verdict)
@@ -79,23 +80,33 @@ func TestOnlyTheModelStepRunsTheModel(t *testing.T) {
 	}
 }
 
-func TestOneCandidateReadsNoClues(t *testing.T) {
+// The only candidate wins over the links and the model when the Issue names
+// no Repo.
+func TestOneCandidateWinsWhenTheIssueNamesNoRepo(t *testing.T) {
+	asked := 0
 	key, step, err := Choose(context.Background(), Inputs{
-		Candidates: []string{"crexi/data"},
-		Clues:      func(context.Context) (Clues, error) { return Clues{}, errors.New("Linear is down") },
+		Candidates: []string{"crexi/data"}, Fallback: linear,
+		Clues: func(context.Context) (Clues, error) {
+			return Clues{Description: "See https://github.com/crexi/web/pull/3", Links: []string{"https://github.com/crexi/backend/pull/1"}}, nil
+		},
+		Judge: func(context.Context, Clues, []string) string { asked++; return "crexi/backend" },
 	})
-	if err != nil || key != "crexi/data" || step != One {
-		t.Fatalf("Choose = %q %q %v", key, step, err)
+	if err != nil || key != "crexi/data" || step != One || asked != 0 {
+		t.Fatalf("Choose = %q %q %v, model ran %d times, want crexi/data %q and no model", key, step, err, asked, One)
 	}
 }
 
+// Choose reads the Issue for one candidate too, because a Repo line comes
+// before the only candidate.
 func TestChooseReportsAFailedRead(t *testing.T) {
-	_, _, err := Choose(context.Background(), Inputs{
-		Candidates: both,
-		Clues:      func(context.Context) (Clues, error) { return Clues{}, errors.New("Linear is down") },
-	})
-	if err == nil {
-		t.Fatal("a failed read picked a Repo")
+	for _, cands := range [][]string{{"crexi/data"}, both} {
+		_, _, err := Choose(context.Background(), Inputs{
+			Candidates: cands,
+			Clues:      func(context.Context) (Clues, error) { return Clues{}, errors.New("Linear is down") },
+		})
+		if err == nil {
+			t.Fatalf("%v: a failed read picked a Repo", cands)
+		}
 	}
 }
 
@@ -123,7 +134,7 @@ func TestWithRepoLineLeavesOneRepoLineThatNamedRepoReads(t *testing.T) {
 	}
 }
 
-// linear is each Repo whose Tracker is Linear, the fallback of a team on no Repo.
+// linear is each Repo whose Tracker is Linear, the fallback of each Issue.
 var linear = []string{"crexi/backend", "crexi/data", "crexi/web"}
 
 func TestDecideTakesTheStepsThatNeedNoReadBeyondTheIssue(t *testing.T) {
@@ -135,8 +146,14 @@ func TestDecideTakesTheStepsThatNeedNoReadBeyondTheIssue(t *testing.T) {
 		key     string
 		step    Step
 	}{
-		{"one candidate", []string{"crexi/data"}, "crexi/backend", Clues{Description: "Repo: crexi/backend"}, "crexi/data", One},
+		{"one candidate", []string{"crexi/data"}, "crexi/backend", Clues{Title: "Tidy up"}, "crexi/data", One},
+		{"one candidate and a Repo line of another Repo", []string{"crexi/data"}, "", Clues{Description: "Repo: crexi/backend"}, "crexi/backend", Named},
 		{"a Repo line", both, "", Clues{Description: "Fix the load.\n\nRepo: crexi/data"}, "crexi/data", Named},
+		{"a Repo line of a Linear Repo that is no candidate", both, "crexi/data", Clues{Description: "Repo: crexi/web"}, "crexi/web", Named},
+		{"a Repo line of a Repo in no list", both, "crexi/data", Clues{Description: "Repo: Acme/Site"}, "Acme/Site", Named},
+		{"a Repo line of a candidate beats one of another Repo", both, "", Clues{Description: "Repo: crexi/web\nRepo: crexi/data"}, "crexi/data", Named},
+		{"Repo lines that name two Repos in no list", both, "", Clues{Description: "Repo: acme/site\nRepo: acme/app"}, "", ""},
+		{"a repo label of a Repo in no list", both, "", Clues{Labels: []string{"repo:acme/site"}}, "", ""},
 		{"a repo label", both, "", Clues{Labels: []string{"repo:backend"}}, "crexi/backend", Named},
 		{"the Project's Repo", both, "crexi/backend", Clues{}, "crexi/backend", Project},
 		{"a Project's Repo that is no candidate", both, "crexi/web", Clues{}, "", ""},
@@ -144,8 +161,8 @@ func TestDecideTakesTheStepsThatNeedNoReadBeyondTheIssue(t *testing.T) {
 		{"a link, which needs the next steps", both, "", Clues{Description: "https://github.com/crexi/data/pull/1"}, "", ""},
 		{"no team Repo and a Repo line of a Linear Repo", nil, "crexi/backend", Clues{Description: "Repo: crexi/web"}, "crexi/web", Named},
 		{"no team Repo and a repo label of a Linear Repo", nil, "", Clues{Labels: []string{"repo:data"}}, "crexi/data", Named},
-		{"no team Repo and a Repo line of another Repo", nil, "", Clues{Description: "Repo: acme/site"}, "", ""},
-		{"no team Repo and the Project's Repo", nil, "acme/site", Clues{Description: "Repo: acme/site"}, "acme/site", Project},
+		{"no team Repo and a Repo line of another Repo", nil, "", Clues{Description: "Repo: acme/site"}, "acme/site", Named},
+		{"no team Repo and the Project's Repo", nil, "acme/site", Clues{}, "acme/site", Project},
 		{"no team Repo and nothing", nil, "", Clues{Title: "Tidy up"}, "", ""},
 	} {
 		t.Run(c.name, func(t *testing.T) {

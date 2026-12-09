@@ -2,6 +2,7 @@
 package route
 
 import (
+	"cmp"
 	"context"
 	"regexp"
 	"strings"
@@ -38,8 +39,8 @@ type Inputs struct {
 	// Candidates are the keys of the Repos whose teams list holds the
 	// Issue's team, for example crexi/data.
 	Candidates []string
-	// Fallback are the keys that a Repo line or a repo label can name when
-	// there is no candidate: each Repo whose Tracker is Linear.
+	// Fallback are the keys beyond the candidates that a Repo line or a repo
+	// label can name: each Repo whose Tracker is Linear.
 	Fallback []string
 	// Project is the key of the Repo that the user picked for the Issue's
 	// Project, or "".
@@ -48,15 +49,14 @@ type Inputs struct {
 	Judge   Judge
 }
 
-// Choose picks one candidate with the first step that names exactly one. A
-// key of "" means that no step did, so the user must pick. With no
-// candidate, it stops after Decide.
+// Choose picks the Repo with the first step that names exactly one: the
+// steps of Decide, then the links and the model among the candidates. A key
+// of "" means that no step did, so the user must pick. With no candidate, it
+// stops after Decide.
 func Choose(ctx context.Context, in Inputs) (key string, step Step, err error) {
-	var c Clues
-	if len(in.Candidates) != 1 {
-		if c, err = in.Clues(ctx); err != nil {
-			return "", "", err
-		}
+	c, err := in.Clues(ctx)
+	if err != nil {
+		return "", "", err
 	}
 	if key, step = Decide(c, in.Candidates, in.Fallback, in.Project); key != "" || len(in.Candidates) == 0 {
 		return key, step, nil
@@ -72,21 +72,18 @@ func Choose(ctx context.Context, in Inputs) (key string, step Step, err error) {
 	return "", "", nil
 }
 
-// Decide takes the steps that need no read beyond the Issue: the only
-// candidate, the Issue's Repo line or repo label, and the Repo of its Project
-// (PROD-REPO-009). With no candidate, the line or the label names one of
-// fallback, and the Project's Repo counts as it is (PROD-REPO-012). A key of
-// "" means that no step named one.
+// Decide takes the steps that need no read beyond the Issue (PROD-REPO-009).
+// The Issue's Repo line or repo label names a candidate, else one of
+// fallback. A Repo line that names one Repo in neither list also decides, so
+// that the start fails with its name (PROD-REPO-015). Then come the only
+// candidate and the Repo of the Project, which counts as it is when there is
+// no candidate (PROD-REPO-012). A key of "" means that no step named one.
 func Decide(c Clues, candidates, fallback []string, project string) (key string, step Step) {
+	if k := cmp.Or(NamedRepo(c, candidates), NamedRepo(c, fallback), lineKey(c.Description)); k != "" {
+		return k, Named
+	}
 	if len(candidates) == 1 {
 		return candidates[0], One
-	}
-	named := candidates
-	if len(candidates) == 0 {
-		named = fallback
-	}
-	if k := NamedRepo(c, named); k != "" {
-		return k, Named
 	}
 	if len(candidates) == 0 && project != "" {
 		return project, Project
@@ -128,6 +125,21 @@ func lineNames(description string) []string {
 		}
 	}
 	return names
+}
+
+// lineKey is the one key, in any case, that the Repo lines of the
+// description name, or "".
+func lineKey(description string) string {
+	key := ""
+	for _, n := range lineNames(description) {
+		switch {
+		case key == "":
+			key = n
+		case !strings.EqualFold(n, key):
+			return ""
+		}
+	}
+	return key
 }
 
 var githubURL = regexp.MustCompile(`(?i)https?://(?:www\.)?github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)`)

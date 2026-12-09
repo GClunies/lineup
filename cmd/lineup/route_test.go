@@ -44,13 +44,14 @@ func (f *fakeIssues) setDescription(_ context.Context, _, issueID, description s
 	return nil
 }
 
-// sharedTeam has PD on crexi/backend and crexi/data, and ENG on crexi/data only.
+// sharedTeam has PD on crexi/backend and crexi/data, ENG on crexi/data only,
+// and WEB on crexi/web.
 type sharedTeam struct {
-	p             configPort
-	lin           *fakeIssues
-	backend, data string
-	verdict       string
-	judged        int
+	p                  configPort
+	lin                *fakeIssues
+	backend, data, web string
+	verdict            string
+	judged             int
 }
 
 func newSharedTeam(t *testing.T) *sharedTeam {
@@ -60,11 +61,13 @@ func newSharedTeam(t *testing.T) *sharedTeam {
 	s := &sharedTeam{
 		backend: gitCheckout(t, filepath.Join(home, "repos", "crexi", "backend"), "git@github.com:crexi/backend.git"),
 		data:    gitCheckout(t, filepath.Join(home, "repos", "crexi", "data"), "git@github.com:crexi/data.git"),
+		web:     gitCheckout(t, filepath.Join(home, "repos", "crexi", "web"), "git@github.com:crexi/web.git"),
 		lin:     &fakeIssues{issues: map[string]linear.Issue{}},
 	}
 	cfg := loadConfig(t, "roots = [\"~/repos\"]\n"+
 		"[repos.\"crexi/backend\"]\nteams = [\"PD\"]\ntracker = \"linear\"\n"+
-		"[repos.\"crexi/data\"]\nteams = [\"PD\", \"ENG\"]\ntracker = \"linear\"\n")
+		"[repos.\"crexi/data\"]\nteams = [\"PD\", \"ENG\"]\ntracker = \"linear\"\n"+
+		"[repos.\"crexi/web\"]\nteams = [\"WEB\"]\ntracker = \"linear\"\n")
 	s.p = configPort{cfg: cfg, choices: config.NewRepoChoices(filepath.Join(home, "repos.json")), linear: s.lin,
 		judge: func(context.Context, route.Clues, []string) string { s.judged++; return s.verdict }}
 	return s
@@ -155,17 +158,57 @@ func TestAPDIssueThatNothingRoutesAsksAndThePickIsWritten(t *testing.T) {
 	}
 }
 
-func TestATeamOnOneRepoReadsNothingFromLinear(t *testing.T) {
+// A team on one Repo takes the Repo that the Repo line of its Issue names,
+// else its one Repo. A pick of another Repo writes nothing.
+func TestATeamOnOneRepoTakesTheRepoLineElseItsRepo(t *testing.T) {
 	s := newSharedTeam(t)
-	is := s.add("ENG-3", linear.Issue{Description: "Repo: crexi/backend"})
-	if repo, err := s.p.RepoForIssue(context.Background(), is); err != nil || repo != s.data {
-		t.Fatalf("repo %q %v, want %s, the one Repo of ENG", repo, err, s.data)
+	for _, c := range []struct{ description, want string }{
+		{"Repo: crexi/backend", s.backend},
+		{"Fix it.", s.data},
+	} {
+		is := s.add("ENG-3", linear.Issue{Description: c.description})
+		if repo, err := s.p.RepoForIssue(context.Background(), is); err != nil || repo != c.want {
+			t.Fatalf("%q: repo %q %v, want %s", c.description, repo, err, c.want)
+		}
 	}
-	if err := s.p.PickedRepo(context.Background(), is, s.backend); err != nil {
+	reads := s.lin.reads
+	if err := s.p.PickedRepo(context.Background(), s.add("ENG-3", linear.Issue{}), s.backend); err != nil {
 		t.Fatal(err)
 	}
-	if s.lin.reads != 0 || len(s.lin.writes) != 0 || s.judged != 0 {
-		t.Fatalf("reads %d, writes %q, judged %d, want none", s.lin.reads, s.lin.writes, s.judged)
+	if s.lin.reads != reads || len(s.lin.writes) != 0 || s.judged != 0 {
+		t.Fatalf("reads %d after %d, writes %q, judged %d, want none", s.lin.reads, reads, s.lin.writes, s.judged)
+	}
+}
+
+// A Project Issue starts in the Repo that its Repo line names, also when that
+// Repo is no candidate and not the Project's Repo (PROD-REPO-015).
+func TestAProjectIssueStartsInTheRepoThatItsRepoLineNames(t *testing.T) {
+	s := newSharedTeam(t)
+	s.verdict = "unsure"
+	if err := s.p.choices.Set("p1", "crexi/data"); err != nil {
+		t.Fatal(err)
+	}
+	start := func(id, description, project string) (string, error) {
+		is := s.add(id, linear.Issue{Title: "Move the parser", Description: description})
+		is.ProjectID = project
+		return s.p.RepoForIssue(context.Background(), is)
+	}
+	if repo, err := start("PD-6", "Move the parser.\n\nRepo: crexi/web", "p1"); err != nil || repo != s.web {
+		t.Fatalf("repo %q %v, want %s from the Repo line", repo, err, s.web)
+	}
+	if len(s.lin.writes) != 0 || s.judged != 0 {
+		t.Fatalf("writes %q, judged %d, want none", s.lin.writes, s.judged)
+	}
+	if repo, err := start("PD-7", "Move the parser.", "p1"); err != nil || repo != s.data {
+		t.Fatalf("no Repo line: repo %q %v, want %s, the Project's Repo", repo, err, s.data)
+	}
+	_, err := start("PD-8", "Move the parser.", "")
+	var ask *scheduler.RepoAsk
+	if !errors.As(err, &ask) || !slices.Equal(ask.Repos, []string{"crexi/backend", "crexi/data"}) {
+		t.Fatalf("no Repo line and no Project: err %v, want a RepoAsk with crexi/backend and crexi/data", err)
+	}
+	if _, err := start("PD-9", "Repo: crexi/nope", "p1"); !errors.Is(err, scheduler.ErrNoRepo) || !strings.Contains(err.Error(), "crexi/nope") {
+		t.Fatalf("a Repo line of a Repo with no checkout: err %v, want ErrNoRepo that names crexi/nope", err)
 	}
 }
 
@@ -215,7 +258,7 @@ func TestATeamOnNoRepoTakesTheRepoThatItsIssueNames(t *testing.T) {
 		{"a Repo line", linear.Issue{Description: "Fix it.\n\nRepo: crexi/data"}, "", "data"},
 		{"a repo label", linear.Issue{Labels: []string{"repo:data"}}, "", "data"},
 		{"a Repo line beats the Project", linear.Issue{Description: "Repo: crexi/data"}, "p1", "data"},
-		{"a Repo line of a Repo with no checkout", linear.Issue{Description: "Repo: crexi/web"}, "", ""},
+		{"a Repo line of a Repo with no checkout", linear.Issue{Description: "Repo: crexi/nope"}, "", ""},
 		{"a link only", linear.Issue{Description: "https://github.com/crexi/data/pull/1"}, "", ""},
 		{"nothing", linear.Issue{Title: "Tidy up"}, "", ""},
 	} {
