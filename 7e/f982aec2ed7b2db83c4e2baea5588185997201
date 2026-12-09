@@ -1,0 +1,21 @@
+internal/markdown/markdown.go
+  s_6f800cfffa8178::t_21dbf482736339 20-22
+  s_6f800cfffa8178::t_2cee4d9ec7fecf 34-35
+  s_6f800cfffa8178::t_ca28741b3ca921 29
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "7ef982aec2ed7b2db83c4e2baea5588185997201",
+  "prompts": {},
+  "sessions": {
+    "s_6f800cfffa8178": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b7cd6050-fc93-4016-a9bb-c404748eeceb",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
