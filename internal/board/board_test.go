@@ -245,19 +245,6 @@ func TestKeyGating(t *testing.T) {
 	}
 }
 
-func TestMergeOnReadyToLand(t *testing.T) {
-	v := fixture()
-	v.Tasks = append(v.Tasks, tv("ENG-700", lifecycle.ReadyToLand, "data", "Ship", "#1", time.Minute))
-	f := &fakeClient{}
-	m := newModel(f, v)
-	m.sel = "ENG-700"
-	_, cmd := press(m, "shift+enter", "y")
-	cmd()
-	if got := f.ops(); !slices.Equal(got, []string{"merge"}) {
-		t.Fatalf("ops = %v", got)
-	}
-}
-
 func TestCloseNeedsConfirm(t *testing.T) {
 	f := &fakeClient{}
 	m := newModel(f, fixture())

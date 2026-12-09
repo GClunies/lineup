@@ -303,6 +303,8 @@ func TestJAndKMoveAcrossTaskAndIssueRows(t *testing.T) {
 	}
 }
 
+// shift+enter on an Issue row opens the skill picker, and the pick starts the
+// Issue (PROD-BOARD-016).
 func TestShiftEnterOnALinearIssueRowStartsItWithOneAdd(t *testing.T) {
 	e, _ := mineEnv(t)
 	e.m.sel = "ENG-9"
