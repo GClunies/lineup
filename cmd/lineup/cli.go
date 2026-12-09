@@ -52,13 +52,19 @@ var clientCommands = map[string]func(c scheduler.Client, args []string, out io.W
 
 var errUsage = errors.New("usage")
 
+// parse parses the flags of lineup name. The flag package prints a bad flag
+// and the usage itself, so parse then returns errUsage, which main prints
+// nothing more for.
 func parse(name, usage string, args []string, setup func(*flag.FlagSet)) (*flag.FlagSet, error) {
 	fs := flag.NewFlagSet(name, flag.ContinueOnError)
 	fs.Usage = func() { fmt.Fprintf(fs.Output(), "usage: lineup %s %s\n", name, usage) }
 	if setup != nil {
 		setup(fs)
 	}
-	return fs, fs.Parse(args)
+	if fs.Parse(args) != nil {
+		return fs, errUsage
+	}
+	return fs, nil
 }
 
 // cmdAdd adds a Task for an Issue, or an ad hoc Task in a Repo, and the add
