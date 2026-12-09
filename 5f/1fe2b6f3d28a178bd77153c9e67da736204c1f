@@ -1,0 +1,25 @@
+internal/config/migrate.go
+  s_6f800cfffa8178::t_514780917492b8 660-661,663
+  s_6f800cfffa8178::t_0d4a60f8e335c8 815
+  s_6f800cfffa8178::t_398b1895bf8cef 415-416
+  s_6f800cfffa8178::t_f9ae60136297ff 668-676,688-689
+  s_6f800cfffa8178::t_d938d0ccc3b3ac 659
+internal/config/repoinit.go
+  s_6f800cfffa8178::t_e3f3df4e9e6f21 48-50,54
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "5f1fe2b6f3d28a178bd77153c9e67da736204c1f",
+  "prompts": {},
+  "sessions": {
+    "s_6f800cfffa8178": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b7cd6050-fc93-4016-a9bb-c404748eeceb",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
