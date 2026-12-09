@@ -19,21 +19,6 @@ import (
 	"github.com/gclunies/lineup/internal/scheduler"
 )
 
-func TestAgentTabsAreDistinct(t *testing.T) {
-	seen := map[string]bool{}
-	for _, tab := range agentTabs {
-		for _, k := range []string{tab.window, tab.view, tab.agent} {
-			if k == "" {
-				continue
-			}
-			if seen[k] {
-				t.Errorf("label %q is used twice", k)
-			}
-			seen[k] = true
-		}
-	}
-}
-
 func TestAgentArgvUnsetsAnEmptyConfigDir(t *testing.T) {
 	if got := strings.Join(agentArgv("", "/bin/claude", "lineup-plan"), " "); got != "env -u CLAUDE_CONFIG_DIR /bin/claude --name lineup-plan" {
 		t.Errorf("default profile: %s", got)
@@ -215,23 +200,6 @@ func TestTheOrchestratorSearchesForLinksBeforeItWritesAnIssue(t *testing.T) {
 	}
 }
 
-func TestHubHasOneTabAndItCarriesTheAgent(t *testing.T) {
-	var tabs, agents []string
-	for _, tab := range agentTabs {
-		tabs = append(tabs, tab.window)
-		if tab.agent != "" {
-			agents = append(agents, tab.window)
-		}
-	}
-	if !slices.Equal(tabs, []string{"my-lineup"}) || !slices.Equal(agents, []string{"my-lineup"}) {
-		t.Errorf("tabs %v with agents %v, want my-lineup with an agent", tabs, agents)
-	}
-	i := slices.IndexFunc(agentTabs, func(a agentTab) bool { return a.window == "my-lineup" })
-	if got := agentTabs[i]; got.agent != "LINEUP" || !slices.Equal(got.boardArgs, []string{"board"}) {
-		t.Errorf("the my-lineup tab runs %v over %q, want board over LINEUP", got.boardArgs, got.agent)
-	}
-}
-
 // permits reports whether an allow rule and a deny rule of a Claude Code
 // settings file match cmd.
 func permits(t *testing.T, settings, cmd string) (allow, deny bool) {
@@ -374,29 +342,25 @@ func TestOpenHubRenamesTheHubTab(t *testing.T) {
 	cases := []struct {
 		name    string
 		windows map[string]hubWindow
-		label   string
 		want    string // the ID of the window to rename, or ""
 	}{
-		{"a Hub with a lineup tab", map[string]hubWindow{"lineup": lineup}, "my-lineup", "w6"},
-		{"a Hub with a hub tab", map[string]hubWindow{"hub": hub, "plan": {ID: "w8"}}, "my-lineup", "w7"},
-		{"a Hub with both old tabs", map[string]hubWindow{"hub": hub, "lineup": lineup}, "my-lineup", "w6"},
-		{"a Hub with the tab", map[string]hubWindow{"lineup": lineup, "my-lineup": {ID: "w9"}}, "my-lineup", ""},
-		{"a new Hub", map[string]hubWindow{}, "my-lineup", ""},
+		{"a Hub with a lineup tab", map[string]hubWindow{"lineup": lineup}, "w6"},
+		{"a Hub with a hub tab", map[string]hubWindow{"hub": hub, "plan": {ID: "w8"}}, "w7"},
+		{"a Hub with both old tabs", map[string]hubWindow{"hub": hub, "lineup": lineup}, "w6"},
+		{"a Hub with the tab", map[string]hubWindow{"lineup": lineup, "my-lineup": {ID: "w9"}}, ""},
+		{"a new Hub", map[string]hubWindow{}, ""},
 	}
 	for _, c := range cases {
 		got := ""
-		if w, ok := renamed(c.windows, c.label); ok {
+		if w, ok := renamed(c.windows); ok {
 			got = w.ID
 		}
 		if got != c.want {
-			t.Errorf("%s: renamed %q = %q, want %q", c.name, c.label, got, c.want)
+			t.Errorf("%s: renamed = %q, want %q", c.name, got, c.want)
 		}
 	}
 	if !slices.Equal(retiredTabs, []string{"orchestrate", "plan", "review"}) {
 		t.Errorf("retired tabs = %v, want orchestrate, plan, review", retiredTabs)
-	}
-	if activeTab != "my-lineup" {
-		t.Errorf("a new Hub opens on %q, want my-lineup", activeTab)
 	}
 }
 
@@ -415,7 +379,7 @@ func TestOpenHubReopensATabThatRexRestoredAsShells(t *testing.T) {
 		{"Rex cannot read the panes", map[string]bool{"block:board": true}, errors.New("rex: cannot connect"), false},
 	} {
 		idle := func(b string) (bool, error) { return c.idle[b], c.err }
-		if got := restored(w, agentTabs[0], idle); got != c.want {
+		if got := restored(w, idle); got != c.want {
 			t.Errorf("%s: restored = %v, want %v", c.name, got, c.want)
 		}
 	}
@@ -441,8 +405,7 @@ esac`,
 	t.Setenv("LINEUP_CONFIG", filepath.Join(t.TempDir(), "config.toml"))
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
 
-	hub := agentTabs[0]
-	dir := filepath.Join(stateDir(), strings.ToLower(hub.agent))
+	dir := filepath.Join(stateDir(), "lineup")
 	os.MkdirAll(filepath.Join(dir, ".claude"), 0o700)
 	settings := filepath.Join(dir, ".claude", "settings.json")
 	os.WriteFile(settings, []byte(`{"hooks":{"UserPromptSubmit":[{"hooks":[{"command":"/tmp/lineup-s1 trackers"}]}]}}`), 0o600)
@@ -451,7 +414,7 @@ esac`,
 	if err := openHub(hubRepair); err != nil {
 		t.Fatal(err)
 	}
-	role, want, err := composeAgent(dir, hub.role, hub.settings)
+	role, want, err := composeAgent(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -585,9 +548,11 @@ func rexCalls(t *testing.T, log string) string {
 	return string(raw)
 }
 
-// reopened reports whether lineup closed the tab w2 and then opened it again.
+// reopened reports whether lineup closed the tab w2 and then opened the
+// my-lineup tab again, focused, with the Board in it.
 func reopened(calls string) bool {
-	closed, opened := strings.Index(calls, "window close -s my-lineup w2"), strings.Index(calls, "window new -s my-lineup my-lineup")
+	self, _ := os.Executable()
+	closed, opened := strings.Index(calls, "window close -s my-lineup w2"), strings.Index(calls, "window new -s my-lineup my-lineup --focus=true --json -- "+self+" board\n")
 	return closed >= 0 && opened > closed
 }
 
