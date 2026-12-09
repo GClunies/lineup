@@ -1,0 +1,22 @@
+docs/product-intent/tabs.md
+  s_4166a0a1f7b04c::t_6bdd20e093fa30 89,91
+  s_4166a0a1f7b04c::t_dfcd46c8b73c35 33,35
+docs/architecture-intent/worktrees.md
+  s_4166a0a1f7b04c::t_8ed79357790c8e 42,44,46-47
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "c181a6377164de719eab96dc462d2090309c8bc3",
+  "prompts": {},
+  "sessions": {
+    "s_4166a0a1f7b04c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1c3137f7-ae36-4cbf-b05b-d14123c6cb90",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
