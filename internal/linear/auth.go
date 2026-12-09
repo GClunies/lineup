@@ -183,8 +183,6 @@ func postToken(ctx context.Context, form url.Values) (*tokenResponse, error) {
 	return &tr, nil
 }
 
-// ── sign in: authorization code + PKCE through a loopback callback ────────────
-
 func randomToken(n int) string {
 	b := make([]byte, n)
 	if _, err := rand.Read(b); err != nil {
@@ -425,8 +423,7 @@ func logoutLocked(ctx context.Context, w Workspace, local bool) error {
 		return err
 	}
 	if err == nil && !local {
-		save := func(nt *tokens) error { return writeStore(acct, nt) }
-		if err := revokeLocked(ctx, t, save); err != nil {
+		if err := revokeLocked(ctx, acct, t); err != nil {
 			return fmt.Errorf("couldn't revoke access at Linear (%w). You're still signed in; try again, or `lineup logout --local` to only forget the tokens here", err)
 		}
 	}
@@ -436,17 +433,17 @@ func logoutLocked(ctx context.Context, w Workspace, local bool) error {
 	return forget()
 }
 
-// revokeLocked ends the grant: revoking the refresh token ends all of it,
-// authorized by an access token (refreshed first if due). Only a 2xx from
-// Linear counts as revoked. save stores a refreshed pair.
-func revokeLocked(ctx context.Context, t *tokens, save func(*tokens) error) error {
+// revokeLocked ends the grant of acct: revoking the refresh token ends all
+// of it, authorized by an access token (refreshed first if due). Only a 2xx
+// from Linear counts as revoked.
+func revokeLocked(ctx context.Context, acct string, t *tokens) error {
 	access := t.AccessToken
 	if !fresh(t) {
 		nt, err := refreshGrant(ctx, t)
 		if err == nil {
 			// Stored as soon as it is spent: if the revoke then fails, the
 			// sign-in still works and Logout can be retried.
-			err = save(nt)
+			err = writeStore(acct, nt)
 		}
 		if errors.Is(err, ErrSignedOut) {
 			// invalid_grant does not prove the grant is over: the token may

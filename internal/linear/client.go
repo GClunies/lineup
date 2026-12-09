@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"slices"
 	"sort"
@@ -40,41 +41,20 @@ type gqlError struct {
 	} `json:"extensions"`
 }
 
-func isAuthError(status int, errs []gqlError) bool {
-	if status == http.StatusUnauthorized {
-		return true
-	}
-	for _, e := range errs {
-		if e.Extensions.Code == "AUTHENTICATION_ERROR" {
-			return true
-		}
-	}
-	return false
-}
-
 // query runs one GraphQL operation. A rejected token is refreshed once and the
 // request retried. A second rejection means the grant is gone.
 func (c *Client) query(ctx context.Context, q string, vars map[string]any, out any) error {
-	for attempt := 0; attempt < 2; attempt++ {
+	for attempt := range 2 {
 		token, err := accessToken(ctx, account(c.ws.ID), attempt > 0)
 		if err != nil {
 			return err
 		}
-		status, errs, data, err := c.post(ctx, token, q, vars)
+		data, err := post(ctx, token, q, vars)
+		if errors.Is(err, ErrSignedOut) && attempt == 0 {
+			continue
+		}
 		if err != nil {
 			return err
-		}
-		if isAuthError(status, errs) {
-			if attempt == 0 {
-				continue
-			}
-			return ErrSignedOut
-		}
-		if len(errs) > 0 {
-			return fmt.Errorf("Linear: %s", termsafe.Clean(errs[0].Message, false))
-		}
-		if status != http.StatusOK {
-			return fmt.Errorf("Linear: HTTP %d", status)
 		}
 		if err := json.Unmarshal(data, out); err != nil {
 			return err
@@ -85,20 +65,23 @@ func (c *Client) query(ctx context.Context, q string, vars map[string]any, out a
 	return ErrSignedOut
 }
 
-func (c *Client) post(ctx context.Context, token, q string, vars map[string]any) (int, []gqlError, json.RawMessage, error) {
+// post sends one GraphQL operation with the access token and returns the
+// data of the reply. A rejected token is ErrSignedOut, and a GraphQL error
+// or a status other than 200 is an error.
+func post(ctx context.Context, token, q string, vars map[string]any) (json.RawMessage, error) {
 	body, err := json.Marshal(map[string]any{"query": q, "variables": vars})
 	if err != nil {
-		return 0, nil, nil, err
+		return nil, err
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, graphqlURL, bytes.NewReader(body))
 	if err != nil {
-		return 0, nil, nil, err
+		return nil, err
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Authorization", "Bearer "+token)
 	res, err := httpClient.Do(req)
 	if err != nil {
-		return 0, nil, nil, err
+		return nil, err
 	}
 	defer res.Body.Close()
 	raw, _ := io.ReadAll(io.LimitReader(res.Body, 8<<20))
@@ -107,26 +90,28 @@ func (c *Client) post(ctx context.Context, token, q string, vars map[string]any)
 		Errors []gqlError      `json:"errors"`
 	}
 	if err := json.Unmarshal(raw, &reply); err != nil && res.StatusCode == http.StatusOK {
-		return 0, nil, nil, fmt.Errorf("Linear: bad response: %w", err)
+		return nil, fmt.Errorf("Linear: bad response: %w", err)
 	}
-	return res.StatusCode, reply.Errors, reply.Data, nil
+	switch {
+	case res.StatusCode == http.StatusUnauthorized ||
+		slices.ContainsFunc(reply.Errors, func(e gqlError) bool { return e.Extensions.Code == "AUTHENTICATION_ERROR" }):
+		return nil, ErrSignedOut
+	case len(reply.Errors) > 0:
+		return nil, fmt.Errorf("Linear: %s", termsafe.Clean(reply.Errors[0].Message, false))
+	case res.StatusCode != http.StatusOK:
+		return nil, fmt.Errorf("Linear: HTTP %d", res.StatusCode)
+	}
+	return reply.Data, nil
 }
 
 // whoami asks Linear which workspace a token belongs to. A var for tests.
 var whoami = func(ctx context.Context, accessToken string) (Workspace, error) {
+	data, err := post(ctx, accessToken, `query { organization { id name urlKey } }`, nil)
+	if err != nil {
+		return Workspace{}, err
+	}
 	var reply struct {
 		Organization Workspace `json:"organization"`
-	}
-	status, errs, data, err := (&Client{}).post(ctx, accessToken, `query { organization { id name urlKey } }`, nil)
-	switch {
-	case err != nil:
-		return Workspace{}, err
-	case isAuthError(status, errs):
-		return Workspace{}, ErrSignedOut
-	case len(errs) > 0:
-		return Workspace{}, fmt.Errorf("Linear: %s", termsafe.Clean(errs[0].Message, false))
-	case status != http.StatusOK:
-		return Workspace{}, fmt.Errorf("Linear: HTTP %d", status)
 	}
 	if err := json.Unmarshal(data, &reply); err != nil {
 		return Workspace{}, err
@@ -137,8 +122,6 @@ var whoami = func(ctx context.Context, accessToken string) (Workspace, error) {
 	}
 	return reply.Organization, nil
 }
-
-// ── model ─────────────────────────────────────────────────────────────────────
 
 type State struct {
 	ID       string  `json:"id"`
@@ -276,8 +259,6 @@ fragment IssueFields on Issue {
 
 var openIssues = map[string]any{"state": map[string]any{"type": map[string]any{"nin": []string{"completed", "canceled"}}}}
 
-// ── paging ────────────────────────────────────────────────────────────────────
-
 // maxItems bounds any one list. Past it the list comes with ErrTruncated:
 // a missing Issue in a task browser is worse than a visible limit.
 const maxItems = 1000
@@ -306,9 +287,7 @@ func fetchAll[T, R any](ctx context.Context, c *Client, q string, vars map[strin
 	seen := map[string]bool{}
 	for {
 		v := map[string]any{"after": after}
-		for k, x := range vars {
-			v[k] = x
-		}
+		maps.Copy(v, vars)
 		var res R
 		if err := c.query(ctx, q, v, &res); err != nil {
 			return nil, err
@@ -329,8 +308,6 @@ func fetchAll[T, R any](ctx context.Context, c *Client, q string, vars map[strin
 		after = page.PageInfo.EndCursor
 	}
 }
-
-// ── reads ─────────────────────────────────────────────────────────────────────
 
 // MyIssues lists the open Issues assigned to the user, in Linear's order.
 func (c *Client) MyIssues(ctx context.Context) ([]Issue, error) {
@@ -490,8 +467,6 @@ func (c *Client) ViewerID(ctx context.Context) (string, error) {
 	c.viewer = me.Viewer.ID
 	return c.viewer, nil
 }
-
-// ── writes ────────────────────────────────────────────────────────────────────
 
 // AssignToMe makes the signed-in user the Issue's assignee.
 func (c *Client) AssignToMe(ctx context.Context, issueID string) error {
