@@ -102,6 +102,8 @@ type row struct {
 	parent int // the index of the row of the parent group, or -1
 }
 
+// Model is the Bubble Tea model of the panel. New builds it, and Run shows
+// it until the user quits.
 type Model struct {
 	opts Options
 	file *config.File
@@ -156,6 +158,7 @@ func New(opts Options) Model {
 	return m
 }
 
+// Init starts no command: New reads the settings before the first view.
 func (m Model) Init() tea.Cmd { return nil }
 
 // readOnly reports whether the file does not load, so the panel edits nothing.
@@ -265,6 +268,8 @@ func (m Model) say(text string, bad bool) Model {
 	return m
 }
 
+// Update handles a key, a paste, a resize of the terminal, or the end of a
+// restart. ctrl+q quits in every mode.
 func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
