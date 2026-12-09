@@ -28,43 +28,19 @@ import (
 
 // These adapters turn the internal packages into the Scheduler's ports.
 
-type rexPort struct{ c *rex.Client }
-
-func (p rexPort) EnsureSession(ctx context.Context, label string) (string, error) {
-	return p.c.EnsureSession(ctx, label)
-}
-
-func (p rexPort) RenameSession(ctx context.Context, session, label string) error {
-	return p.c.RenameSession(ctx, session, label)
-}
+type rexPort struct{ *rex.Client }
 
 func (p rexPort) NewWindow(ctx context.Context, session, label, cwd string, env map[string]string, argv []string, keep bool) (scheduler.Window, error) {
-	w, err := p.c.NewWindow(ctx, session, label, cwd, env, argv, keep)
+	w, err := p.Client.NewWindow(ctx, session, label, cwd, env, argv, keep)
 	return scheduler.Window(w), err
 }
 
-func (p rexPort) Split(ctx context.Context, session, block, cwd string, argv []string) (string, error) {
-	return p.c.Split(ctx, session, block, cwd, argv)
-}
-
-func (p rexPort) NewBlock(ctx context.Context, session, block, cwd string, env map[string]string, argv []string) (string, error) {
-	return p.c.NewBlock(ctx, session, block, cwd, env, argv)
-}
-
-func (p rexPort) CloseBlock(ctx context.Context, session, block string) error {
-	return p.c.CloseBlock(ctx, session, block)
-}
-
-func (p rexPort) CloseWindow(ctx context.Context, session, window string) error {
-	return p.c.CloseWindow(ctx, session, window)
-}
-
 func (p rexPort) Tabs(ctx context.Context, session string) ([]scheduler.Tab, error) {
-	v, err := p.c.View(ctx, session)
+	v, err := p.View(ctx, session)
+	if rex.IsNotFound(err) {
+		return nil, nil
+	}
 	if err != nil {
-		if rex.IsNotFound(err) {
-			return nil, nil
-		}
 		return nil, err
 	}
 	var out []scheduler.Tab
@@ -74,40 +50,16 @@ func (p rexPort) Tabs(ctx context.Context, session string) ([]scheduler.Tab, err
 	return out, nil
 }
 
-func (p rexPort) RenameWindow(ctx context.Context, session, window, label string) error {
-	return p.c.RenameWindow(ctx, session, window, label)
-}
-
-func (p rexPort) MoveWindow(ctx context.Context, session, window, after string) error {
-	return p.c.MoveWindow(ctx, session, window, after)
-}
-
-func (p rexPort) MoveWindowTo(ctx context.Context, session, window, to string) error {
-	return p.c.MoveWindowTo(ctx, session, window, to)
-}
-
-func (p rexPort) DestroySession(ctx context.Context, session string) error {
-	return p.c.DestroySession(ctx, session)
-}
-
-func (p rexPort) IdleShell(ctx context.Context, session, block string) (bool, error) {
-	return p.c.IdleShell(ctx, session, block)
-}
-
-func (p rexPort) LastExit(ctx context.Context, session, block string) (int, bool, error) {
-	return p.c.LastExit(ctx, session, block)
-}
-
 func (p rexPort) Blocks(ctx context.Context, session string) (map[string]bool, error) {
 	live := map[string]bool{}
 	if session == "" {
 		return live, nil
 	}
-	v, err := p.c.View(ctx, session)
+	v, err := p.View(ctx, session)
+	if rex.IsNotFound(err) {
+		return live, nil
+	}
 	if err != nil {
-		if rex.IsNotFound(err) {
-			return live, nil
-		}
 		return nil, err
 	}
 	for _, w := range v.Windows {
@@ -122,11 +74,11 @@ func (p rexPort) Blocks(ctx context.Context, session string) (map[string]bool, e
 // Rex cannot read, for example one that closed since, keeps its label and has
 // no program.
 func (p rexPort) Panes(ctx context.Context, session, window string) ([]scheduler.Pane, error) {
-	v, err := p.c.View(ctx, session)
+	v, err := p.View(ctx, session)
+	if rex.IsNotFound(err) {
+		return nil, nil
+	}
 	if err != nil {
-		if rex.IsNotFound(err) {
-			return nil, nil
-		}
 		return nil, err
 	}
 	var out []scheduler.Pane
@@ -135,19 +87,15 @@ func (p rexPort) Panes(ctx context.Context, session, window string) ([]scheduler
 			continue
 		}
 		for i, b := range w.BlockIDs {
-			fg, _ := p.c.Foreground(ctx, session, b)
+			fg, _ := p.Foreground(ctx, session, b)
 			out = append(out, scheduler.Pane{BlockID: b, Label: w.Labels[i], Program: fg.Name, Args: procArgs(fg.PID)})
 		}
 	}
 	return out, nil
 }
 
-func (p rexPort) WindowOf(ctx context.Context, block string) (string, error) {
-	return p.c.WindowOf(ctx, block)
-}
-
 func (p rexPort) ProgramStatus(ctx context.Context, session, block string) (scheduler.Status, error) {
-	rs, err := p.c.ProgramStatus(ctx, session, block)
+	rs, err := p.Client.ProgramStatus(ctx, session, block)
 	if err != nil {
 		return scheduler.Status{}, err
 	}
@@ -160,18 +108,14 @@ func (p rexPort) ProgramStatus(ctx context.Context, session, block string) (sche
 }
 
 func (p rexPort) Type(ctx context.Context, session, block, text string) error {
-	return p.c.Type(ctx, session, block, claude.Input(text)...)
+	return p.Client.Type(ctx, session, block, claude.Input(text)...)
 }
 
 func (p rexPort) Focus(ctx context.Context, session, window, block string) error {
-	if err := p.c.Focus(ctx, session, block); err != nil {
+	if err := p.Client.Focus(ctx, session, block); err != nil {
 		return err
 	}
-	return p.c.Show(ctx, session, window)
-}
-
-func (p rexPort) Capture(ctx context.Context, session, block string) (string, error) {
-	return p.c.Capture(ctx, session, block)
+	return p.Show(ctx, session, window)
 }
 
 // rexEvents follows the Rex event stream and reconnects when it drops.
