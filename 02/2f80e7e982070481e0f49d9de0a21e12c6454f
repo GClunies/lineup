@@ -1,0 +1,26 @@
+cmd/lineup/repo.go
+  s_6f800cfffa8178::t_b537420b51fc1f 227
+  s_6f800cfffa8178::t_6a727156279854 236
+cmd/lineup/stats.go
+  s_6f800cfffa8178::t_65d1d0d430c497 24
+cmd/lineup/config.go
+  s_6f800cfffa8178::t_4934bf16c0f08c 68
+cmd/lineup/log.go
+  s_6f800cfffa8178::t_a11257680669d0 22
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "022f80e7e982070481e0f49d9de0a21e12c6454f",
+  "prompts": {},
+  "sessions": {
+    "s_6f800cfffa8178": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b7cd6050-fc93-4016-a9bb-c404748eeceb",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
