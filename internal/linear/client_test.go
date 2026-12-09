@@ -139,6 +139,9 @@ func TestBlockersAreTheOpenBlocksRelations(t *testing.T) {
 	if got := strings.Join(BlockedBy(is[0]), " "); got != "X-1 X-5" {
 		t.Fatalf("blocked by %q", got)
 	}
+	if got := BlockedBy(Issue{}); len(got) != 0 {
+		t.Fatalf("an Issue with no blockers is blocked by %v", got)
+	}
 }
 
 // Unblocked needs one or more "blocks" relations, each done or canceled.
