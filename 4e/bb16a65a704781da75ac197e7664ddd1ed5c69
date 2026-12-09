@@ -1,0 +1,22 @@
+internal/scheduler/scheduler.go
+  s_6f800cfffa8178::t_d75aa726c72568 1225
+  s_6f800cfffa8178::t_04208df22526db 1230
+  s_6f800cfffa8178::t_03e84e59f9d6cc 12
+  s_6f800cfffa8178::t_8eae3d78ba2227 967
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "4ebb16a65a704781da75ac197e7664ddd1ed5c69",
+  "prompts": {},
+  "sessions": {
+    "s_6f800cfffa8178": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b7cd6050-fc93-4016-a9bb-c404748eeceb",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
