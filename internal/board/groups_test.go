@@ -431,3 +431,34 @@ func TestTheHelpListsD(t *testing.T) {
 		t.Fatalf("help lacks d:\n%s", out)
 	}
 }
+
+// In the Task view, the Task rows of Working and of Waiting show the Lead
+// first, then the order of their Stages in the lifecycle, and a Stage that
+// does not parse last (PROD-BOARD-046).
+func TestTheTaskRowsOfWorkingAndWaitingShowInTheOrderOfTheLifecycle(t *testing.T) {
+	task := func(id string, st lifecycle.Stage) scheduler.TaskView {
+		return tv(id, st, "data", "Title of "+id, "", time.Hour)
+	}
+	unknown := task("ENG-18", lifecycle.InReview)
+	unknown.StageKey = "new_stage"
+	qa := task("QA-ENG-16", lifecycle.QAWaiting)
+	qa.Kind = lifecycle.KindQA
+	// Each group lists its rows here against the order of the lifecycle.
+	m := newModel(&fakeClient{}, scheduler.BoardView{Thresholds: builds(0, 5), Tasks: []scheduler.TaskView{
+		qa, unknown, task("ENG-11", lifecycle.Responding), task("ENG-15", lifecycle.InReview),
+		task("ENG-12", lifecycle.CIDebug), task("ENG-14", lifecycle.CIRunning), task("ENG-13", lifecycle.Working), lead(lifecycle.Shaping),
+	}})
+	m.width, m.height = 120, 40
+	m.layout()
+	for _, c := range []struct {
+		group string
+		want  []string
+	}{
+		{"Working", []string{"LEAD-1", "ENG-13", "ENG-12", "ENG-11"}},
+		{"Waiting", []string{"ENG-14", "ENG-15", "QA-ENG-16", "ENG-18"}},
+	} {
+		if got := rowsOf(m, c.group); !slices.Equal(got, c.want) {
+			t.Errorf("%s holds %v, want %v:\n%s", c.group, got, c.want, screen(m))
+		}
+	}
+}
