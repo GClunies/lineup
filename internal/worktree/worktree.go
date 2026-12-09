@@ -135,20 +135,27 @@ func Changed(ctx context.Context, dir string) ([]string, error) {
 	return slices.Compact(files), nil
 }
 
-// Remove deletes the worktree at path, whatever branch it holds now, or else
-// the worktree of the branch. With neither, it does nothing. A worktree with
-// uncommitted changes stays, and the error wraps ErrUncommitted. git reads
-// the changes, because wt's message is for people. wt prunes a worktree whose
-// folder is gone.
-func Remove(ctx context.Context, bin, repo, branch, path string) error {
+// find is the Repo's worktree at path, whatever branch it holds now, or else
+// the worktree of the branch, or "" with neither (ARCH-TREE-006).
+func find(ctx context.Context, bin, repo, branch, path string) (string, error) {
 	wts, err := worktrees(ctx, bin, repo)
 	if err != nil {
-		return err
+		return "", err
 	}
-	if _, ok := wts[path]; !ok {
-		if path = pathOf(wts, branch); path == "" {
-			return nil
-		}
+	if _, ok := wts[path]; ok {
+		return path, nil
+	}
+	return pathOf(wts, branch), nil
+}
+
+// Remove deletes the worktree that find gives. With none, it does nothing. A
+// worktree with uncommitted changes stays, and the error wraps
+// ErrUncommitted. git reads the changes, because wt's message is for people.
+// wt prunes a worktree whose folder is gone.
+func Remove(ctx context.Context, bin, repo, branch, path string) error {
+	path, err := find(ctx, bin, repo, branch, path)
+	if err != nil || path == "" {
+		return err
 	}
 	if _, err := os.Stat(path); err == nil {
 		changes, err := git(ctx, path, "status", "--porcelain")
