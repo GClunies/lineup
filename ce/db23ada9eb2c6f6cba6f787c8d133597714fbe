@@ -1,0 +1,21 @@
+internal/config/config_test.go
+  s_6f800cfffa8178::t_192a91c5029f61 182-183
+internal/config/edit_test.go
+  s_6f800cfffa8178::t_5110b1235c5bd9 4,160,231-232,260,277,288,299,313,331,363,365,367,369,371,373,398,413,509
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "cedb23ada9eb2c6f6cba6f787c8d133597714fbe",
+  "prompts": {},
+  "sessions": {
+    "s_6f800cfffa8178": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b7cd6050-fc93-4016-a9bb-c404748eeceb",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
