@@ -1,0 +1,24 @@
+internal/harness/claude/claude_test.go
+  s_6f800cfffa8178::t_a0831716f8e45b 416
+internal/harness/claude/claude.go
+  s_6f800cfffa8178::t_8e677862bddd9b 589
+  s_6f800cfffa8178::t_f3a3723d1952bb 99-103,105
+  s_6f800cfffa8178::t_30b125f48ed7d0 494-497
+  s_6f800cfffa8178::t_5f491ed14569b6 658
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "9e494d41f44406df13ccdd9690efa2d3ae5fd159",
+  "prompts": {},
+  "sessions": {
+    "s_6f800cfffa8178": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b7cd6050-fc93-4016-a9bb-c404748eeceb",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
