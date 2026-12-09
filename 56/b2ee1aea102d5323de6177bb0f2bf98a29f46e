@@ -1,0 +1,21 @@
+cmd/lineup/login_test.go
+  s_6f800cfffa8178::t_b62ed44bf57484 25-26
+cmd/lineup/hub_test.go
+  s_6f800cfffa8178::t_c349b6b565c974 75,81,98,377,411-414,418,422,441-446,451-452,470-486,534,666-668,727,733-734,759,761-762
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "56b2ee1aea102d5323de6177bb0f2bf98a29f46e",
+  "prompts": {},
+  "sessions": {
+    "s_6f800cfffa8178": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b7cd6050-fc93-4016-a9bb-c404748eeceb",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
