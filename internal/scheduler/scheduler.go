@@ -281,7 +281,6 @@ func (s *Scheduler) transition(r *Record, ev store.Event, effects []lifecycle.Ef
 	moved := ev.From != ev.To
 	if moved {
 		r.StageSince = ev.At
-
 		if r.Stage == lifecycle.Done {
 			s.markMerged(r)
 		}
@@ -410,7 +409,7 @@ func (s *Scheduler) update(id string, f func(r *Record)) {
 }
 
 // fail flags the Task with an error from an Effect or a check.
-func (s *Scheduler) fail(id string, what string, err error) {
+func (s *Scheduler) fail(id, what string, err error) {
 	s.d.Log.Error(what, "task", id, "err", err)
 	s.call(func() {
 		if r, ok := s.recs[id]; ok {
@@ -852,8 +851,8 @@ func (s *Scheduler) idleShell(ctx context.Context, r *Record) bool {
 
 func (s *Scheduler) keepOrphan(ev RexEvent) {
 	cutoff := s.now().Add(-time.Minute)
-	for b, os := range s.orphans {
-		if os[len(os)-1].at.Before(cutoff) {
+	for b, evs := range s.orphans {
+		if evs[len(evs)-1].at.Before(cutoff) {
 			delete(s.orphans, b)
 		}
 	}
