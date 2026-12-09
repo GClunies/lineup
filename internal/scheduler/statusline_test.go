@@ -1,8 +1,6 @@
 package scheduler
 
 import (
-	"context"
-	"errors"
 	"net"
 	"os"
 	"path/filepath"
@@ -11,30 +9,6 @@ import (
 
 	"github.com/gclunies/lineup/internal/lifecycle"
 )
-
-// serveSocket serves the Scheduler on a Unix socket and returns a Client once
-// the Scheduler answers.
-func serveSocket(t *testing.T, h *harness) Client {
-	t.Helper()
-	dir, err := os.MkdirTemp("", "lineup")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { os.RemoveAll(dir) })
-	path := filepath.Join(dir, "s.sock")
-	ctx, cancel := context.WithCancel(context.Background())
-	t.Cleanup(cancel)
-	go h.s.Serve(ctx, path)
-	c := Client{Path: path}
-	for range 200 {
-		if err = c.Do(Request{Op: "statusline"}, nil); !errors.Is(err, ErrNotRunning) {
-			return c
-		}
-		time.Sleep(5 * time.Millisecond)
-	}
-	t.Fatalf("the Scheduler did not answer on %s: %v", path, err)
-	return c
-}
 
 func statusline(t *testing.T, c Client, block, dir string) string {
 	t.Helper()
@@ -69,7 +43,7 @@ func seedWorkers(h *harness) {
 func TestTheStatuslineNamesTheTaskStageAndProjectOfTheWorker(t *testing.T) {
 	h := newHarness(t, filepath.Join(t.TempDir(), "state.db"), nil)
 	seedWorkers(h)
-	c := serveSocket(t, h)
+	c := h.serve()
 	for _, tc := range []struct {
 		name, block, dir, want string
 	}{
@@ -94,7 +68,7 @@ func TestTheStatuslineNamesTheTaskStageAndProjectOfTheWorker(t *testing.T) {
 func TestAStatuslineRoundTripStaysUnderTheFiftyMillisecondBudget(t *testing.T) {
 	h := newHarness(t, filepath.Join(t.TempDir(), "state.db"), nil)
 	seedWorkers(h)
-	c := serveSocket(t, h)
+	c := h.serve()
 	start := time.Now()
 	line := statusline(t, c, "block:590", "/wt/data.eng-590")
 	took := time.Since(start)

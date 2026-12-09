@@ -44,18 +44,7 @@ func TestAnAdHocTaskOfAPrefixedRepoTakesThePrefix(t *testing.T) {
 	if d, _ := h.s.show(context.Background(), "hod-3"); d.Branch != "hod-3-block-linear-writes" {
 		t.Errorf("branch = %q, want hod-3-block-linear-writes", d.Branch)
 	}
-	sessions := map[string]string{}
-	eventually(t, "the setup tab", func() bool {
-		h.rex.mu.Lock()
-		defer h.rex.mu.Unlock()
-		for _, tb := range h.rex.tabs {
-			sessions[tb.label] = tb.SessionID
-		}
-		return len(sessions) == 1
-	})
-	if s, ok := sessions["HOD-3 block linear writes"]; !ok || s != "session:acme/hod" {
-		t.Errorf("tabs = %v, want the tab HOD-3 block linear writes in session:acme/hod", sessions)
-	}
+	h.waitLabels("acme/hod", "HOD-3 block linear writes")
 }
 
 // seedIDs stores a Done, archived Task for each ID.

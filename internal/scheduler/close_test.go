@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"net"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -127,30 +126,17 @@ func TestACloseWithNoIDAsksForTheIDUnlessOneTaskMatches(t *testing.T) {
 func TestACloseWithNoIDFinishesAfterItsCallerHangsUp(t *testing.T) {
 	h := newHarness(t, filepath.Join(t.TempDir(), "state.db"), nil)
 	worker := h.working()
-	dir, err := os.MkdirTemp("", "lineup")
+	conn, err := net.Dial("unix", h.serve().Path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { os.RemoveAll(dir) })
-	ctx, cancel := context.WithCancel(context.Background())
-	t.Cleanup(cancel)
-	path := filepath.Join(dir, "s.sock")
-	go h.s.Serve(ctx, path)
-	var conn net.Conn
-	eventually(t, "the socket", func() bool { conn, err = net.Dial("unix", path); return err == nil })
-	h.rex.mu.Lock()
-	h.rex.asked = true
-	h.rex.mu.Unlock()
+	h.rex.userAsked()
 	if err := json.NewEncoder(conn).Encode(Request{Op: "close", Block: worker.BlockID}); err != nil {
 		t.Fatal(err)
 	}
 	conn.Close()
 
-	eventually(t, "the tab closed", func() bool {
-		h.rex.mu.Lock()
-		defer h.rex.mu.Unlock()
-		return slices.Contains(h.rex.calls, "close "+worker.WindowID)
-	})
+	eventually(t, "the tab closed", func() bool { return h.rex.closedWindow(worker.WindowID) })
 	eventually(t, "the worktree removed", func() bool {
 		return slices.Equal(h.worktreesRemoved(), []string{filepath.Join(h.wt.root, "eng-1-billing")})
 	})

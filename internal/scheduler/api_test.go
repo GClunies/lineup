@@ -4,12 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/gclunies/lineup/internal/lifecycle"
 )
@@ -209,22 +207,8 @@ func (c askConfig) PickedRepo(_ context.Context, is Issue, repo string) error {
 func TestAnAddThatMustAskSendsTheReposOverTheSocket(t *testing.T) {
 	var picked []string
 	h := newHarness(t, filepath.Join(t.TempDir(), "state.db"), nil, func(d *Deps) { d.Config = askConfig{picked: &picked} })
-	dir, err := os.MkdirTemp("", "lineup")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { os.RemoveAll(dir) })
-	ctx, cancel := context.WithCancel(context.Background())
-	t.Cleanup(cancel)
-	path := filepath.Join(dir, "s.sock")
-	go h.s.Serve(ctx, path)
-	c := Client{Path: path}
-	for range 200 {
-		if err = c.Do(Request{Op: "add", Issue: "ENG-1"}, nil); err == nil || !strings.Contains(err.Error(), "not running") {
-			break
-		}
-		time.Sleep(5 * time.Millisecond)
-	}
+	c := h.serve()
+	err := c.Do(Request{Op: "add", Issue: "ENG-1"}, nil)
 	var ask *RepoAsk
 	if !errors.As(err, &ask) || ask.Issue != "ENG-1" || !slices.Equal(ask.Repos, []string{"acme/api", "acme/data"}) {
 		t.Fatalf("add: err %#v, want a RepoAsk for ENG-1", err)
@@ -249,22 +233,8 @@ func TestAnAddThatMustAskSendsTheReposOverTheSocket(t *testing.T) {
 func TestAnAddAtTheThresholdSendsTheCountOverTheSocket(t *testing.T) {
 	h := newHarness(t, filepath.Join(t.TempDir(), "state.db"), nil, func(d *Deps) { d.Thresholds[lifecycle.ThresholdBuild] = 1 })
 	h.do(Request{Op: "add", Issue: "ENG-1"})
-	dir, err := os.MkdirTemp("", "lineup")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { os.RemoveAll(dir) })
-	ctx, cancel := context.WithCancel(context.Background())
-	t.Cleanup(cancel)
-	path := filepath.Join(dir, "s.sock")
-	go h.s.Serve(ctx, path)
-	c := Client{Path: path}
-	for range 200 {
-		if err = c.Do(Request{Op: "add", Repo: "web", Text: "Fix map tooltip"}, nil); !errors.Is(err, ErrNotRunning) {
-			break
-		}
-		time.Sleep(5 * time.Millisecond)
-	}
+	c := h.serve()
+	err := c.Do(Request{Op: "add", Repo: "web", Text: "Fix map tooltip"}, nil)
 	var over *lifecycle.OverThresholdError
 	if !errors.As(err, &over) || *over != (lifecycle.OverThresholdError{Kind: lifecycle.ThresholdBuild, Count: 1, Threshold: 1}) {
 		t.Fatalf("add: err %#v, want build 1/1 over the threshold", err)

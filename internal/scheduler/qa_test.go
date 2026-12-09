@@ -265,9 +265,7 @@ func TestAPassWritesQAPassedAndClosesTheTabOnceTheWorkerIsIdle(t *testing.T) {
 	h, _ := newQA(t, qaConfig{})
 	qa := h.checking()
 	// The QA end closes the tab itself.
-	h.rex.mu.Lock()
-	h.rex.asked = true
-	h.rex.mu.Unlock()
+	h.rex.userAsked()
 	h.status(qa.BlockID, "working")
 	h.waitWorkerState("QA-ENG-1", "working")
 	if err := h.qa("pass", "", "the rows load"); err != nil {
@@ -481,9 +479,7 @@ func (h *harness) failed() tab {
 func TestQAAcceptPassesAFailedCheck(t *testing.T) {
 	h, _ := newQA(t, qaConfig{})
 	h.failed()
-	h.rex.mu.Lock()
-	h.rex.asked = true
-	h.rex.mu.Unlock()
+	h.rex.userAsked()
 	h.do(Request{Op: "qa-accept", Task: "QA-ENG-1"})
 	h.waitStage("QA-ENG-1", lifecycle.Done)
 	eventually(t, "qa_passed", func() bool { return slices.Contains(h.statuses(), "qa_passed") })
@@ -514,9 +510,7 @@ func TestQARecheckChecksAtOnceWithANewDeadline(t *testing.T) {
 func TestQAFixFilesTheFixIssue(t *testing.T) {
 	h, _ := newQA(t, qaConfig{})
 	h.failed()
-	h.rex.mu.Lock()
-	h.rex.asked = true
-	h.rex.mu.Unlock()
+	h.rex.userAsked()
 	if id := h.do(Request{Op: "qa-fix", Task: "QA-ENG-1"}); id != "ENG-99" {
 		t.Fatalf("qa-fix gave %v, want ENG-99", id)
 	}
@@ -550,9 +544,7 @@ func TestQAFixFilesTheFixIssue(t *testing.T) {
 func TestASecondQAFixDuringTheFirstIsRefused(t *testing.T) {
 	h, _ := newQA(t, qaConfig{})
 	h.failed()
-	h.rex.mu.Lock()
-	h.rex.asked = true
-	h.rex.mu.Unlock()
+	h.rex.userAsked()
 	gate := make(chan struct{})
 	h.tr.mu.Lock()
 	h.tr.gate = gate
