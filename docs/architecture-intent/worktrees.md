@@ -39,19 +39,9 @@ When setup ends, lineup records the path of the build Task's worktree. Each remo
 
 Because: a Worker or the user can switch the worktree to another branch, and a lookup by branch then misses the worktree and leaves it on disk.
 
-## ARCH-TREE-007: A save is a commit on a temporary index under a ref of lineup's own
+## ARCH-TREE-007: At the end of the keep period, lineup commits the changes and forces the removal
 
-At the end of a keep period, lineup reads HEAD into a temporary index, adds every file that git does not ignore, and writes a commit on HEAD with `git commit-tree`. A new ref under `refs/lineup/saved/` points at the commit, and a name that exists gets a number. lineup saves only when the worktree has uncommitted changes or a commit that no branch and no remote holds. Then it removes the worktree with `wt remove --force` or `git worktree remove --force`.
+When the keep period ends and `git status --porcelain` is not empty, lineup runs `git add -A` and `git commit --no-verify` in the worktree. A detached review or QA worktree with changes or a commit on no remote first gets `git switch -c lineup/<task>`. Then lineup removes a build worktree with `wt remove --force`, with `--no-delete-branch` after a commit, and a review or QA worktree with `git worktree remove --force`.
 
-Because: the save must not change the worktree or any state that other worktrees share.
-Not: `git stash`, because every worktree of the Repo shares one stash stack, and its reflog expires.
-
-## ARCH-TREE-008: The Scheduler decides which worktree no Task owns
-
-lineup's worktree folders are the parent folders of each Task's recorded worktree and of each linked worktree of a Repo of a Task. A folder entry counts only when it is a linked worktree, so a main checkout never counts. A Task owns a worktree when it records the path, or when it is a build Task before Done with the worktree's branch in the same Repo. The Scheduler answers `lineup worktrees` and runs its removals under the lock of each Repo.
-
-## ARCH-TREE-009: The Scheduler measures the worktrees in the background
-
-The Scheduler measures the size on disk of each Task's worktree in one background loop, at its start and then every 10 minutes, one worktree at a time. A size is the allocated blocks of each file, and a hard-linked file counts once. The Scheduler keeps the sizes in memory, and no poll and no request waits for a measure.
-
-Because: a walk of 14 GB of worktrees takes about 20 s.
+Because: a hook of the Repo can refuse the commit, and a Done Task must leave no worktree.
+Not: a stash or an archive of the files.
