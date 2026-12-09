@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -23,11 +24,9 @@ import (
 const prURL7 = "https://github.com/acme/data/pull/7"
 
 func openPR(number int, head string) ReviewSnapshot {
-	return ReviewSnapshot{Repo: "acme/data", Number: number, URL: "https://github.com/acme/data/pull/" + itoa(number),
+	return ReviewSnapshot{Repo: "acme/data", Number: number, URL: "https://github.com/acme/data/pull/" + strconv.Itoa(number),
 		Title: "Fix the tooltip", State: "OPEN", Head: head, Base: "main"}
 }
-
-func itoa(n int) string { b, _ := json.Marshal(n); return string(b) }
 
 func (h *harness) review(url string) ReviewResult {
 	h.t.Helper()
@@ -41,7 +40,7 @@ func (h *harness) status(block, state string) {
 // writeFindings leaves the file that pr-review writes at its Step 4.
 func (h *harness) writeFindings(number int, head string) {
 	h.t.Helper()
-	dir := filepath.Join(h.stateHome, "pr-review", "acme-data-"+itoa(number))
+	dir := filepath.Join(h.stateHome, "pr-review", "acme-data-"+strconv.Itoa(number))
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		h.t.Fatal(err)
 	}
@@ -763,7 +762,7 @@ var sidePR7 = []string{"env", "REX_SESSION=session:reviews", "sh", "-c", `for a 
 func (h *harness) waitSplit(n int) split {
 	h.t.Helper()
 	var ss []split
-	eventually(h.t, itoa(n)+" side panes", func() bool { ss = h.rex.allSplits(); return len(ss) == n })
+	eventually(h.t, strconv.Itoa(n)+" side panes", func() bool { ss = h.rex.allSplits(); return len(ss) == n })
 	return ss[n-1]
 }
 

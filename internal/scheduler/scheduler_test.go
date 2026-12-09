@@ -59,11 +59,10 @@ func sideAt(block, window string) *split {
 }
 
 type fakeRex struct {
-	mu     sync.Mutex
-	n      int
-	tabs   []*tab
-	splits []*split
-	// splitErr fails every Split call.
+	mu        sync.Mutex
+	n         int
+	tabs      []*tab
+	splits    []*split
 	splitErr  error
 	destroyed []string
 	// renamed lists each RenameSession call as "<session> <label>".
@@ -71,14 +70,12 @@ type fakeRex struct {
 	events  chan RexEvent
 	// exitFast makes a tab whose argv starts with this word exit with 0
 	// before NewWindow returns.
-	exitFast string
-	// capture is what Capture returns.
+	exitFast  string
 	capture   string
 	blocksErr error
-	// idleErr fails every IdleShell call.
-	idleErr error
-	typed   []typed
-	focused []string
+	idleErr   error
+	typed     []typed
+	focused   []string
 	// calls lists each window that NewWindow opened and CloseWindow closed,
 	// and each tab that MoveWindow moved and RenameWindow renamed, in order.
 	calls []string
@@ -486,7 +483,7 @@ func (f *fakeRex) userCloses(w tab) {
 	f.events <- RexEvent{Kind: EvClosed, BlockID: w.BlockID}
 }
 
-// open returns the open tabs whose command starts with word.
+// open returns the open tabs whose command is word.
 func (f *fakeRex) open(word string) []tab {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -567,12 +564,10 @@ var factsByName = map[string]lifecycle.PRFacts{
 	"ci-passed":       {Head: testHead},
 	"review-required": {Head: testHead, Decision: lifecycle.DecisionRequired},
 	"review-approved": {Head: testHead, Decision: lifecycle.DecisionApproved},
-	"scored-low":      {Head: testHead, Decision: lifecycle.DecisionRequired, Score: &four},
+	"scored-low":      {Head: testHead, Decision: lifecycle.DecisionRequired, Score: new(4)},
 }
 
 const testHead = "c0ffee1234"
-
-var four = 4
 
 func (g *fakeGitHub) set(key PRKey, number int, signals ...string) {
 	raw, _ := json.Marshal(signals)
@@ -666,10 +661,8 @@ type fakeWorktrees struct {
 	// keep makes RemoveReview and RemoveQA keep the worktree, as for an
 	// unpushed commit or an uncommitted change.
 	keep bool
-	// qaAdded logs each AddQA call as "<number> <commit>", and qaRemoved
-	// each RemoveQA path.
-	qaAdded   []string
-	qaRemoved []string
+	// qaAdded logs each AddQA call as "<number> <commit>".
+	qaAdded []string
 	// dirty makes Remove keep the worktree, as for uncommitted changes.
 	// removed still logs each try.
 	dirty bool
@@ -707,7 +700,6 @@ func (w *fakeWorktrees) Changed(_ context.Context, worktree string) ([]string, e
 	return w.files[worktree], nil
 }
 
-// rebase moves the DiffBase of every worktree to base.
 func (w *fakeWorktrees) rebase(base string) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
@@ -755,7 +747,6 @@ func (w *fakeWorktrees) AddQA(_ context.Context, repo string, number int, commit
 func (w *fakeWorktrees) RemoveQA(_ context.Context, _, path string) (bool, error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	w.qaRemoved = append(w.qaRemoved, path)
 	return w.keep, nil
 }
 
@@ -2955,12 +2946,11 @@ func TestAWorkerThatExitsBeforeItsPromptFlagsTheTask(t *testing.T) {
 
 func seedPendingWorker(since time.Time) func(*store.Store) {
 	return func(st *store.Store) {
-		pending := lifecycle.Working
 		r := Record{
 			Task:  lifecycle.Task{ID: "ENG-7", Stage: lifecycle.Working, Policy: testPolicy, Left: testPolicy.Budgets},
 			Title: "Backfill events", Repo: "/repos/acme/data", RepoSlug: "acme/data", Session: "data",
 			Branch: "ada/eng-7", Worktree: "/wt/eng-7", SessionID: "session:data", WindowID: "window:live", BlockID: "block:live",
-			Job: JobWorker, Pending: &pending, PendingSince: since,
+			Job: JobWorker, Pending: new(lifecycle.Working), PendingSince: since,
 		}
 		data, _ := json.Marshal(r)
 		st.Save(r.ID, data, nil)
@@ -3299,7 +3289,6 @@ func TestAPromptTypedIntoAnExitingWorkerWaitsForTheRestore(t *testing.T) {
 	h.waitTyped(resumed.BlockID, "prompt ci_debug")
 }
 
-// An exit and then a close of the same block still flags the Task.
 func TestABlockThatClosesAfterItsProgramExitedFlagsTheTask(t *testing.T) {
 	h := newHarness(t, filepath.Join(t.TempDir(), "state.db"), nil)
 	worker := h.working()
@@ -3382,11 +3371,10 @@ func TestARerunAfterAFailedSetupReplacesItsTab(t *testing.T) {
 // Job, and adds the tab to Rex with exited marking worktrunk's exit with code.
 func keptSetupTab(job Job, exited bool, code int) (func(*store.Store), func(*Deps)) {
 	seed := func(st *store.Store) {
-		pending := lifecycle.Working
 		r := Record{
 			Task:  lifecycle.Task{ID: "ENG-7", Stage: lifecycle.Working, Policy: testPolicy, Left: testPolicy.Budgets},
 			Title: "Backfill events", Repo: "/repos/acme/data", RepoSlug: "acme/data", Session: "data", Branch: "ada/eng-7",
-			SessionID: "session:data", WindowID: "window:kept", BlockID: "block:kept", Job: job, Pending: &pending,
+			SessionID: "session:data", WindowID: "window:kept", BlockID: "block:kept", Job: job, Pending: new(lifecycle.Working),
 		}
 		data, _ := json.Marshal(r)
 		st.Save(r.ID, data, nil)

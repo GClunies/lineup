@@ -524,12 +524,10 @@ func seedLead(hadWorker bool) func(*store.Store) {
 			Project: &Project{Kind: KindLinear, ID: "p-billing", Name: "Billing"},
 		}
 		if hadWorker {
-			stage := lifecycle.Shaping
-			r.WorkerStage, r.Conversation = &stage, "conv-lead"
+			r.WorkerStage, r.Conversation = new(lifecycle.Shaping), "conv-lead"
 			r.SessionID, r.WindowID, r.BlockID, r.Job = "session:◆ Billing", "window:gone", "block:gone", JobWorker
 		} else {
-			stage := lifecycle.Shaping
-			r.Pending = &stage
+			r.Pending = new(lifecycle.Shaping)
 		}
 		data, _ := json.Marshal(r)
 		st.Save(r.ID, data, nil)
