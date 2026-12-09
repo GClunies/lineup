@@ -12,7 +12,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
-	"sort"
 	"strings"
 	"text/template"
 	"time"
@@ -20,8 +19,6 @@ import (
 	"github.com/gclunies/lineup/internal/config"
 	"github.com/gclunies/lineup/internal/linear"
 )
-
-const serviceLabel = "com.github.gclunies.lineup.scheduler"
 
 // service describes the launchd user agent that runs the Scheduler.
 type service struct {
@@ -31,23 +28,21 @@ type service struct {
 	Log     string
 }
 
-// serviceEnv lists the variables that the Scheduler reads. The agent gets
-// no other variable, so a Rex block's REX_* variables never leak into it.
-var serviceEnv = []string{"PATH", "LINEUP_STATE_DIR", "LINEUP_CONFIG", "XDG_STATE_HOME"}
-
 func currentService() (service, error) {
 	self, err := os.Executable()
 	if err != nil {
 		return service{}, err
 	}
+	// The agent gets only the variables that the Scheduler reads, so a Rex
+	// block's REX_* variables never leak into it.
 	env := map[string]string{}
-	for _, k := range serviceEnv {
+	for _, k := range []string{"PATH", "LINEUP_STATE_DIR", "LINEUP_CONFIG", "XDG_STATE_HOME"} {
 		if v := os.Getenv(k); v != "" || k == "PATH" {
 			env[k] = v
 		}
 	}
 	return service{
-		Label:   serviceLabel,
+		Label:   "com.github.gclunies.lineup.scheduler",
 		Program: []string{self, "serve"},
 		Env:     env,
 		Log:     filepath.Join(stateDir(), "scheduler.log"),
@@ -59,14 +54,6 @@ var plistTemplate = template.Must(template.New("plist").Funcs(template.FuncMap{
 		var b bytes.Buffer
 		err := xml.EscapeText(&b, []byte(s))
 		return b.String(), err
-	},
-	"keys": func(m map[string]string) []string {
-		ks := make([]string, 0, len(m))
-		for k := range m {
-			ks = append(ks, k)
-		}
-		sort.Strings(ks)
-		return ks
 	},
 }).Parse(`<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -82,9 +69,9 @@ var plistTemplate = template.Must(template.New("plist").Funcs(template.FuncMap{
 	</array>
 	<key>EnvironmentVariables</key>
 	<dict>
-{{- $env := .Env}}{{range keys .Env}}
-		<key>{{x .}}</key>
-		<string>{{x (index $env .)}}</string>
+{{- range $k, $v := .Env}}
+		<key>{{x $k}}</key>
+		<string>{{x $v}}</string>
 {{- end}}
 	</dict>
 	<key>StandardOutPath</key>
@@ -107,9 +94,6 @@ func (s service) plist() []byte {
 	return b.Bytes()
 }
 
-// launchctl runs one launchctl command. Tests replace it.
-type launchctl func(args ...string) error
-
 func realLaunchctl(args ...string) error {
 	out, err := exec.Command("launchctl", args...).CombinedOutput()
 	if err != nil {
@@ -124,7 +108,7 @@ type manager struct {
 	config   string // the global config file that the Scheduler loads
 	plistDir string
 	uid      int
-	ctl      launchctl
+	ctl      func(args ...string) error // runs one launchctl command
 	sleep    func(time.Duration)
 	// teamKeys reads the team keys of each signed-in Linear workspace, so
 	// that restart refuses a Repo prefix that equals one. nil reads none.
@@ -143,12 +127,10 @@ func newManager() (manager, error) {
 	return manager{svc: svc, config: configPath(), plistDir: filepath.Join(home, "Library", "LaunchAgents"), uid: os.Getuid(), ctl: realLaunchctl, sleep: time.Sleep, teamKeys: linearTeamKeys}, nil
 }
 
-func (m manager) domain() string { return fmt.Sprintf("gui/%d", m.uid) }
-func (m manager) target() string { return m.domain() + "/" + m.svc.Label }
-func (m manager) plistPath() string {
-	return filepath.Join(m.plistDir, m.svc.Label+".plist")
-}
-func (m manager) loaded() bool { return m.ctl("print", m.target()) == nil }
+func (m manager) domain() string    { return fmt.Sprintf("gui/%d", m.uid) }
+func (m manager) target() string    { return m.domain() + "/" + m.svc.Label }
+func (m manager) plistPath() string { return filepath.Join(m.plistDir, m.svc.Label+".plist") }
+func (m manager) loaded() bool      { return m.ctl("print", m.target()) == nil }
 
 // unloaded waits for launchd to remove the agent. bootout returns before it
 // does, and a bootstrap until then fails with "Operation already in progress".
@@ -208,11 +190,14 @@ func (m manager) start() error {
 }
 
 // restart loads the config first, so that a bad edit leaves the running
-// Scheduler as it is.
+// Scheduler as it is. It also refuses a Repo prefix that equals the key of a
+// team in a signed-in Linear workspace. If Linear does not answer, restart
+// goes on and says so, because config.Load already checked the keys of each
+// teams list.
 func (m manager) restart() error {
 	cfg, err := config.Load(m.config)
-	if err == nil {
-		err = m.checkPrefixTeams(cfg)
+	if err == nil && m.teamKeys != nil && len(cfg.Prefixes()) > 0 {
+		err = cfg.CheckPrefixTeams(liveTeamKeys(context.Background(), m.teamKeys, os.Stderr, "restart"))
 	}
 	if err != nil {
 		return fmt.Errorf("the Scheduler keeps running on the old config: %w", err)
@@ -225,16 +210,6 @@ func (m manager) restart() error {
 		return err
 	}
 	return m.ctl("kickstart", "-k", m.target())
-}
-
-// checkPrefixTeams refuses a Repo prefix that equals the key of a team in a
-// signed-in Linear workspace. If Linear does not answer, restart goes on and
-// says so, because config.Load already checked the keys of each teams list.
-func (m manager) checkPrefixTeams(cfg *config.Global) error {
-	if m.teamKeys == nil || len(cfg.Prefixes()) == 0 {
-		return nil
-	}
-	return cfg.CheckPrefixTeams(liveTeamKeys(context.Background(), m.teamKeys, os.Stderr, "restart"))
 }
 
 // liveTeamKeys reads the team keys of each signed-in Linear workspace for a
@@ -288,8 +263,8 @@ func startService() error {
 
 // cmdRestart is lineup restart [scheduler]. With no argument, it then opens
 // each Hub tab again, so each Board runs the installed lineup and the
-// Orchestrator starts a new session (PROD-TABS-015). A Scheduler that does not restart
-// leaves the Hub as it is.
+// Orchestrator starts a new session (PROD-TABS-015). A Scheduler that does
+// not restart leaves the Hub as it is.
 func cmdRestart(args []string, out io.Writer, scheduler func() error, hub func(hubMode) error) error {
 	all := len(args) == 0
 	if !all && !slices.Equal(args, []string{"scheduler"}) {
