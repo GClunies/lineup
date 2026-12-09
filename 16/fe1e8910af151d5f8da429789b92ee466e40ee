@@ -1,0 +1,19 @@
+cmd/lineup/wire_test.go
+  s_6f800cfffa8178::t_907b59a52c0bd9 316,332
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "16fe1e8910af151d5f8da429789b92ee466e40ee",
+  "prompts": {},
+  "sessions": {
+    "s_6f800cfffa8178": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b7cd6050-fc93-4016-a9bb-c404748eeceb",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
