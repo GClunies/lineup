@@ -48,7 +48,7 @@ A review Task in Reviewing moves to Review ready when the findings file of `pr-r
 
 ## PROD-REVIEW-012: Each end of a review closes its tab
 
-A review Task ends at the user's submitted review, a merge, a close of the PR, `lineup close`, or a skip. Each end moves it to Done, closes its tab and its side pane, and removes its review worktree. A merge or a close ends the Task at once, also while the Worker works. The user's review ends it only after the Worker stops working. Each submitted review counts, and a pending review does not. lineup keeps a review worktree with an uncommitted change or an unpushed commit, and names its path in the note.
+A review Task ends at the user's submitted review, a merge, a close of the PR, `lineup close`, or a skip. Each end moves it to Done, closes its tab and its side pane, and removes its review worktree. A merge or a close ends the Task at once, also while the Worker works. The user's review ends it only after the Worker stops working. Each submitted review counts, and a pending review does not. lineup keeps a review worktree with an uncommitted change or an unpushed commit for `keep_worktree_days`, and names its path in the note.
 
 ## PROD-REVIEW-013: A finished review holds its PR until the PR asks again
 

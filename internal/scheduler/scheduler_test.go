@@ -683,6 +683,10 @@ type fakeWorktrees struct {
 	gone []string
 	// files is the Changed list of each worktree.
 	files map[string][]string
+	// evicted logs the path of each Evict and EvictDetached call, and
+	// evictErr fails each of them.
+	evicted  []string
+	evictErr error
 }
 
 func (w *fakeWorktrees) DiffBase(_ context.Context, worktree string) (string, error) {
@@ -769,6 +773,40 @@ func (w *fakeWorktrees) Remove(_ context.Context, _, branch, path string) error 
 		return fmt.Errorf("%w: %s", ErrUncommitted, branch)
 	}
 	return w.removeErr
+}
+
+// Evict commits a dirty worktree's changes on the Task's branch.
+func (w *fakeWorktrees) Evict(_ context.Context, _, branch, path, _ string) (string, error) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.evicted = append(w.evicted, cmp.Or(path, branch))
+	if w.evictErr != nil || !w.dirty {
+		return "", w.evictErr
+	}
+	return branch, nil
+}
+
+// EvictDetached saves the work of a kept review or QA worktree on lineup/<task>.
+func (w *fakeWorktrees) EvictDetached(_ context.Context, _, path, task string) (string, error) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.evicted = append(w.evicted, path)
+	if w.evictErr != nil || !w.keep {
+		return "", w.evictErr
+	}
+	return "lineup/" + task, nil
+}
+
+func (w *fakeWorktrees) failEvict(err error) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.evictErr = err
+}
+
+func (h *harness) worktreesEvicted() []string {
+	h.wt.mu.Lock()
+	defer h.wt.mu.Unlock()
+	return slices.Clone(h.wt.evicted)
 }
 
 func (w *fakeWorktrees) failRemove(err error) {
@@ -1239,9 +1277,9 @@ func TestTaskFromStartToMerged(t *testing.T) {
 	}
 }
 
-func doneWithATab(t *testing.T) (*harness, tab) {
+func doneWithATab(t *testing.T, opts ...func(*Deps)) (*harness, tab) {
 	t.Helper()
-	h := newHarness(t, filepath.Join(t.TempDir(), "state.db"), nil)
+	h := newHarness(t, filepath.Join(t.TempDir(), "state.db"), nil, opts...)
 	h.do(Request{Op: "add", Issue: "ENG-1"})
 	h.rex.exits(h.waitTab("wt ada/eng-1-billing"), 0)
 	worker := h.waitTab("claude working")

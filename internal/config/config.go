@@ -271,19 +271,20 @@ type globalFile struct {
 }
 
 // mergedFile is a [merged] table: what lineup does with a build Task's tab
-// and worktree after its PR merges. A layer can leave out a key and take it
-// from a lower layer, as in [budgets].
+// after its PR merges, and how long it keeps the worktree of a Done Task. A
+// layer can leave out a key and take it from a lower layer, as in [budgets].
 type mergedFile struct {
 	CloseTab         *bool `toml:"close_tab"`
 	KeepWorktreeDays *int  `toml:"keep_worktree_days"`
 }
 
-// Merged is what lineup does with a build Task's tab and worktree after its
-// PR merges.
+// Merged is what lineup does with a build Task's tab after its PR merges,
+// and how long it keeps the worktree of a Done Task.
 type Merged struct {
 	// CloseTab closes the tab once the Worker is not busy.
 	CloseTab bool
-	// KeepWorktree is how long lineup keeps the worktree after the tab's close.
+	// KeepWorktree is how long lineup keeps the worktree after the tab's
+	// close, or after a removal that finds work in it.
 	KeepWorktree time.Duration
 }
 

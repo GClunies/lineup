@@ -456,14 +456,14 @@ func TestTwoReviewStartsInOneRepoFetchOneAfterTheOther(t *testing.T) {
 }
 
 func TestCleanupKeepsAReviewWorktreeWithWorkOnNoRemote(t *testing.T) {
-	h := newHarness(t, filepath.Join(t.TempDir(), "state.db"), nil)
+	h := newHarness(t, filepath.Join(t.TempDir(), "state.db"), nil, func(d *Deps) { d.Now = newClock().now })
 	h.wt.keep = true
 	h.gh.setReview(openPR(7, "h1"))
 	h.review(prURL7)
 	h.waitTab("claude reviewing")
 	h.do(Request{Op: "close", Task: "PR-7"})
 	eventually(t, "the kept note", func() bool {
-		return h.task("PR-7").Note == "#7 closed · worktree kept: /repos/acme/data.review-pr-7"
+		return h.task("PR-7").Note == "#7 closed · worktree kept until Nov 14: /repos/acme/data.review-pr-7"
 	})
 	if v := h.task("PR-7"); v.Worktree != "/repos/acme/data.review-pr-7" || v.Outcome != "closed" {
 		t.Fatalf("closed task = %+v", v)

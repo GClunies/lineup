@@ -37,12 +37,12 @@ func TestACloseSaysWhyItKeepsTheWorktree(t *testing.T) {
 		why  func(h *harness) string
 	}{
 		{"uncommitted changes", func(h *harness) { h.wt.setDirty(true) },
-			func(h *harness) string { return "worktree kept: uncommitted changes in " + path(h) }},
+			func(h *harness) string { return "worktree kept until Nov 14: uncommitted changes in " + path(h) }},
 		{"a failed removal", func(h *harness) { h.wt.failRemove(errors.New("wt remove: the worktree is locked")) },
 			func(*harness) string { return "worktree kept: wt remove: the worktree is locked" }},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			h, _ := doneWithATab(t)
+			h, _ := doneWithATab(t, func(d *Deps) { d.Now = newClock().now })
 			c.fail(h)
 			want := c.why(h)
 			if got := h.do(Request{Op: "close", Task: "ENG-1"}); got != want {
@@ -63,7 +63,7 @@ func TestAStoppedSchedulerRemovesAWorktreeWhoseDaysEndedAtItsStart(t *testing.T)
 	h := newHarness(t, filepath.Join(t.TempDir(), "state.db"), seed, func(d *Deps) { d.PollInterval = time.Hour })
 	eventually(t, "the due worktree removed", func() bool { return h.task("ENG-DUE").Worktree == "" })
 	time.Sleep(100 * time.Millisecond)
-	if got := h.worktreesRemoved(); !slices.Equal(got, []string{"/worktrees/b-ENG-DUE"}) {
+	if got := h.worktreesEvicted(); !slices.Equal(got, []string{"/worktrees/b-ENG-DUE"}) {
 		t.Fatalf("removed %v, want only the worktree whose days ended", got)
 	}
 	if v := h.task("ENG-KEPT"); v.Worktree == "" || !strings.Contains(v.Note, "worktree until ") {
@@ -83,14 +83,15 @@ func TestAKeptWorktreeKeepsItsTaskOnTheBoardPastTheAgeOff(t *testing.T) {
 }
 
 // The user's close removes the worktree, but not while it holds uncommitted
-// changes. The note says why it stays, and each tick tries again.
+// changes. The note says why it stays and until when, and each tick tries
+// again (PROD-TABS-008).
 func TestAUsersCloseKeepsADirtyWorktreeUntilItIsClean(t *testing.T) {
-	h, worker := doneWithATab(t)
+	h, worker := doneWithATab(t, func(d *Deps) { d.Now = newClock().now })
 	h.wt.setDirty(true)
 	h.rex.userCloses(worker)
 	path := filepath.Join(h.wt.root, "eng-1-billing")
 	eventually(t, "the note to say why the worktree stays", func() bool {
-		return h.task("ENG-1").Note == "#42 merged · worktree kept: uncommitted changes in "+path
+		return h.task("ENG-1").Note == "#42 merged · worktree kept until Nov 14: uncommitted changes in "+path
 	})
 	tries := len(h.worktreesRemoved())
 	time.Sleep(100 * time.Millisecond)
@@ -215,8 +216,8 @@ func TestAKeptWorktreeGoesWhenItsDaysEnd(t *testing.T) {
 	}
 	c.add(time.Minute)
 	eventually(t, "the worktree removed", func() bool { return h.task("ENG-1").Worktree == "" })
-	if got, v := h.worktreesRemoved(), h.task("ENG-1"); !slices.Equal(got, []string{filepath.Join(h.wt.root, "eng-1-billing")}) || v.Note != "#42 merged" {
-		t.Fatalf("removed %v, task %+v, want one removal and the merge note", got, v)
+	if got, v := h.worktreesEvicted(), h.task("ENG-1"); !slices.Equal(got, []string{filepath.Join(h.wt.root, "eng-1-billing")}) || v.Note != "#42 merged" {
+		t.Fatalf("evicted %v, task %+v, want one removal and the merge note", got, v)
 	}
 }
 
@@ -224,26 +225,24 @@ func TestWithZeroDaysTheWorktreeGoesWithTheTab(t *testing.T) {
 	h, _ := mergeWith(t, "idle", closeMerged(newClock(), 0))
 	h.waitTabClosedByLineup()
 	eventually(t, "the worktree removed", func() bool {
-		return slices.Equal(h.worktreesRemoved(), []string{filepath.Join(h.wt.root, "eng-1-billing")})
+		return slices.Equal(h.worktreesEvicted(), []string{filepath.Join(h.wt.root, "eng-1-billing")})
 	})
 }
 
-func TestAKeptWorktreeWithUncommittedChangesStaysUntilItIsClean(t *testing.T) {
+// At the end of its days, a kept worktree goes whatever it holds. Its
+// uncommitted changes go in a commit on the Task's branch first
+// (PROD-TABS-022).
+func TestAKeptWorktreeWithUncommittedChangesGoesWithACommitWhenItsDaysEnd(t *testing.T) {
 	c := newClock()
 	h, _ := mergeWith(t, "idle", closeMerged(c, 7*24*time.Hour))
 	h.waitTabClosedByLineup()
 	h.wt.setDirty(true)
 	c.add(7 * 24 * time.Hour)
-	eventually(t, "the note to say why the worktree stays", func() bool {
-		return strings.Contains(h.task("ENG-1").Note, "worktree kept: uncommitted changes in ")
-	})
-	tries := len(h.worktreesRemoved())
-	time.Sleep(100 * time.Millisecond)
-	if got := len(h.worktreesRemoved()); got <= tries {
-		t.Fatalf("%d tries after 5 ticks, want more than %d", got, tries)
+	eventually(t, "the worktree removed", func() bool { return h.task("ENG-1").Worktree == "" })
+	if got, v := h.worktreesEvicted(), h.task("ENG-1"); !slices.Equal(got, []string{filepath.Join(h.wt.root, "eng-1-billing")}) ||
+		v.Note != "#42 merged · worktree removed: changes on ada/eng-1-billing" {
+		t.Fatalf("evicted %v, task %+v, want one removal and the branch of the changes", got, v)
 	}
-	h.wt.setDirty(false)
-	eventually(t, "the clean worktree removed", func() bool { return h.task("ENG-1").Worktree == "" })
 }
 
 func TestAddRefusesATaskWhoseDoneTaskKeepsItsWorktree(t *testing.T) {

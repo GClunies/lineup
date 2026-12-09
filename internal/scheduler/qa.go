@@ -140,26 +140,6 @@ func (s *Scheduler) setupQA(ctx context.Context, r Record) bool {
 	return true
 }
 
-// removeQAWorktree removes the QA worktree, unless it holds an uncommitted
-// change (PROD-QA-009).
-func (s *Scheduler) removeQAWorktree(ctx context.Context, r Record) {
-	if r.Worktree == "" {
-		return
-	}
-	l := s.repoLock(r.Repo)
-	l.Lock()
-	kept, err := s.d.Worktrees.RemoveQA(ctx, r.Repo, r.Worktree)
-	l.Unlock()
-	if err != nil {
-		s.d.Log.Error("remove QA worktree", "task", r.ID, "path", r.Worktree, "err", err)
-	}
-	s.update(r.ID, func(r *Record) {
-		if r.WorktreeKept = kept; !kept {
-			r.Worktree = ""
-		}
-	})
-}
-
 // qaNote says what a QA Task waits for, or how it ended: the next check and
 // its reason in QA waiting, the findings in QA failed, and the summary or the
 // fix Issue in Done (PROD-QA-006, PROD-QA-009, PROD-QA-010, PROD-QA-011).

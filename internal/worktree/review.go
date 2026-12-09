@@ -77,22 +77,23 @@ func addDetached(ctx context.Context, main, path, commit string) error {
 	return err
 }
 
-// RemoveReview fetches the PR's head, then removes the review worktree when
-// it holds no uncommitted change and no commit that is on no remote. A commit
-// on the PR's head is on the remote. kept is true when the worktree stays.
+// RemoveReview removes the review worktree when it holds no uncommitted
+// change and no commit that is on no remote. A commit on the PR's head is on
+// the remote. It reads the changes first, so a dirty worktree, which tidy
+// tries at each poll, costs no fetch. kept is true when the worktree stays.
 func RemoveReview(ctx context.Context, main, path string, number int) (kept bool, err error) {
 	if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
 		return false, nil
+	}
+	changes, err := git(ctx, path, "status", "--porcelain")
+	if err != nil || changes != "" {
+		return true, err
 	}
 	if err := fetch(ctx, main, pullRef(number)); err != nil {
 		return true, err
 	}
 	prHead, err := git(ctx, main, "rev-parse", "FETCH_HEAD")
 	if err != nil {
-		return true, err
-	}
-	changes, err := git(ctx, path, "status", "--porcelain")
-	if err != nil || changes != "" {
 		return true, err
 	}
 	local, err := git(ctx, path, "rev-list", "HEAD", "--not", "--remotes", prHead)

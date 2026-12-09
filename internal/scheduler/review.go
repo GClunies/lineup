@@ -292,26 +292,6 @@ func (s *Scheduler) setupReview(ctx context.Context, r Record) bool {
 	return true
 }
 
-// removeReviewWorktree never runs worktrunk: the review worktree is not
-// worktrunk's.
-func (s *Scheduler) removeReviewWorktree(ctx context.Context, r Record) {
-	if r.Worktree == "" {
-		return
-	}
-	l := s.repoLock(r.Repo)
-	l.Lock()
-	kept, err := s.d.Worktrees.RemoveReview(ctx, r.Repo, r.Worktree, *r.Review)
-	l.Unlock()
-	if err != nil {
-		s.d.Log.Error("remove review worktree", "task", r.ID, "path", r.Worktree, "err", err)
-	}
-	s.update(r.ID, func(r *Record) {
-		if r.WorktreeKept = kept; !kept {
-			r.Worktree = ""
-		}
-	})
-}
-
 // pollReviews reads each review Task's PR by number and applies its level.
 // pr-review posts the review in its Step 9, so the user's review ends the Task
 // only once the Worker stops. A merge or a close ends it at once. A queue's

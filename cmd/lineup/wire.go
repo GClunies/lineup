@@ -344,6 +344,14 @@ func (p worktreePort) RemoveQA(ctx context.Context, repo, path string) (bool, er
 	return worktree.RemoveQA(ctx, repo, path)
 }
 
+func (p worktreePort) Evict(ctx context.Context, repo, branch, path, task string) (string, error) {
+	return worktree.Evict(ctx, p.bin, repo, branch, path, task)
+}
+
+func (p worktreePort) EvictDetached(ctx context.Context, repo, path, task string) (string, error) {
+	return worktree.EvictDetached(ctx, repo, path, task)
+}
+
 type harnessPort struct {
 	cfg     *config.Global
 	tracker trackerMux

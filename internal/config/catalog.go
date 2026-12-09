@@ -235,7 +235,7 @@ var Catalog = []Key{
 		Doc: "Closes the tab of a build Task when its PR merges, once its Worker is idle."},
 	{Path: "merged.keep_worktree_days", Group: []string{"After a merge"}, Label: "Days to keep the worktree",
 		Levels: layerLevels, Type: TypeInt, Default: strconv.Itoa(defaultKeepWorktreeDays), Restart: RestartScheduler,
-		Doc: fmt.Sprintf("How many days lineup keeps the worktree of a merged build Task after it closes the tab, from 0 to %d.", maxKeepWorktreeDays)},
+		Doc: fmt.Sprintf("How many days lineup keeps a worktree after it closes the tab of a merged build Task, or after a removal finds uncommitted changes, from 0 to %d. Then lineup commits the changes on the Task's branch and removes the worktree.", maxKeepWorktreeDays)},
 	{Path: "qa.enabled", Group: []string{"QA after a merge"}, Label: "Check each merge",
 		Levels: layerLevels, Type: TypeBool, Default: "false", Restart: RestartScheduler,
 		Doc: "Adds a QA Task at each merge of a build Task in the Repo. Its own Worker checks the merged change and gives a verdict. A pass writes the Tracker event qa_passed."},
