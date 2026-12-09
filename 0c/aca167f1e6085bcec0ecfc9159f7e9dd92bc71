@@ -1,0 +1,39 @@
+internal/scheduler/api_test.go
+  s_6f800cfffa8178::t_466cc41ce1585b 210-211,236-237
+internal/scheduler/qa_test.go
+  s_6f800cfffa8178::t_7167b4029375c2 268,482,513,547
+internal/scheduler/queue_test.go
+  s_6f800cfffa8178::t_e9a5467e8725e7 482,496
+  s_6f800cfffa8178::t_e94ebf80b78497 494
+internal/scheduler/close_test.go
+  s_6f800cfffa8178::t_8592083d9820fc 133
+  s_6f800cfffa8178::t_dccc95e0b5d1d9 129,139
+internal/scheduler/prefix_test.go
+  s_6f800cfffa8178::t_bd4e4dc697b1bb 47
+internal/scheduler/case_test.go
+  s_6f800cfffa8178::t_1ca6cbc3b40da6 99
+internal/scheduler/stats_test.go
+  s_6f800cfffa8178::t_e2fac11e86ffb4 77-78,212-213
+  s_6f800cfffa8178::t_f57d7e703339f7 6
+internal/scheduler/statusline_test.go
+  s_6f800cfffa8178::t_adda8821f9aeb6 46,71
+internal/scheduler/scheduler_test.go
+  s_6f800cfffa8178::t_a4b35d9fc8e5d6 486-491,493-497,1207,1268,1565,1682-1684,2184,2391,2563,3216,3291,3317,3335,3364,3385,3433
+  s_6f800cfffa8178::t_0d542450a4a1b6 492,1137
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "0caca167f1e6085bcec0ecfc9159f7e9dd92bc71",
+  "prompts": {},
+  "sessions": {
+    "s_6f800cfffa8178": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b7cd6050-fc93-4016-a9bb-c404748eeceb",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
