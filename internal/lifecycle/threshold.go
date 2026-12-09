@@ -110,8 +110,8 @@ func (b *Board) Count(k ThresholdKind) int {
 	return n
 }
 
-// check refuses a start of the kind at or past its threshold.
-func (b *Board) check(k ThresholdKind) error {
+// Check refuses a start of the kind at or past its threshold.
+func (b *Board) Check(k ThresholdKind) error {
 	n, max := b.Count(k), b.Thresholds[k]
 	if max > 0 && n >= max {
 		return &OverThresholdError{Kind: k, Count: n, Threshold: max}

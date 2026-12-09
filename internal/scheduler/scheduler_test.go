@@ -872,6 +872,16 @@ type fakeTracker struct {
 	// projects is the name of the Project of each Issue that Lookup gives
 	// one.
 	projects map[string]string
+	// on is the Kinds whose Projects are on. creates logs each
+	// CreateProject call, and createErr fails each one.
+	on        []string
+	creates   []createCall
+	createErr error
+}
+
+type createCall struct {
+	kind string
+	np   NewProject
 }
 
 type fixCall struct {
@@ -942,6 +952,30 @@ func (t *fakeTracker) Project(_ context.Context, _, ref string) (Project, error)
 		Brief: t.brief, Issues: slices.Clone(t.issues)}, nil
 }
 
+func (t *fakeTracker) ProjectsOn(context.Context) []string {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return slices.Clone(t.on)
+}
+
+// CreateProject gives the new Project the ID p-new: a Linear Project of its
+// team, or a GitHub Project of its repository.
+func (t *fakeTracker) CreateProject(_ context.Context, kind string, np NewProject) (Project, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.creates = append(t.creates, createCall{kind, np})
+	if t.createErr != nil {
+		return Project{}, t.createErr
+	}
+	p := Project{Kind: kind, ID: "p-new", Name: np.Name}
+	if kind == KindGitHub {
+		p.URL, p.Repos = "https://github.com/users/ada/projects/9", []string{np.Repo}
+	} else {
+		p.Workspace, p.URL, p.TeamKeys = "acme", "https://linear.app/acme/project/new-9a8b7c6d5e4f", []string{np.Team}
+	}
+	return p, nil
+}
+
 func (t *fakeTracker) CompleteProject(_ context.Context, p Project) error {
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -994,6 +1028,12 @@ func (fakeConfig) ReposForTeams(teams []string) []string {
 	}
 	slices.Sort(out)
 	return slices.Compact(out)
+}
+
+// Teams has ENG on acme/data, WEB on acme/web, and ENG and OPS on
+// acme/platform.
+func (fakeConfig) Teams(key string) []string {
+	return map[string][]string{"acme/data": {"ENG"}, "acme/web": {"WEB"}, "acme/platform": {"ENG", "OPS"}}[key]
 }
 
 func (fakeConfig) RepoForGitHub(slug string) (string, bool) {

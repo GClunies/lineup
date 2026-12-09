@@ -51,12 +51,17 @@ const usage = `usage: lineup [command]
                                or HOD-3), or for the text in the Repo. Past the build
                                threshold it fails with over threshold, and
                                --over-threshold starts it anyway
-  lineup shape [--over-threshold] <project> [--repo <repo>]
+  lineup shape [--over-threshold] [--new [--tracker linear|github] [--team <team>]] <project> [--repo <repo>]
                                start the Lead of a Linear Project or a GitHub Project, by
                                its name, ID, or URL. The Lead grills you, then writes the
                                Brief and the Issues. --repo adds a Repo to those of the
                                Project. Past the projects threshold it fails with over
-                               threshold, and --over-threshold starts it anyway
+                               threshold, and --over-threshold starts it anyway.
+                               --new first creates an empty Project with the name, unless
+                               a Project has it, and needs --repo. The Project goes to the
+                               Tracker of the Repo, else to the one of Linear and GitHub
+                               that is on. --tracker picks the Tracker, and --team picks a
+                               Linear team of the Repo
   lineup run [--stop] <project>
                                run a Project whose split you approved, by its name, ID, URL,
                                or Lead: start each Issue when its dependencies merge. Past
