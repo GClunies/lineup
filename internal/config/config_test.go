@@ -179,8 +179,8 @@ func TestInvalidValuesFailAtLoad(t *testing.T) {
 
 func TestARestartsBudgetIsAnUnknownKey(t *testing.T) {
 	err := loadErr(t, "[defaults.budgets]\nrestarts = 2\n")
-	if err == nil || !strings.Contains(err.Error(), "unknown keys: defaults.budgets.restarts") {
-		t.Fatalf("err = %v, want unknown keys: defaults.budgets.restarts", err)
+	if err == nil || !strings.Contains(err.Error(), "unknown keys: defaults.budgets.restarts. A lost Worker no longer restarts by itself, so delete the restarts line from the [budgets] table") {
+		t.Fatalf("err = %v, want unknown keys: defaults.budgets.restarts with a hint that names the restarts line", err)
 	}
 }
 
@@ -951,13 +951,6 @@ func TestBadLandingBarFailsAtLoad(t *testing.T) {
 		if err := loadErr(t, text); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%q: err = %v, want %q", text, err, want)
 		}
-	}
-}
-
-func TestTheRestartsHintTellsTheUserToDeleteTheLine(t *testing.T) {
-	err := loadErr(t, "[repos.\"o/r\".budgets]\nci_debug = 3\nrestarts = 2\n")
-	if err == nil || !strings.Contains(err.Error(), "delete the restarts line from the [budgets] table") {
-		t.Fatalf("err = %v, want a hint that names the restarts line", err)
 	}
 }
 
