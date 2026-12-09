@@ -1,0 +1,32 @@
+internal/rex/events.go
+  s_6f800cfffa8178::t_7474db37128e72 31-32
+  s_6f800cfffa8178::t_2b2b815c6f616d 11,14,16-20,23
+internal/rex/client.go
+  s_6f800cfffa8178::t_b6bb0711883d75 559
+  s_6f800cfffa8178::t_f823745f46c39c 407
+  s_6f800cfffa8178::t_721418b7710656 298
+  s_6f800cfffa8178::t_211b9ccb779aed 49-52
+  s_6f800cfffa8178::t_cf27564bb59be1 288-289
+  s_6f800cfffa8178::t_a92b0e27755232 249
+  s_6f800cfffa8178::t_2658361c409c9d 1-3
+  s_6f800cfffa8178::t_ded22930381fca 21-25,27,30-31,34-35
+  s_6f800cfffa8178::t_6cae1068729fde 84
+  s_6f800cfffa8178::t_8ad734a6304c56 565
+  s_6f800cfffa8178::t_339f34e3541077 43
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "c3287281f08657170ef2cb10fbd51ada40ba292a",
+  "prompts": {},
+  "sessions": {
+    "s_6f800cfffa8178": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b7cd6050-fc93-4016-a9bb-c404748eeceb",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}

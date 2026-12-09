@@ -1,0 +1,20 @@
+internal/rex/client.go
+  s_6f800cfffa8178::t_0d6e8bec51125a 11
+  s_6f800cfffa8178::t_010170472b0beb 181
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "c1b1bb7a8fb55a042572367b5a42cd8fe2c9a1a1",
+  "prompts": {},
+  "sessions": {
+    "s_6f800cfffa8178": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b7cd6050-fc93-4016-a9bb-c404748eeceb",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}

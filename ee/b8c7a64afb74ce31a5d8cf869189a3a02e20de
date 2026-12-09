@@ -1,0 +1,21 @@
+internal/termsafe/termsafe.go
+  s_6f800cfffa8178::t_3d501cb56330d7 1-5
+  s_6f800cfffa8178::t_d600178da063a8 47
+  s_6f800cfffa8178::t_027a1013dafab6 129-130
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "eeb8c7a64afb74ce31a5d8cf869189a3a02e20de",
+  "prompts": {},
+  "sessions": {
+    "s_6f800cfffa8178": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b7cd6050-fc93-4016-a9bb-c404748eeceb",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
