@@ -57,11 +57,6 @@ func TestTheNoteSaysWhatHappensAndWhereTheReviewStands(t *testing.T) {
 		{"CI debug", build(lifecycle.CIDebug, facts(lifecycle.DecisionApproved, true, failing)), "#42 ✓ approved · fixing CI"},
 		{"responding", build(lifecycle.Responding, facts(lifecycle.DecisionChanges, true, pass)), "#42 ✗ changes requested · answering review"},
 		{"ready to land", build(lifecycle.ReadyToLand, facts(lifecycle.DecisionApproved, true, pass)), "#42 ✓ approved · ready to land"},
-		{"build done", func() *Record {
-			r := build(lifecycle.Done, facts(lifecycle.DecisionApproved, true, pass))
-			r.Outcome = lifecycle.OutcomeMerged
-			return r
-		}(), "#42 merged"},
 		{"build done, worktree kept", merged("/tmp/wt", nov14), "#42 merged · worktree until Nov 14"},
 		{"build done, worktree kept, with a tab", keptWithTab, "#42 merged"},
 		{"build done, worktree removed", merged("", time.Time{}), "#42 merged"},

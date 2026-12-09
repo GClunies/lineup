@@ -84,16 +84,23 @@ func (h *harness) qaSpecs() []WorkerSpec {
 	return slices.DeleteFunc(slices.Clone(h.hn.specs), func(w WorkerSpec) bool { return w.Kind != lifecycle.KindQA })
 }
 
+// mergeAdHoc adds an ad hoc Task in data and merges its PR n.
+func (h *harness) mergeAdHoc(id string, n int, text, branch string) {
+	h.t.Helper()
+	h.do(Request{Op: "add", Repo: "data", Text: text})
+	h.rex.exits(h.waitTab("wt "+branch), 0)
+	eventually(h.t, id+" live", func() bool { return h.task(id).Live })
+	h.merge(PRKey{Repo: "acme/data", Branch: branch}, n)
+	h.waitStage(id, lifecycle.Done)
+}
+
 // The view of an ad hoc build Task and of its QA Task says ad hoc, so that
 // the Board puts both in the Ad hoc group of their Repo. A Task of an Issue,
 // its QA Task, a Lead, and a review Task are not ad hoc (PROD-BOARD-039).
 func TestAnAdHocTaskAndItsQATaskAreAdHoc(t *testing.T) {
 	h, _ := newQA(t, qaConfig{})
 	h.checking()
-	h.do(Request{Op: "add", Repo: "data", Text: "Fix the docs"})
-	h.rex.exits(h.waitTab("wt lineup/ah-1-fix-the-docs"), 0)
-	eventually(t, "AH-1 live", func() bool { return h.task("AH-1").Live })
-	h.merge(PRKey{Repo: "acme/data", Branch: "lineup/ah-1-fix-the-docs"}, 43)
+	h.mergeAdHoc("AH-1", 43, "Fix the docs", "lineup/ah-1-fix-the-docs")
 	eventually(t, "QA-AH-1 on the Board", func() bool {
 		return slices.Contains(boardIDs(h.do(Request{Op: "ls"}).(BoardView)), "QA-AH-1")
 	})
@@ -312,11 +319,7 @@ func TestAFailGoesToQAFailed(t *testing.T) {
 func TestTheQAThresholdHoldsADueCheck(t *testing.T) {
 	h, _ := newQA(t, qaConfig{}, func(d *Deps) { d.Thresholds[lifecycle.ThresholdQA] = 1 })
 	h.checking()
-	h.do(Request{Op: "add", Repo: "data", Text: "Fix the docs"})
-	h.rex.exits(h.waitTab("wt lineup/ah-1-fix-the-docs"), 0)
-	eventually(t, "AH-1 live", func() bool { return h.task("AH-1").Live })
-	h.merge(PRKey{Repo: "acme/data", Branch: "lineup/ah-1-fix-the-docs"}, 43)
-	h.waitStage("AH-1", lifecycle.Done)
+	h.mergeAdHoc("AH-1", 43, "Fix the docs", "lineup/ah-1-fix-the-docs")
 	eventually(t, "QA-AH-1 held", func() bool { return h.flagOf("QA-AH-1") == "threshold" })
 	h.still("QA-AH-1", lifecycle.QAWaiting)
 	if v := h.task("QA-AH-1"); v.Stage != "QA waiting" || v.Group != "Needs you" || v.Note != "threshold: qa 1/1" {
@@ -349,11 +352,7 @@ func TestTheQAThresholdHoldsADueCheck(t *testing.T) {
 func TestTheQAThresholdOffStartsTheCheckThatWaits(t *testing.T) {
 	h, _ := newQA(t, qaConfig{}, func(d *Deps) { d.Thresholds[lifecycle.ThresholdQA] = 1 })
 	h.checking()
-	h.do(Request{Op: "add", Repo: "data", Text: "Fix the docs"})
-	h.rex.exits(h.waitTab("wt lineup/ah-1-fix-the-docs"), 0)
-	eventually(t, "AH-1 live", func() bool { return h.task("AH-1").Live })
-	h.merge(PRKey{Repo: "acme/data", Branch: "lineup/ah-1-fix-the-docs"}, 43)
-	h.waitStage("AH-1", lifecycle.Done)
+	h.mergeAdHoc("AH-1", 43, "Fix the docs", "lineup/ah-1-fix-the-docs")
 	eventually(t, "QA-AH-1 held", func() bool { return h.flagOf("QA-AH-1") == "threshold" })
 	h.do(Request{Op: "threshold", Key: "qa", Value: "off"})
 	h.waitStage("QA-AH-1", lifecycle.Verifying)
@@ -376,11 +375,7 @@ func TestTheEarliestHeldCheckStartsFirst(t *testing.T) {
 	}
 	merge := func(id string, n int, text, branch string) {
 		c.add(time.Minute)
-		h.do(Request{Op: "add", Repo: "data", Text: text})
-		h.rex.exits(h.waitTab("wt "+branch), 0)
-		eventually(t, id+" live", func() bool { return h.task(id).Live })
-		h.merge(PRKey{Repo: "acme/data", Branch: branch}, n)
-		h.waitStage(id, lifecycle.Done)
+		h.mergeAdHoc(id, n, text, branch)
 	}
 	merge("AH-1", 43, "Fix the docs", "lineup/ah-1-fix-the-docs")
 	h.waitStage("QA-AH-1", lifecycle.Verifying)
