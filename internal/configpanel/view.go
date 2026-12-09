@@ -1,6 +1,7 @@
 package configpanel
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 	"strings"
@@ -146,7 +147,7 @@ func (m Model) legend() []string {
 }
 
 func (m Model) tabLine() string {
-	global, repo := " Global ", " Repo: "+cmpOr(m.repo, "none")+" ▾ "
+	global, repo := " Global ", " Repo: "+cmp.Or(m.repo, "none")+" ▾ "
 	if m.tab == tabGlobal {
 		return " " + head.Render("["+global+"]") + "  " + dim.Render(repo+"   tab switches")
 	}
