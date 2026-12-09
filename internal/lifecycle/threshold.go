@@ -11,11 +11,12 @@ import (
 // ThresholdKind is a kind of work that a threshold counts (PROD-LIFE-003).
 type ThresholdKind string
 
+// The ThresholdKinds (ARCH-LIFE-005).
 const (
-	ThresholdProjects ThresholdKind = "projects"
-	ThresholdBuild    ThresholdKind = "build"
-	ThresholdReview   ThresholdKind = "review"
-	ThresholdQA       ThresholdKind = "qa"
+	ThresholdProjects ThresholdKind = "projects" // the started Leads
+	ThresholdBuild    ThresholdKind = "build"    // the started build Tasks
+	ThresholdReview   ThresholdKind = "review"   // the started review Tasks
+	ThresholdQA       ThresholdKind = "qa"       // the QA Tasks in Verifying
 )
 
 // ThresholdKinds lists every kind in the order that lineup shows them.
@@ -75,6 +76,7 @@ type OverThresholdError struct {
 	Threshold int           `json:"threshold"`
 }
 
+// Error names the kind and the count, for example "over threshold: build 5/5".
 func (e *OverThresholdError) Error() string {
 	return fmt.Sprintf("over threshold: %s %d/%d", e.Kind, e.Count, e.Threshold)
 }

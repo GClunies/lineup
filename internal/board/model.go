@@ -3,6 +3,7 @@
 package board
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"maps"
@@ -33,8 +34,9 @@ type Options struct {
 	// starts a Task from an Issue row. Empty offers only "just go".
 	StartSkills []string
 	// Notify shows one line as a desktop toast. It fires when a build Task
-	// reaches Done, and for the free slot hint. A build Task in Needs you gets
-	// no toast, because Status reports it. A review Task gives no alert.
+	// reaches Ready to land or Done, and for the free slot hint
+	// (PROD-BOARD-019). Any other build Task in Needs you gets no toast,
+	// because Status reports it. A review Task gives no alert.
 	Notify func(text string)
 	// Status reports how many build Tasks, QA Tasks, and Leads are in Needs
 	// you (PROD-BOARD-018). It fires once at start. It fires again when the
@@ -47,7 +49,8 @@ type Options struct {
 	Open func(url string) error
 	// Client replaces the socket client, for tests.
 	Client Client
-	Now    func() time.Time
+	// Now is the clock. Nil uses time.Now.
+	Now func() time.Time
 	// Linear holds the calls to Linear. Tests replace them.
 	Linear Linear
 	// GitHub holds the calls to GitHub for the GitHub Issue rows.
@@ -116,10 +119,11 @@ type (
 	detailMsg  struct {
 		gen  int
 		text string
-		err  error
 	}
 )
 
+// Model is the state of the Board, as a bubbletea model. Update returns a
+// new Model for each message, and View paints it. New builds one.
 type Model struct {
 	opts   Options
 	client Client
@@ -183,10 +187,11 @@ func New(v scheduler.BoardView, opts Options) Model {
 	}
 	m := Model{opts: opts, client: opts.Client, width: 100, height: 30, vp: newDetailPane(), md: markdown.New(true), marked: map[string]bool{}, repoClosed: map[string]bool{}}
 	m.lin = newLinearClients(opts.Linear)
-	m.st = newStarter()
-	m.filter = newFilter()
+	m.st = starter{skillIn: newInput("skill: "), repoIn: newInput("repo: ")}
+	m.filter = newInput("/ ")
 	m.mine = mine{lin: map[string][]linear.Issue{}, team: map[string][]linear.Issue{}, wss: map[string]linear.Workspace{}, fresh: map[string]bool{}}
-	m.box = newCaptureBox()
+	m.box = captureBox{title: newInput("new issue: "), filter: newInput("> ")}
+	m.box.title.CharLimit = 250
 	m.lay = newSections(opts.Board)
 	m.proj = sections{closed: map[string]bool{}}
 	m.view = readView(opts.ViewFile)
@@ -494,6 +499,14 @@ func newDetailPane() viewport.Model {
 	return vp
 }
 
+// newInput is a text input with the prompt and no styles.
+func newInput(prompt string) textinput.Model {
+	in := textinput.New()
+	in.Prompt = prompt
+	in.SetStyles(textinput.Styles{})
+	return in
+}
+
 // paste gives pasted text to the text input that has the focus.
 func (m Model) paste(msg tea.PasteMsg) Model {
 	switch m.mode {
@@ -657,7 +670,7 @@ func (m Model) boardKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		}
 	case "o":
 		if ok {
-			if u := firstNonEmpty(t.PRURL, t.IssueURL); u != "" {
+			if u := cmp.Or(t.PRURL, t.IssueURL); u != "" {
 				open := m.opts.Open
 				return m, func() tea.Msg { return opMsg{label: "open", err: open(u)} }
 			}
@@ -773,14 +786,9 @@ func (m Model) afterOp(msg opMsg) (tea.Model, tea.Cmd) {
 }
 
 func (m Model) afterDetail(msg detailMsg) (tea.Model, tea.Cmd) {
-	if msg.gen != m.detailGen || !m.detail {
-		return m, nil
+	if msg.gen == m.detailGen && m.detail {
+		m.vp.SetContent(msg.text)
 	}
-	if msg.err != nil {
-		m.vp.SetContent(msg.err.Error())
-		return m, nil
-	}
-	m.vp.SetContent(msg.text)
 	return m, nil
 }
 
@@ -842,15 +850,6 @@ func (m Model) showPreview(task string) tea.Cmd {
 	p := m.opts.Preview
 	p.Want(task)
 	return func() tea.Msg { return previewMsg{p.Sync()} }
-}
-
-func firstNonEmpty(ss ...string) string {
-	for _, s := range ss {
-		if s != "" {
-			return s
-		}
-	}
-	return ""
 }
 
 // toasts is the command that toasts v: one line for each build Task that

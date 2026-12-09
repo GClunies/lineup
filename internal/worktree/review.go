@@ -14,10 +14,6 @@ import (
 	"time"
 )
 
-// A review Task reads the PR's code, and a QA Task the merged code, in a
-// detached worktree beside the Repo's main checkout. Plain git makes and
-// removes it, never worktrunk: worktrunk hooks would run that code.
-
 // ReviewPath is <main checkout's parent>/<main checkout's folder>.review-pr-<number>.
 func ReviewPath(main string, number int) string {
 	return filepath.Join(filepath.Dir(main), filepath.Base(main)+".review-pr-"+strconv.Itoa(number))

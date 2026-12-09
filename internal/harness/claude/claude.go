@@ -1,5 +1,6 @@
 // Package claude adapts the Claude Code Harness: the profile folder, the
-// worktree trust entry, the Worker command, and the Stage prompts.
+// worktree trust entry, the Worker command, the Stage prompts, and the usage
+// read (ARCH-HARNESS-001).
 package claude
 
 import (
@@ -88,17 +89,6 @@ func conversationFiles(configDir, id string) (mains, subagents []string, err err
 	return mains, subagents, nil
 }
 
-func stateFile(configDir string) (string, error) {
-	if configDir != "" {
-		return filepath.Join(configDir, ".claude.json"), nil
-	}
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return "", err
-	}
-	return filepath.Join(home, ".claude.json"), nil
-}
-
 // Trust marks the worktree as trusted in Claude's state file, so that an
 // interactive Worker does not stop at the trust dialog. It takes Claude's own
 // lock and replaces the file with one rename. Every other key stays as it was.
@@ -107,10 +97,13 @@ func Trust(configDir, worktree string) error {
 	if err != nil {
 		return err
 	}
-	file, err := stateFile(configDir)
-	if err != nil {
-		return err
+	dir := configDir
+	if dir == "" {
+		if dir, err = os.UserHomeDir(); err != nil {
+			return err
+		}
 	}
+	file := filepath.Join(dir, ".claude.json")
 	if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
 		return err
 	}
@@ -189,8 +182,8 @@ func lock(dir string) (func(), error) {
 	}
 }
 
-// SessionFlags name the session, so that the prompt box, the /resume picker,
-// and the terminal title show the name.
+// SessionFlags returns the flags that name the session, so that the prompt
+// box, the /resume picker, and the terminal title show the name.
 func SessionFlags(name string) []string {
 	return []string{"--name", name}
 }
@@ -283,6 +276,7 @@ func allowedTools(kind lifecycle.Kind) string {
 	return "--allowedTools=Bash(lineup ask:*)"
 }
 
+// TaskInfo is what a Stage prompt tells a Worker about its Task.
 type TaskInfo struct {
 	// ID is the Task's ID on the Board.
 	ID string
@@ -353,14 +347,6 @@ var threadContracts = map[lifecycle.ThreadRule]string{
 }
 
 const conflictContract = " If the PR has a conflict, push a merge of the base branch that resolves it."
-
-func stageContract(stage lifecycle.Stage, bar lifecycle.LandingBar) (string, bool) {
-	if stage == lifecycle.Responding {
-		return threadContracts[bar.Threads] + conflictContract, true
-	}
-	c, ok := contracts[stage]
-	return c, ok
-}
 
 // askContract opens every Stage contract. %[1]s is the Task's ID.
 const askContract = "If you must stop for the user, run `lineup ask %[1]s \"<one question>\"` first, then stop. "
@@ -507,7 +493,10 @@ func Prompt(stage lifecycle.Stage, task TaskInfo, skill, extra string) string {
 	case lifecycle.ProjectDone:
 		return projectDonePrompt(task)
 	}
-	contract, ok := stageContract(stage, task.Bar)
+	contract, ok := contracts[stage]
+	if stage == lifecycle.Responding {
+		contract, ok = threadContracts[task.Bar.Threads]+conflictContract, true
+	}
 	if !ok {
 		return ""
 	}
@@ -599,9 +588,7 @@ func restartNote(b *strings.Builder, task TaskInfo, check string) {
 	}
 	b.WriteString("The user told you, in order:\n")
 	for _, steer := range task.Steers {
-		for _, line := range strings.Split(strings.TrimRight(steer, "\n"), "\n") {
-			b.WriteString("> " + line + "\n")
-		}
+		quote(b, steer)
 	}
 }
 
@@ -670,9 +657,7 @@ func qaPrompt(task TaskInfo, skill, extra string) string {
 			task.PRURL, task.MergeCommit, task.MergedAt.Format(time.RFC3339), task.QAWorktree, task.Repo)
 		if task.Ask != "" {
 			b.WriteString("\nThe build Task had no Issue. Read the user's request below as the Issue:\n\n")
-			for _, line := range strings.Split(strings.TrimRight(task.Ask, "\n"), "\n") {
-				b.WriteString("> " + line + "\n")
-			}
+			quote(&b, task.Ask)
 		}
 		quoteDescription(&b, tracker, task.IssueDescription)
 		if extra != "" {

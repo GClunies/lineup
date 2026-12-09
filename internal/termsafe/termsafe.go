@@ -1,14 +1,14 @@
+// Package termsafe cleans the text of other people before it reaches the
+// terminal. Everything Linear sends is typed by other people: an issue title
+// can carry an escape sequence that rewrites the clipboard (OSC 52), retitles
+// the terminal or fakes screen content. So every string from the API is
+// cleaned once, at decode time, before any of it can reach the screen.
 package termsafe
 
 import (
 	"reflect"
 	"strings"
 )
-
-// Everything Linear sends is typed by other people: an issue title can carry
-// an escape sequence that rewrites the clipboard (OSC 52), retitles the
-// terminal or fakes screen content. So every string from the API is cleaned
-// once, at decode time, before any of it can reach the screen.
 
 // multiline names the fields that are prose (Markdown): they keep their line
 // breaks and tabs. Every other string is a one-line label.
@@ -44,6 +44,7 @@ func Clean(s string, keepBreaks bool) string {
 	return b.String()
 }
 
+// IsControl reports whether r is a C0 or C1 control character or DEL.
 func IsControl(r rune) bool {
 	return r < 0x20 || r == 0x7f || (r >= 0x80 && r <= 0x9f)
 }
@@ -125,7 +126,8 @@ func ScreenSafe(s string) string {
 	return b.String()
 }
 
-// sgrParams: an SGR's parameters are digits, ';' and ':' only.
+// sgrParams reports whether rs holds only the characters of SGR parameters:
+// digits, ';' and ':'.
 func sgrParams(rs []rune) bool {
 	for _, r := range rs {
 		if (r < '0' || r > '9') && r != ';' && r != ':' {

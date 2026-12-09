@@ -141,7 +141,7 @@ func (s *Scheduler) step(ctx context.Context, id string, yes bool) {
 		s.d.Log.Warn("read the Project", "task", id, "project", lead.Project.ID, "err", err)
 		return
 	}
-	qaOn, err := s.qaOn(ctx, p)
+	qaOn, err := s.qaOn(p)
 	if err != nil {
 		s.d.Log.Warn("qa settings", "task", id, "err", err)
 		return
@@ -272,7 +272,7 @@ func (s *Scheduler) qaEnded(issue string, qaOn map[string]bool) bool {
 
 // qaOn reads whether QA is on for each Repo that holds a merged build Task
 // of the Project. It reads files, so only a lane calls it.
-func (s *Scheduler) qaOn(ctx context.Context, p Project) (map[string]bool, error) {
+func (s *Scheduler) qaOn(p Project) (map[string]bool, error) {
 	var repos []string
 	s.call(func() {
 		for _, is := range p.Issues {

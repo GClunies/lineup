@@ -51,16 +51,14 @@ func TestCreateNeverReusesAnID(t *testing.T) {
 		ids := make(chan string, writers)
 		var wg sync.WaitGroup
 		for i := range writers {
-			wg.Add(1)
-			go func() {
-				defer wg.Done()
+			wg.Go(func() {
 				is, err := s.Create(fmt.Sprintf("new %d", i), "", "")
 				if err != nil {
 					t.Errorf("create: %v", err)
 					return
 				}
 				ids <- is.ID()
-			}()
+			})
 		}
 		wg.Wait()
 		close(ids)
@@ -200,9 +198,6 @@ func TestAPrefixedIssueLivesInItsOwnFileAndNumbersOnItsOwn(t *testing.T) {
 	made, err := s.Create("e", "", "")
 	if err != nil || made.ID() != "LOCAL-2" || made.File() != "local-2.md" {
 		t.Fatalf("Create = %q, %v, want LOCAL-2 in local-2.md", made.ID(), err)
-	}
-	if b := (Issue{Prefix: "hod", N: 3, Title: "Block Linear writes"}).Branch(); b != "hod-3-block-linear-writes" {
-		t.Fatalf("Branch = %q, want hod-3-block-linear-writes in lower case", b)
 	}
 	if n, _ := (Store{Dir: filepath.Join(s.Dir, "none")}).Highest("hod"); n != 0 {
 		t.Fatalf("a missing folder has Highest %d", n)

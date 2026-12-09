@@ -28,43 +28,19 @@ import (
 
 // These adapters turn the internal packages into the Scheduler's ports.
 
-type rexPort struct{ c *rex.Client }
-
-func (p rexPort) EnsureSession(ctx context.Context, label string) (string, error) {
-	return p.c.EnsureSession(ctx, label)
-}
-
-func (p rexPort) RenameSession(ctx context.Context, session, label string) error {
-	return p.c.RenameSession(ctx, session, label)
-}
+type rexPort struct{ *rex.Client }
 
 func (p rexPort) NewWindow(ctx context.Context, session, label, cwd string, env map[string]string, argv []string, keep bool) (scheduler.Window, error) {
-	w, err := p.c.NewWindow(ctx, session, label, cwd, env, argv, keep)
+	w, err := p.Client.NewWindow(ctx, session, label, cwd, env, argv, keep)
 	return scheduler.Window(w), err
 }
 
-func (p rexPort) Split(ctx context.Context, session, block, cwd string, argv []string) (string, error) {
-	return p.c.Split(ctx, session, block, cwd, argv)
-}
-
-func (p rexPort) NewBlock(ctx context.Context, session, block, cwd string, env map[string]string, argv []string) (string, error) {
-	return p.c.NewBlock(ctx, session, block, cwd, env, argv)
-}
-
-func (p rexPort) CloseBlock(ctx context.Context, session, block string) error {
-	return p.c.CloseBlock(ctx, session, block)
-}
-
-func (p rexPort) CloseWindow(ctx context.Context, session, window string) error {
-	return p.c.CloseWindow(ctx, session, window)
-}
-
 func (p rexPort) Tabs(ctx context.Context, session string) ([]scheduler.Tab, error) {
-	v, err := p.c.View(ctx, session)
+	v, err := p.View(ctx, session)
+	if rex.IsNotFound(err) {
+		return nil, nil
+	}
 	if err != nil {
-		if rex.IsNotFound(err) {
-			return nil, nil
-		}
 		return nil, err
 	}
 	var out []scheduler.Tab
@@ -74,40 +50,16 @@ func (p rexPort) Tabs(ctx context.Context, session string) ([]scheduler.Tab, err
 	return out, nil
 }
 
-func (p rexPort) RenameWindow(ctx context.Context, session, window, label string) error {
-	return p.c.RenameWindow(ctx, session, window, label)
-}
-
-func (p rexPort) MoveWindow(ctx context.Context, session, window, after string) error {
-	return p.c.MoveWindow(ctx, session, window, after)
-}
-
-func (p rexPort) MoveWindowTo(ctx context.Context, session, window, to string) error {
-	return p.c.MoveWindowTo(ctx, session, window, to)
-}
-
-func (p rexPort) DestroySession(ctx context.Context, session string) error {
-	return p.c.DestroySession(ctx, session)
-}
-
-func (p rexPort) IdleShell(ctx context.Context, session, block string) (bool, error) {
-	return p.c.IdleShell(ctx, session, block)
-}
-
-func (p rexPort) LastExit(ctx context.Context, session, block string) (int, bool, error) {
-	return p.c.LastExit(ctx, session, block)
-}
-
 func (p rexPort) Blocks(ctx context.Context, session string) (map[string]bool, error) {
 	live := map[string]bool{}
 	if session == "" {
 		return live, nil
 	}
-	v, err := p.c.View(ctx, session)
+	v, err := p.View(ctx, session)
+	if rex.IsNotFound(err) {
+		return live, nil
+	}
 	if err != nil {
-		if rex.IsNotFound(err) {
-			return live, nil
-		}
 		return nil, err
 	}
 	for _, w := range v.Windows {
@@ -122,11 +74,11 @@ func (p rexPort) Blocks(ctx context.Context, session string) (map[string]bool, e
 // Rex cannot read, for example one that closed since, keeps its label and has
 // no program.
 func (p rexPort) Panes(ctx context.Context, session, window string) ([]scheduler.Pane, error) {
-	v, err := p.c.View(ctx, session)
+	v, err := p.View(ctx, session)
+	if rex.IsNotFound(err) {
+		return nil, nil
+	}
 	if err != nil {
-		if rex.IsNotFound(err) {
-			return nil, nil
-		}
 		return nil, err
 	}
 	var out []scheduler.Pane
@@ -135,19 +87,15 @@ func (p rexPort) Panes(ctx context.Context, session, window string) ([]scheduler
 			continue
 		}
 		for i, b := range w.BlockIDs {
-			fg, _ := p.c.Foreground(ctx, session, b)
+			fg, _ := p.Foreground(ctx, session, b)
 			out = append(out, scheduler.Pane{BlockID: b, Label: w.Labels[i], Program: fg.Name, Args: procArgs(fg.PID)})
 		}
 	}
 	return out, nil
 }
 
-func (p rexPort) WindowOf(ctx context.Context, block string) (string, error) {
-	return p.c.WindowOf(ctx, block)
-}
-
 func (p rexPort) ProgramStatus(ctx context.Context, session, block string) (scheduler.Status, error) {
-	rs, err := p.c.ProgramStatus(ctx, session, block)
+	rs, err := p.Client.ProgramStatus(ctx, session, block)
 	if err != nil {
 		return scheduler.Status{}, err
 	}
@@ -160,18 +108,14 @@ func (p rexPort) ProgramStatus(ctx context.Context, session, block string) (sche
 }
 
 func (p rexPort) Type(ctx context.Context, session, block, text string) error {
-	return p.c.Type(ctx, session, block, claude.Input(text)...)
+	return p.Client.Type(ctx, session, block, claude.Input(text)...)
 }
 
 func (p rexPort) Focus(ctx context.Context, session, window, block string) error {
-	if err := p.c.Focus(ctx, session, block); err != nil {
+	if err := p.Client.Focus(ctx, session, block); err != nil {
 		return err
 	}
-	return p.c.Show(ctx, session, window)
-}
-
-func (p rexPort) Capture(ctx context.Context, session, block string) (string, error) {
-	return p.c.Capture(ctx, session, block)
+	return p.Show(ctx, session, window)
 }
 
 // rexEvents follows the Rex event stream and reconnects when it drops.
@@ -208,7 +152,7 @@ func rexEvents(ctx context.Context, c *rex.Client, log func(string, ...any)) <-c
 }
 
 type githubPort struct {
-	c      *github.Client
+	*github.Client
 	viewer string
 }
 
@@ -225,9 +169,9 @@ func (p *githubPort) RepoSlug(ctx context.Context, repoPath string) (string, err
 func (p *githubPort) Poll(ctx context.Context, keys []scheduler.PRKey) (map[scheduler.PRKey]scheduler.PRSnapshot, error) {
 	gk := make([]github.Key, len(keys))
 	for i, k := range keys {
-		gk[i] = github.Key{Repo: k.Repo, Branch: k.Branch, Bot: k.Bot}
+		gk[i] = github.Key(k)
 	}
-	prs, err := p.c.Snapshot(ctx, gk)
+	prs, err := p.Snapshot(ctx, gk)
 	if err != nil {
 		return nil, err
 	}
@@ -237,7 +181,7 @@ func (p *githubPort) Poll(ctx context.Context, keys []scheduler.PRKey) (map[sche
 		if err != nil {
 			return nil, err
 		}
-		out[scheduler.PRKey{Repo: k.Repo, Branch: k.Branch, Bot: k.Bot}] = scheduler.PRSnapshot{Number: pr.Number, URL: pr.URL, ClosedAt: pr.ClosedAt, Raw: raw,
+		out[scheduler.PRKey(k)] = scheduler.PRSnapshot{Number: pr.Number, URL: pr.URL, ClosedAt: pr.ClosedAt, Raw: raw,
 			MergeCommit: pr.MergeCommit, MergedAt: pr.MergedAt}
 	}
 	return out, nil
@@ -246,18 +190,15 @@ func (p *githubPort) Poll(ctx context.Context, keys []scheduler.PRKey) (map[sche
 func (p *githubPort) ReviewPRs(ctx context.Context, keys []scheduler.ReviewKey) (map[scheduler.ReviewKey]scheduler.ReviewSnapshot, error) {
 	refs := make([]github.PRRef, len(keys))
 	for i, k := range keys {
-		refs[i] = github.PRRef{Repo: k.Repo, Number: k.Number}
+		refs[i] = github.PRRef(k)
 	}
-	prs, err := p.c.ReviewedPRs(ctx, p.viewer, refs)
+	prs, err := p.ReviewedPRs(ctx, p.viewer, refs)
 	if err != nil {
 		return nil, err
 	}
 	out := map[scheduler.ReviewKey]scheduler.ReviewSnapshot{}
 	for ref, pr := range prs {
-		out[scheduler.ReviewKey{Repo: ref.Repo, Number: ref.Number}] = scheduler.ReviewSnapshot{
-			Repo: pr.Repo, Number: pr.Number, URL: pr.URL, Title: pr.Title, State: pr.State,
-			Fork: pr.Fork, Head: pr.Head, Base: pr.Base, ReviewedAt: pr.ReviewedAt,
-		}
+		out[scheduler.ReviewKey(ref)] = scheduler.ReviewSnapshot(*pr)
 	}
 	return out, nil
 }
@@ -276,16 +217,8 @@ func (p *githubPort) Signals(prev, cur *scheduler.PRSnapshot) []lifecycle.Signal
 	return github.Signals(decode(prev), decode(cur), p.viewer)
 }
 
-func (p *githubPort) Merge(ctx context.Context, repo string, n int) error {
-	return p.c.Merge(ctx, repo, n)
-}
-
 func (p *githubPort) SearchPRs(ctx context.Context, searches []github.Search) (map[string][]github.PullRequest, error) {
-	return p.c.SearchPRs(ctx, p.viewer, searches)
-}
-
-func (p *githubPort) TeamMembers(ctx context.Context, teams []string) (map[string][]string, error) {
-	return p.c.TeamMembers(ctx, teams)
+	return p.Client.SearchPRs(ctx, p.viewer, searches)
 }
 
 type worktreePort struct{ bin string }
@@ -373,10 +306,7 @@ func (p harnessPort) Prompt(ctx context.Context, w scheduler.WorkerSpec) (string
 	st := res.Stages[w.Stage]
 	info := claude.TaskInfo{ID: w.Task, Ask: w.Text, PRURL: w.PRURL, Branch: w.Branch, Repo: w.Repo, PR: res.PR,
 		ReviewCycle: w.ReviewCycle, Bar: w.Bar, Standing: w.Standing, Restart: w.Restart, Steers: w.Steers,
-		Brief: w.Brief, Results: w.Results}
-	if q := w.Question; q != nil {
-		info.Question = &claude.QuestionInfo{Task: q.Task, Title: q.Title, Repo: q.Repo, Stage: q.Stage, Text: q.Text}
-	}
+		Brief: w.Brief, Results: w.Results, Question: (*claude.QuestionInfo)(w.Question)}
 	switch w.Kind {
 	case lifecycle.KindReview:
 		info.ReviewWorktree, info.Queue = w.Worktree, w.Queue
@@ -733,12 +663,12 @@ func (m trackerMux) CompleteProject(ctx context.Context, p scheduler.Project) er
 	return pt.CompleteProject(ctx, p)
 }
 
-type trackerPort struct{ cfg *config.Global }
+type linearTracker struct{ cfg *config.Global }
 
 // Project finds the Linear Project that ref names in the signed-in
 // workspaces. Its overview is the Brief (PROD-PROJ-003). With no signed-in
 // workspace, the Projects of Linear are off.
-func (p *trackerPort) Project(ctx context.Context, ref string) (scheduler.Project, error) {
+func (p *linearTracker) Project(ctx context.Context, ref string) (scheduler.Project, error) {
 	wss, err := linear.Workspaces()
 	if err != nil {
 		return scheduler.Project{}, err
@@ -763,14 +693,14 @@ func (p *trackerPort) Project(ctx context.Context, ref string) (scheduler.Projec
 }
 
 // ProjectsOn reports whether a Linear workspace is signed in.
-func (p *trackerPort) ProjectsOn() bool {
+func (p *linearTracker) ProjectsOn() bool {
 	wss, err := linear.Workspaces()
 	return err == nil && len(wss) > 0
 }
 
 // CreateProject creates the Linear Project in the signed-in workspace that
 // has its team (PROD-PROJ-032).
-func (p *trackerPort) CreateProject(ctx context.Context, np scheduler.NewProject) (scheduler.Project, error) {
+func (p *linearTracker) CreateProject(ctx context.Context, np scheduler.NewProject) (scheduler.Project, error) {
 	c, ws, team, err := p.team(ctx, np.Team)
 	if err != nil {
 		return scheduler.Project{}, err
@@ -796,7 +726,7 @@ func issueState(stateType string) scheduler.IssueState {
 
 // CompleteProject marks the Linear Project completed in the workspace that
 // holds it (PROD-PROJ-014).
-func (p *trackerPort) CompleteProject(ctx context.Context, pr scheduler.Project) error {
+func (p *linearTracker) CompleteProject(ctx context.Context, pr scheduler.Project) error {
 	wss, err := linear.Workspaces()
 	if err != nil {
 		return err
@@ -809,7 +739,7 @@ func (p *trackerPort) CompleteProject(ctx context.Context, pr scheduler.Project)
 	return fmt.Errorf("not signed in to the Linear workspace %s: run `lineup login %s`", pr.Workspace, pr.Workspace)
 }
 
-func (p *trackerPort) client(wsID string) (*linear.Client, linear.Workspace, error) {
+func (p *linearTracker) client(wsID string) (*linear.Client, linear.Workspace, error) {
 	wss, err := linear.Workspaces()
 	if err != nil {
 		return nil, linear.Workspace{}, err
@@ -822,7 +752,7 @@ func (p *trackerPort) client(wsID string) (*linear.Client, linear.Workspace, err
 	return nil, linear.Workspace{}, fmt.Errorf("not signed in to Linear workspace %s: run `lineup login`", wsID)
 }
 
-func (p *trackerPort) issue(ctx context.Context, wsID, identifier string) (linear.Issue, error) {
+func (p *linearTracker) issue(ctx context.Context, wsID, identifier string) (linear.Issue, error) {
 	c, _, err := p.client(wsID)
 	if err != nil {
 		return linear.Issue{}, err
@@ -830,7 +760,7 @@ func (p *trackerPort) issue(ctx context.Context, wsID, identifier string) (linea
 	return c.Issue(ctx, identifier)
 }
 
-func (p *trackerPort) setDescription(ctx context.Context, wsID, issueID, description string) error {
+func (p *linearTracker) setDescription(ctx context.Context, wsID, issueID, description string) error {
 	c, _, err := p.client(wsID)
 	if err != nil {
 		return err
@@ -838,7 +768,7 @@ func (p *trackerPort) setDescription(ctx context.Context, wsID, issueID, descrip
 	return c.SetDescription(ctx, issueID, description)
 }
 
-func (p *trackerPort) Lookup(ctx context.Context, identifier string) (scheduler.Issue, error) {
+func (p *linearTracker) Lookup(ctx context.Context, identifier string) (scheduler.Issue, error) {
 	wss, err := linear.Workspaces()
 	if err != nil {
 		return scheduler.Issue{}, err
@@ -865,7 +795,7 @@ func (p *trackerPort) Lookup(ctx context.Context, identifier string) (scheduler.
 	return scheduler.Issue{}, fmt.Errorf("issue %s: %w", identifier, errors.Join(errs...))
 }
 
-func (p *trackerPort) Begin(ctx context.Context, is scheduler.Issue) error {
+func (p *linearTracker) Begin(ctx context.Context, is scheduler.Issue) error {
 	c, _, err := p.client(is.Workspace)
 	if err != nil {
 		return err
@@ -873,7 +803,7 @@ func (p *trackerPort) Begin(ctx context.Context, is scheduler.Issue) error {
 	return c.AssignToMe(ctx, is.ID)
 }
 
-func (p *trackerPort) SetStatus(ctx context.Context, is scheduler.Issue, event string) error {
+func (p *linearTracker) SetStatus(ctx context.Context, is scheduler.Issue, event string) error {
 	c, ws, err := p.client(is.Workspace)
 	if err != nil {
 		return err
@@ -889,13 +819,13 @@ func (p *trackerPort) SetStatus(ctx context.Context, is scheduler.Issue, event s
 	return c.SetStatusByName(ctx, full, status)
 }
 
-func (p *trackerPort) Description(ctx context.Context, is scheduler.Issue) (string, error) {
+func (p *linearTracker) Description(ctx context.Context, is scheduler.Issue) (string, error) {
 	full, err := p.issue(ctx, is.Workspace, is.Identifier)
 	return full.Description, err
 }
 
 // Create files the fix Issue, assigned to the user, where fixTeam puts it.
-func (p *trackerPort) Create(ctx context.Context, build *scheduler.Issue, repo, title, description string) (scheduler.Issue, error) {
+func (p *linearTracker) Create(ctx context.Context, build *scheduler.Issue, repo, title, description string) (scheduler.Issue, error) {
 	c, ws, n, err := p.fixTeam(ctx, build, repo)
 	if err != nil {
 		return scheduler.Issue{}, err
@@ -916,7 +846,7 @@ func (p *trackerPort) Create(ctx context.Context, build *scheduler.Issue, repo, 
 // fixTeam is the team and the Project of the build Task's Issue. With no
 // build Issue, it is the first of the Repo's teams, in the first signed-in
 // workspace that has the team (PROD-QA-011).
-func (p *trackerPort) fixTeam(ctx context.Context, build *scheduler.Issue, repo string) (*linear.Client, linear.Workspace, linear.NewIssue, error) {
+func (p *linearTracker) fixTeam(ctx context.Context, build *scheduler.Issue, repo string) (*linear.Client, linear.Workspace, linear.NewIssue, error) {
 	if build != nil {
 		c, ws, err := p.client(build.Workspace)
 		if err != nil {
@@ -938,7 +868,7 @@ func (p *trackerPort) fixTeam(ctx context.Context, build *scheduler.Issue, repo 
 }
 
 // team is the team of the key in the first signed-in workspace that has it.
-func (p *trackerPort) team(ctx context.Context, key string) (*linear.Client, linear.Workspace, linear.Team, error) {
+func (p *linearTracker) team(ctx context.Context, key string) (*linear.Client, linear.Workspace, linear.Team, error) {
 	wss, err := linear.Workspaces()
 	if err != nil {
 		return nil, linear.Workspace{}, linear.Team{}, err
@@ -1167,7 +1097,7 @@ type configPort struct {
 	judge  route.Judge
 }
 
-// linearIssues is the part of trackerPort that the routing of a Linear Issue uses.
+// linearIssues is the part of linearTracker that the routing of a Linear Issue uses.
 type linearIssues interface {
 	issue(ctx context.Context, wsID, identifier string) (linear.Issue, error)
 	setDescription(ctx context.Context, wsID, issueID, description string) error
@@ -1320,7 +1250,7 @@ func (p configPort) QA(repo string) (scheduler.QA, error) {
 
 func (p configPort) Merged(repo string, overrides map[string]string) (scheduler.Merged, error) {
 	m, err := p.cfg.Merged(repo, overrides)
-	return scheduler.Merged{CloseTab: m.CloseTab, KeepWorktree: m.KeepWorktree}, err
+	return scheduler.Merged(m), err
 }
 
 func (p configPort) RepoForGitHub(slug string) (string, bool) { return p.cfg.CheckoutFor(slug) }

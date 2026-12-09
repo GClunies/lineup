@@ -30,10 +30,6 @@ const ownLimit = 200
 
 const ownFields = "id,repository,number,title,body,url,state,labels,assignees,author,isPullRequest"
 
-type ghUser struct {
-	Login string `json:"login"`
-}
-
 type ghOwn struct {
 	ghIssue
 	// Node is the GraphQL node ID that the blocker read takes.
@@ -41,9 +37,9 @@ type ghOwn struct {
 	Repository struct {
 		NameWithOwner string `json:"nameWithOwner"`
 	} `json:"repository"`
-	Assignees     []ghUser `json:"assignees"`
-	Author        *ghUser  `json:"author"`
-	IsPullRequest bool     `json:"isPullRequest"`
+	Assignees     []gqlLogin `json:"assignees"`
+	Author        *gqlLogin  `json:"author"`
+	IsPullRequest bool       `json:"isPullRequest"`
 }
 
 // mine applies the rule for the user's own Issue: the user is an
@@ -56,7 +52,7 @@ func (g ghOwn) mine(login string) bool {
 	if len(g.Assignees) == 0 {
 		return g.Author != nil && strings.EqualFold(g.Author.Login, login)
 	}
-	return slices.ContainsFunc(g.Assignees, func(u ghUser) bool { return strings.EqualFold(u.Login, login) })
+	return slices.ContainsFunc(g.Assignees, func(u gqlLogin) bool { return strings.EqualFold(u.Login, login) })
 }
 
 // OwnIssues lists the open Issues of the account login that are its own,

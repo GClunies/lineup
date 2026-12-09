@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"encoding/json"
 	"flag"
 	"fmt"
@@ -57,19 +58,18 @@ func cmdDecide(c scheduler.Client, args []string, out io.Writer) error {
 		return fmt.Errorf("%s does not need you", scheduler.CanonicalID(id))
 	}
 	d := ds[i]
-	id = d.ID
 	j := slices.IndexFunc(d.Choices, func(ch scheduler.Choice) bool { return ch.ID == choiceID })
 	if j < 0 {
 		var ids []string
 		for _, ch := range d.Choices {
 			ids = append(ids, ch.ID)
 		}
-		return fmt.Errorf("%s has no choice %q. Its choices are %s", id, choiceID, strings.Join(ids, ", "))
+		return fmt.Errorf("%s has no choice %q. Its choices are %s", d.ID, choiceID, strings.Join(ids, ", "))
 	}
 	ch := d.Choices[j]
 	switch {
 	case ch.TakesText && strings.TrimSpace(text) == "":
-		return fmt.Errorf(`%w: lineup decide %s %s "<text>"`, errUsage, id, choiceID)
+		return fmt.Errorf(`%w: lineup decide %s %s "<text>"`, errUsage, d.ID, choiceID)
 	case !ch.TakesText && fs.NArg() == 3:
 		return fmt.Errorf("%w: the choice %s takes no text", errUsage, choiceID)
 	}
@@ -127,11 +127,7 @@ func printDecisions(ds []decision, asJSON bool, out io.Writer) error {
 		return nil
 	}
 	for _, d := range ds {
-		note := d.Note
-		if note == "" {
-			note = d.Stage
-		}
-		fmt.Fprintf(out, "%s  %s  %s\n", d.ID, note, d.Title)
+		fmt.Fprintf(out, "%s  %s  %s\n", d.ID, cmp.Or(d.Note, d.Stage), d.Title)
 		for _, ch := range d.Choices {
 			fmt.Fprintf(out, "  %-7s  %s\n", ch.ID, ch.Title)
 		}

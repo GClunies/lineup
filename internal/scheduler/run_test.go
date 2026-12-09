@@ -70,15 +70,11 @@ func (h *harness) waitFlag(id, flag, detail string) {
 // never checks that no Task holds the ID over several steps.
 func (h *harness) never(id string) {
 	h.t.Helper()
-	h.still("LEAD-1", h.leadStage())
+	st, _ := lifecycle.ParseStage(h.task("LEAD-1").StageKey)
+	h.still("LEAD-1", st)
 	if h.has(id) {
 		h.t.Fatalf("the run started %s", id)
 	}
-}
-
-func (h *harness) leadStage() lifecycle.Stage {
-	st, _ := lifecycle.ParseStage(h.task("LEAD-1").StageKey)
-	return st
 }
 
 func branchOf(id string) PRKey {

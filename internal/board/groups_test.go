@@ -112,6 +112,8 @@ func TestBacklogAndDoneStartClosedWithTheirCounts(t *testing.T) {
 	}
 }
 
+// enter on a heading opens or closes its group for this run only
+// (PROD-BOARD-005).
 func TestEnterOnAHeadingTogglesTheGroupForThisRunOnly(t *testing.T) {
 	e := groupEnv(t)
 	e.m.sel = headingKey("Backlog")

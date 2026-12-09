@@ -2,7 +2,6 @@ package main
 
 import (
 	"bytes"
-	"encoding/json"
 	"path/filepath"
 	"testing"
 
@@ -10,11 +9,7 @@ import (
 )
 
 func TestLineupStatuslinePrintsTheLineOfThisWorker(t *testing.T) {
-	data, err := json.Marshal("ENG-590 · Working · Billing")
-	if err != nil {
-		t.Fatal(err)
-	}
-	c, got := fakeScheduler(t, map[string]scheduler.Response{"statusline": {OK: true, Data: data}})
+	c, got := fakeScheduler(t, map[string]scheduler.Response{"statusline": dataReply(t, "ENG-590 · Working · Billing")})
 	dir := t.TempDir()
 	t.Chdir(dir)
 	t.Setenv("REX_BLOCK", "block:590")
@@ -37,11 +32,7 @@ func TestLineupStatuslinePrintsTheLineOfThisWorker(t *testing.T) {
 }
 
 func TestLineupStatuslinePrintsNothingOutsideAWorker(t *testing.T) {
-	empty, err := json.Marshal("")
-	if err != nil {
-		t.Fatal(err)
-	}
-	none, _ := fakeScheduler(t, map[string]scheduler.Response{"statusline": {OK: true, Data: empty}})
+	none, _ := fakeScheduler(t, map[string]scheduler.Response{"statusline": dataReply(t, "")})
 	older, _ := fakeScheduler(t, map[string]scheduler.Response{"statusline": {Error: `unknown op "statusline"`}})
 	for name, c := range map[string]scheduler.Client{
 		"no Task matches":     none,

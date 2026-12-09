@@ -1,6 +1,7 @@
 package config
 
 import (
+	"cmp"
 	"errors"
 	"os"
 	"path/filepath"
@@ -65,8 +66,6 @@ func row(t *testing.T, rows []Setting, path string) Setting {
 	}
 	return rows[i]
 }
-
-func ptr(s string) *string { return &s }
 
 func TestSettingsNameTheLevelOfEachValue(t *testing.T) {
 	f := readEdit(t, t.TempDir(), layeredConfig)
@@ -158,7 +157,7 @@ func TestLayersGiveTheValueAtEachLevel(t *testing.T) {
 				}
 			}
 			switch {
-			case last == nil && s.By != nil, last != nil && (s.By == nil || *s.By != last.At || cmpOr(s.From, s.Path) != last.Path):
+			case last == nil && s.By != nil, last != nil && (s.By == nil || *s.By != last.At || cmp.Or(s.From, s.Path) != last.Path):
 				t.Errorf("%q %s applies %s from %v, and its last set layer is %+v", repo, s.Path, s.Source(), s.From, last)
 			}
 		}
@@ -204,7 +203,6 @@ func TestSettingsAgreeWithResolve(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	orNone := func(s string) string { return cmpOr(s, "none") }
 	for key, rel := range repos {
 		r, err := g.Resolve(filepath.Join(home, rel), nil)
 		if err != nil {
@@ -230,8 +228,8 @@ func TestSettingsAgreeWithResolve(t *testing.T) {
 			want["review_bot.max_review_cycles"] = strconv.Itoa(r.Budgets.ReviewCycles)
 		}
 		for st, sc := range r.Stages {
-			want["stage."+st.Key()+".skill"] = orNone(sc.Skill)
-			want["stage."+st.Key()+".command"] = orNone(sc.Command)
+			want["stage."+st.Key()+".skill"] = cmp.Or(sc.Skill, "none")
+			want["stage."+st.Key()+".command"] = cmp.Or(sc.Command, "none")
 			if st.StartsWorker() {
 				want["stage."+st.Key()+".model"] = sc.Model
 				want["stage."+st.Key()+".effort"] = sc.Effort
@@ -257,16 +255,9 @@ func TestSettingsAgreeWithResolve(t *testing.T) {
 	}
 }
 
-func cmpOr(s, or string) string {
-	if s == "" {
-		return or
-	}
-	return s
-}
-
 func TestApplyWritesAnEditThatLoads(t *testing.T) {
 	f := readEdit(t, t.TempDir(), layeredConfig)
-	if err := f.Apply(Edit{Level: LevelRepo, Repo: "acme/api", Path: "poll_interval", Value: ptr(`"3s"`)}); err != nil {
+	if err := f.Apply(Edit{Level: LevelRepo, Repo: "acme/api", Path: "poll_interval", Value: new(`"3s"`)}); err != nil {
 		t.Fatal(err)
 	}
 	disk := readFile(t, f.Path)
@@ -283,7 +274,7 @@ func TestApplyWritesAnEditThatLoads(t *testing.T) {
 
 func TestApplyKeepsTheFileWhenTheLoaderRefusesTheEdit(t *testing.T) {
 	f := readEdit(t, t.TempDir(), layeredConfig)
-	err := f.Apply(Edit{Level: LevelRepo, Repo: "acme/api", Path: "poll_interval", Value: ptr(`"0s"`)})
+	err := f.Apply(Edit{Level: LevelRepo, Repo: "acme/api", Path: "poll_interval", Value: new(`"0s"`)})
 	if err == nil || !strings.HasSuffix(err.Error(), `repos."acme/api": poll_interval "0s" must be a positive duration such as 30s`) || !strings.HasPrefix(err.Error(), f.Path+": ") {
 		t.Fatalf("err = %v, want the loader's error", err)
 	}
@@ -294,7 +285,7 @@ func TestApplyKeepsTheFileWhenTheLoaderRefusesTheEdit(t *testing.T) {
 
 func TestApplyRefusesALevelThatTheCatalogDoesNotAllow(t *testing.T) {
 	f := readEdit(t, t.TempDir(), layeredConfig)
-	err := f.Apply(Edit{Level: LevelOwner, Repo: "acme/*", Path: "prefix", Value: ptr(`"ac"`)})
+	err := f.Apply(Edit{Level: LevelOwner, Repo: "acme/*", Path: "prefix", Value: new(`"ac"`)})
 	if err == nil || err.Error() != "prefix cannot be set at owner/*: set it at owner/repo" {
 		t.Fatalf("err = %v", err)
 	}
@@ -305,7 +296,7 @@ func TestApplyRefusesALevelThatTheCatalogDoesNotAllow(t *testing.T) {
 			}
 			repo := map[Level]string{LevelOwner: "acme/*", LevelRepo: "acme/api"}[l]
 			path := strings.NewReplacer("<stage>", "default", "<event>", "started", "<workspace>", "acme", "<team>", "ENG", "<field>", "name").Replace(k.Path)
-			if err := f.Apply(Edit{Level: l, Repo: repo, Path: path, Value: ptr("1")}); err == nil || !strings.Contains(err.Error(), "cannot be set at "+l.String()) {
+			if err := f.Apply(Edit{Level: l, Repo: repo, Path: path, Value: new("1")}); err == nil || !strings.Contains(err.Error(), "cannot be set at "+l.String()) {
 				t.Errorf("%s at %s: err = %v", path, l, err)
 			}
 		}
@@ -319,7 +310,7 @@ func TestApplyRefusesAFileThatChangedOnDisk(t *testing.T) {
 	f := readEdit(t, t.TempDir(), layeredConfig)
 	other := layeredConfig + "local_tracker = true\n"
 	write(t, f.Path, other)
-	err := f.Apply(Edit{Level: LevelDefaults, Path: "poll_interval", Value: ptr(`"4s"`)})
+	err := f.Apply(Edit{Level: LevelDefaults, Path: "poll_interval", Value: new(`"4s"`)})
 	if !errors.Is(err, ErrFileChanged) {
 		t.Fatalf("err = %v, want ErrFileChanged", err)
 	}
@@ -337,7 +328,7 @@ func TestAFileThatDoesNotLoadIsReadOnly(t *testing.T) {
 	if s := row(t, f.Settings("acme/api"), "poll_interval"); s.Value != "2s" || s.Source() != "acme/api" {
 		t.Errorf("a file that does not load shows poll_interval = %s from %s", s.Value, s.Source())
 	}
-	if err := f.Apply(Edit{Level: LevelDefaults, Path: "poll_interval", Value: ptr(`"4s"`)}); err == nil || !strings.Contains(err.Error(), f.LoadErr.Error()) {
+	if err := f.Apply(Edit{Level: LevelDefaults, Path: "poll_interval", Value: new(`"4s"`)}); err == nil || !strings.Contains(err.Error(), f.LoadErr.Error()) {
 		t.Fatalf("err = %v", err)
 	}
 	if disk := readFile(t, f.Path); disk != text {
@@ -369,17 +360,17 @@ hidden = []
 		edit Edit
 		want string
 	}{
-		{"a value keeps its comment", Edit{Level: LevelDefaults, Path: "poll_interval", Value: ptr(`"6s"`)},
+		{"a value keeps its comment", Edit{Level: LevelDefaults, Path: "poll_interval", Value: new(`"6s"`)},
 			strings.Replace(text, `poll_interval = "5s" #`, `poll_interval = "6s" #`, 1)},
-		{"a new key follows the keys of its table", Edit{Level: LevelRepo, Repo: "acme/api", Path: "prefix", Value: ptr(`"ac"`)},
+		{"a new key follows the keys of its table", Edit{Level: LevelRepo, Repo: "acme/api", Path: "prefix", Value: new(`"ac"`)},
 			strings.Replace(text, "tracker = \"linear\"\n", "tracker = \"linear\"\nprefix = \"ac\"\n", 1)},
-		{"a new top-level key follows the top-level keys", Edit{Level: LevelTop, Path: "local_tracker", Value: ptr("true")},
+		{"a new top-level key follows the top-level keys", Edit{Level: LevelTop, Path: "local_tracker", Value: new("true")},
 			strings.Replace(text, "]\n\n[defaults]", "]\nlocal_tracker = true\n\n[defaults]", 1)},
-		{"a new table follows the tables of its Repo", Edit{Level: LevelRepo, Repo: "acme/api", Path: "budgets.ci_debug", Value: ptr("2")},
+		{"a new table follows the tables of its Repo", Edit{Level: LevelRepo, Repo: "acme/api", Path: "budgets.ci_debug", Value: new("2")},
 			strings.Replace(text, "name = \"greptile\"\n", "name = \"greptile\"\n[repos.\"acme/api\".budgets]\nci_debug = 2\n", 1)},
-		{"a new Repo gets its table", Edit{Level: LevelRepo, Repo: "acme/web", Path: "review_bot.name", Value: ptr(`"greptile"`)},
+		{"a new Repo gets its table", Edit{Level: LevelRepo, Repo: "acme/web", Path: "review_bot.name", Value: new(`"greptile"`)},
 			strings.Replace(text, "name = \"greptile\"\n", "name = \"greptile\"\n\n[repos.\"acme/web\"]\n[repos.\"acme/web\".review_bot]\nname = \"greptile\"\n", 1)},
-		{"a new table of its own goes at the end", Edit{Level: LevelTop, Path: "layout.agent_size", Value: ptr("40")},
+		{"a new table of its own goes at the end", Edit{Level: LevelTop, Path: "layout.agent_size", Value: new("40")},
 			text + "\n[layout]\nagent_size = 40\n"},
 		{"a removal keeps the trailing comment", Edit{Level: LevelDefaults, Path: "poll_interval"},
 			strings.Replace(text, `poll_interval = "5s" # five seconds`, "# five seconds", 1)},
@@ -404,7 +395,7 @@ func TestApplyRefusesAKeyThatItCannotPlaceSafely(t *testing.T) {
 		{"[defaults]\nbudgets = { ci_debug = 3 }\n", "budgets.ci_debug"},
 	} {
 		f := readEdit(t, t.TempDir(), c.text)
-		err := f.Apply(Edit{Level: LevelDefaults, Path: c.path, Value: ptr("2")})
+		err := f.Apply(Edit{Level: LevelDefaults, Path: c.path, Value: new("2")})
 		if err == nil || !strings.Contains(err.Error(), "edit it in the file") {
 			t.Errorf("%q: set %s: err = %v", c.text, c.path, err)
 		}
@@ -419,7 +410,7 @@ func TestApplyMakesAMissingFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := f.Apply(Edit{Level: LevelTop, Path: "roots", Value: ptr(`["~/repos"]`)}); err != nil {
+	if err := f.Apply(Edit{Level: LevelTop, Path: "roots", Value: new(`["~/repos"]`)}); err != nil {
 		t.Fatal(err)
 	}
 	if got := readFile(t, f.Path); got != "roots = [\"~/repos\"]\n" {
@@ -515,7 +506,7 @@ func TestEveryKeySetsAndRemovesAtEveryLevel(t *testing.T) {
 				for _, path := range paths {
 					f := readEdit(t, dir, string(orig))
 					w := Where{Level: l, Table: repo}
-					for _, value := range []*string{ptr(sampleValue(k)), nil} {
+					for _, value := range []*string{new(sampleValue(k)), nil} {
 						if err := f.Apply(Edit{Level: l, Repo: repo, Path: path, Value: value}); err != nil {
 							t.Fatalf("%s at %s, value %v: %v\n%s", path, w, value != nil, err, f.Text)
 						}

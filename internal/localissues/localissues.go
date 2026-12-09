@@ -19,8 +19,10 @@ import (
 	"strings"
 )
 
+// Status is the value of the status field of an Issue file.
 type Status string
 
+// The statuses of a local Issue, in workflow order.
 const (
 	Backlog  Status = "backlog"
 	Todo     Status = "todo"
@@ -36,15 +38,19 @@ var Statuses = []Status{Backlog, Todo, Started, InReview, Done, Canceled}
 // DefaultPrefix starts the ID of a local Issue whose Repo has no prefix.
 const DefaultPrefix = "local"
 
+// Issue is one local Issue, as its file holds it.
 type Issue struct {
 	// Prefix starts the ID. "" means DefaultPrefix.
-	Prefix    string
-	N         int
-	Title     string
-	Repo      string
-	Status    Status
+	Prefix string
+	// N is the number that ends the ID.
+	N      int
+	Title  string
+	Repo   string // a Repo name or path, or ""
+	Status Status
+	// BlockedBy are the IDs of the local Issues that block this one.
 	BlockedBy []string
-	Body      string
+	// Body is the Markdown after the frontmatter.
+	Body string
 }
 
 // ID is the Issue's ID, in upper case, such as LOCAL-7 or HOD-3.
@@ -140,6 +146,7 @@ func (s Store) List() ([]Issue, []Broken, error) {
 	return out, broken, nil
 }
 
+// Get reads the Issue with the ID id, in any case.
 func (s Store) Get(id string) (Issue, error) {
 	prefix, n, err := s.ParseID(id)
 	if err != nil {
@@ -266,14 +273,13 @@ func split(data []byte) (front, rest string, err error) {
 	if strings.HasPrefix(s, "---\n") || s == "---" {
 		return "", strings.TrimPrefix(s[3:], "\n"), nil
 	}
-	end := strings.Index(s, "\n---\n")
-	if end < 0 {
-		if strings.HasSuffix(s, "\n---") {
-			return s[:len(s)-4], "", nil
-		}
-		return "", "", errors.New("the frontmatter has no closing ---")
+	if front, rest, ok := strings.Cut(s, "\n---\n"); ok {
+		return front, rest, nil
 	}
-	return s[:end], s[end+5:], nil
+	if front, ok := strings.CutSuffix(s, "\n---"); ok {
+		return front, "", nil
+	}
+	return "", "", errors.New("the frontmatter has no closing ---")
 }
 
 // Parse reads one Issue file. Fields other than the four it knows stay in

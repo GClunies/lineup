@@ -1,6 +1,7 @@
 package board
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -190,7 +191,7 @@ func (m Model) localStore() localissues.Store {
 func (l localRow) path() string { return filepath.Join(l.store.Dir, l.is.File()) }
 
 func (l localRow) facts() string {
-	return strings.Join([]string{string(l.is.Status), firstNonEmpty(l.is.Repo, "no repo"), repoLabels([]string{l.path()})[0]}, " · ")
+	return strings.Join([]string{string(l.is.Status), cmp.Or(l.is.Repo, "no repo"), repoLabels([]string{l.path()})[0]}, " · ")
 }
 
 func (l localRow) description(context.Context) (string, error) {
@@ -201,7 +202,7 @@ func (l localRow) description(context.Context) (string, error) {
 // open runs $EDITOR on the file. The Issue rows load again after it.
 func (l localRow) open() tea.Cmd {
 	id := l.is.ID()
-	editor := firstNonEmpty(os.Getenv("EDITOR"), "vi")
+	editor := cmp.Or(os.Getenv("EDITOR"), "vi")
 	return tea.ExecProcess(exec.Command(editor, l.path()), func(err error) tea.Msg {
 		return opMsg{label: "edit", task: id, err: err}
 	})

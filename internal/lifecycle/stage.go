@@ -7,8 +7,15 @@ import (
 	"slices"
 )
 
+// Stage is the place in the lifecycle where a Task waits. Each Stage has one
+// Owner, the Board Group of a Task in it with no flag, and the Kinds that can
+// enter it (ARCH-LIFE-004).
 type Stage int
 
+// The Stages. Working through ReadyToLand are the Stages of a build Task,
+// Reviewing and ReviewReady of a review Task, QAWaiting through QAFailed of a
+// QA Task, and Shaping through ProjectDone of a Lead. Done belongs to each
+// Kind.
 const (
 	Working Stage = iota
 	CIRunning
@@ -34,6 +41,7 @@ const (
 // (PROD-PROJ-002). Each Kind has its own Stages, and Done belongs to each.
 type Kind int
 
+// The Kinds.
 const (
 	KindBuild Kind = iota
 	KindReview
@@ -43,6 +51,7 @@ const (
 
 var kindNames = [...]string{KindBuild: "build", KindReview: "review", KindQA: "qa", KindLead: "lead"}
 
+// String returns the name of the Kind, for example build.
 func (k Kind) String() string { return kindNames[k] }
 
 // Has reports whether a Task of this Kind can be in the Stage.
@@ -55,10 +64,13 @@ var firstStages = [...]Stage{KindBuild: Working, KindReview: Reviewing, KindQA: 
 // Worker keeps the model and effort of this Stage for the Task's whole life.
 func (k Kind) FirstStage() Stage { return firstStages[k] }
 
+// StartsWorker reports whether a Kind starts its Worker in the Stage.
 func (s Stage) StartsWorker() bool { return slices.Contains(firstStages[:], s) }
 
+// MarshalText saves the Kind by its name.
 func (k Kind) MarshalText() ([]byte, error) { return []byte(k.String()), nil }
 
+// UnmarshalText reads a Kind by its name. An unknown name is an error.
 func (k *Kind) UnmarshalText(b []byte) error {
 	for i, name := range kindNames {
 		if name == string(b) {
@@ -81,21 +93,25 @@ const (
 
 func (s kindSet) has(k Kind) bool { return s&(1<<k) != 0 }
 
+// Owner is who a Task waits on in a Stage.
 type Owner int
 
+// The Owners.
 const (
-	OwnerUser Owner = iota
-	OwnerAgent
-	OwnerCI
-	OwnerReviewers
-	OwnerNone
+	OwnerUser      Owner = iota
+	OwnerAgent           // the Task's Worker
+	OwnerCI              // the checks of the PR
+	OwnerReviewers       // the reviewers of the PR, other than the user
+	OwnerNone            // nobody, because the Task is Done
 	// OwnerClock is lineup's clock, which starts each due QA check and each
 	// Issue of a run.
 	OwnerClock
 )
 
+// Group is a group of Task rows on the Board.
 type Group int
 
+// The Groups.
 const (
 	GroupNeedsYou Group = iota
 	GroupWorking
@@ -140,13 +156,13 @@ func Stages() []Stage {
 	return out
 }
 
+// String returns the name of the Stage for people, for example CI running.
 func (s Stage) String() string { return stages[s].name }
 
 // Key is the stage's name in configuration and on the CLI, for example ci_debug.
 func (s Stage) Key() string { return stages[s].key }
 
-func (s Stage) Owner() Owner { return stages[s].owner }
-
+// Agent reports whether the Stage waits on the Task's Worker.
 func (s Stage) Agent() bool { return stages[s].owner == OwnerAgent }
 
 // NeedsWorker reports whether a Task in the Stage needs its Worker's tab, so
@@ -163,12 +179,14 @@ func (s Stage) Started() bool { return s != Done }
 // the order of the constants.
 func (s Stage) MarshalText() ([]byte, error) { return []byte(s.Key()), nil }
 
+// UnmarshalText reads a Stage by its key. An unknown key is an error.
 func (s *Stage) UnmarshalText(b []byte) error {
 	st, err := ParseStage(string(b))
 	*s = st
 	return err
 }
 
+// ParseStage returns the Stage whose key is key, for example ci_debug.
 func ParseStage(key string) (Stage, error) {
 	for i, st := range stages {
 		if st.key == key {
@@ -178,6 +196,7 @@ func ParseStage(key string) (Stage, error) {
 	return 0, fmt.Errorf("unknown stage %q", key)
 }
 
+// String returns the name of the Group on the Board, for example Needs you.
 func (g Group) String() string {
 	return [...]string{"Needs you", "Working", "Waiting", "Done"}[g]
 }
@@ -185,14 +204,15 @@ func (g Group) String() string {
 // Reason says why a Task has the Needs you flag. The empty Reason is no flag.
 type Reason string
 
+// The Reasons.
 const (
-	ReasonQuestion    Reason = "question"
-	ReasonPermission  Reason = "permission"
-	ReasonAuth        Reason = "auth"
-	ReasonError       Reason = "error"
-	ReasonSetupFailed Reason = "setup failed"
-	ReasonStopped     Reason = "stopped"
-	ReasonBudgetSpent Reason = "budget spent"
+	ReasonQuestion    Reason = "question"     // the Worker asks the user a question
+	ReasonPermission  Reason = "permission"   // the Worker waits for a permission
+	ReasonAuth        Reason = "auth"         // the Worker waits for a sign-in
+	ReasonError       Reason = "error"        // the Worker failed
+	ReasonSetupFailed Reason = "setup failed" // the setup of the worktree failed
+	ReasonStopped     Reason = "stopped"      // the Worker stopped before its Stage contract
+	ReasonBudgetSpent Reason = "budget spent" // a Loop budget is spent
 	// ReasonTabClosed means the Worker's tab is gone in a Stage that needs the
 	// Worker. The user closed the tab, or Rex lost it. lineup opens no tab.
 	ReasonTabClosed Reason = "tab closed"
@@ -202,7 +222,7 @@ const (
 	// ReasonDraft is a passing PR that is a draft. lineup never marks a PR
 	// ready, so it waits for the user to.
 	ReasonDraft       Reason = "draft"
-	ReasonNoBotReview Reason = "no bot review"
+	ReasonNoBotReview Reason = "no bot review" // the review bot did not score the head in time
 	// ReasonDrafts is a Responding Worker that waits for the user to decide
 	// its Draft replies. The detail counts them.
 	ReasonDrafts Reason = "drafts"
@@ -237,14 +257,16 @@ func (r Reason) Transient() bool {
 	return false
 }
 
+// Outcome says how a Done Task ended.
 type Outcome string
 
+// The Outcomes.
 const (
-	OutcomeNone     Outcome = ""
-	OutcomeMerged   Outcome = "merged"
-	OutcomeClosed   Outcome = "closed"
-	OutcomeReviewed Outcome = "reviewed"
-	OutcomeSkipped  Outcome = "skipped"
+	OutcomeNone     Outcome = ""         // the Task has not ended
+	OutcomeMerged   Outcome = "merged"   // the PR merged
+	OutcomeClosed   Outcome = "closed"   // the user closed the Task, or its PR closed
+	OutcomeReviewed Outcome = "reviewed" // the user reviewed the PR of a review Task
+	OutcomeSkipped  Outcome = "skipped"  // the user skipped the PR of a review Task
 	// A QA Task ends passed by its Worker's pass, accepted by the user's
 	// accept of a fail, or fix filed by the user's fix Issue.
 	OutcomePassed   Outcome = "passed"

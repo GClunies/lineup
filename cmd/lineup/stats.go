@@ -15,15 +15,13 @@ import (
 	"github.com/gclunies/lineup/internal/scheduler"
 )
 
-const statsUsage = "[--by day|week|month] [--since <duration or date>] [--repo <owner>/<repo>] [--kind build|review|qa] [--json]"
-
 // cmdStats prints what the Workers spent and produced in each day, week, or
 // month of a window, then the total (PROD-WORKER-018).
 func cmdStats(c scheduler.Client, args []string, out io.Writer) error {
 	q := scheduler.StatsQuery{}
 	var since, kind string
 	var asJSON bool
-	fs, err := parse("stats", statsUsage, args, func(fs *flag.FlagSet) {
+	fs, err := parse("stats", "[--by day|week|month] [--since <duration or date>] [--repo <owner>/<repo>] [--kind build|review|qa] [--json]", args, func(fs *flag.FlagSet) {
 		fs.StringVar(&q.By, "by", "day", "a row for each day, week, or month")
 		fs.StringVar(&since, "since", "7d", "the window: a count of days such as 30d, of weeks such as 2w, a duration such as 36h, or a date such as 2026-11-01")
 		fs.StringVar(&q.Repo, "repo", "", "count only the Tasks of the Repo owner/repo")

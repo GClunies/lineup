@@ -17,10 +17,11 @@ import (
 // Job is what runs in the Task tab now.
 type Job string
 
+// The Jobs of a Task tab.
 const (
-	JobNone   Job = ""
-	JobSetup  Job = "setup"
-	JobWorker Job = "worker"
+	JobNone   Job = ""       // no tab, or nothing that lineup started
+	JobSetup  Job = "setup"  // worktrunk sets up the worktree
+	JobWorker Job = "worker" // the Worker runs
 	// JobExited is a tab whose program has exited but that Rex keeps open.
 	JobExited Job = "exited"
 )
@@ -399,6 +400,8 @@ type ThresholdView struct {
 	Threshold int                     `json:"threshold"`
 }
 
+// BoardView is the Board as the Scheduler publishes it to each watcher and
+// to the cache file.
 type BoardView struct {
 	// Thresholds holds every kind, in the order of lifecycle.ThresholdKinds.
 	Thresholds []ThresholdView `json:"thresholds"`

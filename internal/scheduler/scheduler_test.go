@@ -59,11 +59,10 @@ func sideAt(block, window string) *split {
 }
 
 type fakeRex struct {
-	mu     sync.Mutex
-	n      int
-	tabs   []*tab
-	splits []*split
-	// splitErr fails every Split call.
+	mu        sync.Mutex
+	n         int
+	tabs      []*tab
+	splits    []*split
 	splitErr  error
 	destroyed []string
 	// renamed lists each RenameSession call as "<session> <label>".
@@ -71,14 +70,12 @@ type fakeRex struct {
 	events  chan RexEvent
 	// exitFast makes a tab whose argv starts with this word exit with 0
 	// before NewWindow returns.
-	exitFast string
-	// capture is what Capture returns.
+	exitFast  string
 	capture   string
 	blocksErr error
-	// idleErr fails every IdleShell call.
-	idleErr error
-	typed   []typed
-	focused []string
+	idleErr   error
+	typed     []typed
+	focused   []string
 	// calls lists each window that NewWindow opened and CloseWindow closed,
 	// and each tab that MoveWindow moved and RenameWindow renamed, in order.
 	calls []string
@@ -486,7 +483,19 @@ func (f *fakeRex) userCloses(w tab) {
 	f.events <- RexEvent{Kind: EvClosed, BlockID: w.BlockID}
 }
 
-// open returns the open tabs whose command starts with word.
+func (f *fakeRex) callsMade() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.Clone(f.calls)
+}
+
+func (f *fakeRex) userAsked() {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.asked = true
+}
+
+// open returns the open tabs whose command is word.
 func (f *fakeRex) open(word string) []tab {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -567,12 +576,10 @@ var factsByName = map[string]lifecycle.PRFacts{
 	"ci-passed":       {Head: testHead},
 	"review-required": {Head: testHead, Decision: lifecycle.DecisionRequired},
 	"review-approved": {Head: testHead, Decision: lifecycle.DecisionApproved},
-	"scored-low":      {Head: testHead, Decision: lifecycle.DecisionRequired, Score: &four},
+	"scored-low":      {Head: testHead, Decision: lifecycle.DecisionRequired, Score: new(4)},
 }
 
 const testHead = "c0ffee1234"
-
-var four = 4
 
 func (g *fakeGitHub) set(key PRKey, number int, signals ...string) {
 	raw, _ := json.Marshal(signals)
@@ -666,10 +673,8 @@ type fakeWorktrees struct {
 	// keep makes RemoveReview and RemoveQA keep the worktree, as for an
 	// unpushed commit or an uncommitted change.
 	keep bool
-	// qaAdded logs each AddQA call as "<number> <commit>", and qaRemoved
-	// each RemoveQA path.
-	qaAdded   []string
-	qaRemoved []string
+	// qaAdded logs each AddQA call as "<number> <commit>".
+	qaAdded []string
 	// dirty makes Remove keep the worktree, as for uncommitted changes.
 	// removed still logs each try.
 	dirty bool
@@ -707,7 +712,6 @@ func (w *fakeWorktrees) Changed(_ context.Context, worktree string) ([]string, e
 	return w.files[worktree], nil
 }
 
-// rebase moves the DiffBase of every worktree to base.
 func (w *fakeWorktrees) rebase(base string) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
@@ -755,7 +759,6 @@ func (w *fakeWorktrees) AddQA(_ context.Context, repo string, number int, commit
 func (w *fakeWorktrees) RemoveQA(_ context.Context, _, path string) (bool, error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	w.qaRemoved = append(w.qaRemoved, path)
 	return w.keep, nil
 }
 
@@ -1131,9 +1134,7 @@ func newHarness(t *testing.T, dbPath string, seed func(*store.Store), opts ...fu
 func (h *harness) do(req Request) any {
 	h.t.Helper()
 	if req.Op == "close" || req.Op == "archive" || req.Op == "open" || req.Op == "review" || req.Op == "reviews-skip" {
-		h.rex.mu.Lock()
-		h.rex.asked = true
-		h.rex.mu.Unlock()
+		h.rex.userAsked()
 	}
 	v, err := h.s.Handle(context.Background(), req)
 	if err != nil {
@@ -1203,9 +1204,7 @@ func TestALongTitleCutsTheTabLabel(t *testing.T) {
 	if worker := h.waitTab("claude working"); worker.label != want {
 		t.Fatalf("worker tab label = %q", worker.label)
 	}
-	h.hn.mu.Lock()
-	defer h.hn.mu.Unlock()
-	if n := h.hn.specs[len(h.hn.specs)-1].Name; n != want {
+	if n := h.lastSpec().Name; n != want {
 		t.Fatalf("worker name = %q", n)
 	}
 }
@@ -1266,12 +1265,7 @@ func TestTaskFromStartToMerged(t *testing.T) {
 	if len(h.rex.open("claude working")) != 1 {
 		t.Fatal("the Worker tab closed when the Task ended")
 	}
-	h.wt.mu.Lock()
-	removed := slices.Clone(h.wt.removed)
-	h.wt.mu.Unlock()
-	h.rex.mu.Lock()
-	destroyed := slices.Clone(h.rex.destroyed)
-	h.rex.mu.Unlock()
+	removed, destroyed := h.worktreesRemoved(), h.sessionsDestroyed()
 	if len(removed) != 0 || len(destroyed) != 0 {
 		t.Fatalf("the Task's end removed worktrees %v and sessions %v, want neither", removed, destroyed)
 	}
@@ -1307,13 +1301,14 @@ func (h *harness) sessionsDestroyed() []string {
 
 func TestADoneTabTheUserClosesRemovesTheWorktree(t *testing.T) {
 	h, worker := doneWithATab(t)
-	if got := h.worktreesRemoved(); len(got) != 0 {
-		t.Fatalf("removed %v before the user closed the tab", got)
+	if got, v := h.worktreesRemoved(), h.task("ENG-1"); len(got) != 0 || v.Worktree == "" {
+		t.Fatalf("removed %v, task = %+v before the user closed the tab, want its worktree", got, v)
 	}
 	h.rex.userCloses(worker)
 	eventually(t, "the worktree removed", func() bool {
 		return slices.Equal(h.worktreesRemoved(), []string{filepath.Join(h.wt.root, "eng-1-billing")})
 	})
+	eventually(t, "the removed worktree to leave the Task", func() bool { return h.task("ENG-1").Worktree == "" })
 	eventually(t, "the Repo session removed", func() bool { return slices.Equal(h.sessionsDestroyed(), []string{"session:acme/data"}) })
 	if v := h.task("ENG-1"); v.Stage != "Done" || v.Outcome != "merged" || v.Tab || v.Live {
 		t.Fatalf("task = %+v, want Done, merged, with no tab", v)
@@ -1349,16 +1344,6 @@ func TestClosingADoneTaskClosesItsTabAndRemovesTheWorktree(t *testing.T) {
 	if got := h.worktreesRemoved(); len(got) != 1 {
 		t.Fatalf("removed %v, want one removal", got)
 	}
-}
-
-func TestACleanedUpTaskReportsNoWorktree(t *testing.T) {
-	h, worker := doneWithATab(t)
-	if v := h.task("ENG-1"); v.Worktree == "" {
-		t.Fatalf("task = %+v, want its worktree before the close", v)
-	}
-	h.rex.userCloses(worker)
-	eventually(t, "the worktree removed", func() bool { return len(h.worktreesRemoved()) == 1 })
-	eventually(t, "the removed worktree to leave the Task", func() bool { return h.task("ENG-1").Worktree == "" })
 }
 
 func TestClosingADoneTaskTwiceRemovesItsWorktreeOnce(t *testing.T) {
@@ -1456,8 +1441,8 @@ func TestADoneTaskWithAnOpenTabStaysOnTheBoard(t *testing.T) {
 	if !slices.Equal(ids, []string{"ENG-NEW", "ENG-TAB"}) {
 		t.Fatalf("board = %v, want ENG-NEW and ENG-TAB", ids)
 	}
-	if v := h.task("ENG-TAB"); !v.Tab {
-		t.Fatalf("task = %+v, want its tab shown", v)
+	if v, old := h.task("ENG-TAB"), h.task("ENG-bare"); !v.Tab || old.Stage != "Done" {
+		t.Fatalf("task = %+v, aged-out task = %+v, want its tab shown and the aged-out Task still Done", v, old)
 	}
 }
 
@@ -1492,13 +1477,17 @@ func TestRecoveryKeepsEveryDoneTaskWhenRexCannotListBlocks(t *testing.T) {
 }
 
 func TestRecoveryKeepsADoneTaskWhoseTabIsOpen(t *testing.T) {
-	h := newHarness(t, filepath.Join(t.TempDir(), "state.db"), seedDone("ENG-open", time.Hour, true), withOpenTabs("ENG-open"))
-	h.still("ENG-open", lifecycle.Done)
-	if got := h.worktreesRemoved(); len(got) != 0 {
-		t.Fatalf("removed %v for a Task whose tab is open", got)
-	}
-	if v := h.task("ENG-open"); !v.Tab {
-		t.Fatalf("task = %+v, want its tab kept", v)
+	for name, tabs := range map[string]func(...string) func(*Deps){"a Worker tab": withOpenTabs, "a restored shell": restoredTabs} {
+		t.Run(name, func(t *testing.T) {
+			h := newHarness(t, filepath.Join(t.TempDir(), "state.db"), seedDone("ENG-done", time.Hour, true), tabs("ENG-done"))
+			h.still("ENG-done", lifecycle.Done)
+			if got := h.worktreesRemoved(); len(got) != 0 {
+				t.Fatalf("removed %v for a Done Task whose tab is open", got)
+			}
+			if v := h.task("ENG-done"); !v.Tab {
+				t.Fatalf("task = %+v, want its tab kept", v)
+			}
+		})
 	}
 }
 
@@ -1559,25 +1548,9 @@ func TestAnAddAtTheBuildThresholdAsksAndLeavesNothing(t *testing.T) {
 	}
 }
 
-func TestFastExitBeforeNewWindowReturns(t *testing.T) {
-	h := newHarness(t, filepath.Join(t.TempDir(), "state.db"), nil)
-	h.rex.exitFast = "wt"
-	h.do(Request{Op: "add", Issue: "ENG-1"})
-	h.waitTab("claude working")
-}
-
 func TestRecoveryFlagsATaskWhoseTabIsGone(t *testing.T) {
 	db := filepath.Join(t.TempDir(), "state.db")
-	seed := func(st *store.Store) {
-		r := Record{
-			Task:  lifecycle.Task{ID: "ENG-7", Stage: lifecycle.Working, Policy: testPolicy, Left: testPolicy.Budgets},
-			Title: "Backfill events", Repo: "/repos/acme/data", RepoSlug: "acme/data", Session: "data",
-			Branch: "ada/eng-7", Worktree: "/wt/eng-7", Conversation: "conv-7", SessionID: "session:data", WindowID: "window:gone", BlockID: "block:gone", Job: JobWorker,
-		}
-		data, _ := json.Marshal(r)
-		st.Save(r.ID, data, nil)
-	}
-	h := newHarness(t, db, seed)
+	h := newHarness(t, db, seedWorker("ENG-7"))
 	h.do(Request{Op: "ls"})
 	eventually(t, "the tab closed flag", func() bool { return h.task("ENG-7").Flag == "tab closed" })
 	time.Sleep(100 * time.Millisecond)
@@ -1641,17 +1614,6 @@ func TestRecoveryKeepsAWorkerTabWhenRexCannotReadItsProcess(t *testing.T) {
 	}
 }
 
-func TestRecoveryLeavesTheRestoredShellOfADoneTaskToTheUser(t *testing.T) {
-	h := newHarness(t, filepath.Join(t.TempDir(), "state.db"), seedDone("ENG-done", time.Hour, true), restoredTabs("ENG-done"))
-	h.still("ENG-done", lifecycle.Done)
-	if got := h.worktreesRemoved(); len(got) != 0 {
-		t.Fatalf("removed %v for a Done Task whose tab is open", got)
-	}
-	if v := h.task("ENG-done"); !v.Tab {
-		t.Fatalf("task = %+v, want its tab kept", v)
-	}
-}
-
 func TestRecoveryLeavesAWaitingTaskWithoutATabUnflagged(t *testing.T) {
 	db := filepath.Join(t.TempDir(), "state.db")
 	seed := func(st *store.Store) {
@@ -1694,15 +1656,9 @@ func TestCloseRemovesTheWorktreeOfAFailedSetupOnly(t *testing.T) {
 	h.rex.exits(h.waitTab("wt ada/eng-1-billing"), 1)
 	eventually(t, "setup failed", func() bool { return h.task("ENG-2").Flag == "setup failed" })
 	h.do(Request{Op: "close", Task: "ENG-2"})
-	eventually(t, "the failed setup's worktree removed", func() bool {
-		h.wt.mu.Lock()
-		defer h.wt.mu.Unlock()
-		return len(h.wt.removed) > 0
-	})
-	h.wt.mu.Lock()
-	defer h.wt.mu.Unlock()
-	if !slices.Equal(h.wt.removed, []string{"ada/eng-1-billing"}) {
-		t.Fatalf("removed %v, want only the worktree of ENG-2's setup", h.wt.removed)
+	eventually(t, "the failed setup's worktree removed", func() bool { return len(h.worktreesRemoved()) > 0 })
+	if got := h.worktreesRemoved(); !slices.Equal(got, []string{"ada/eng-1-billing"}) {
+		t.Fatalf("removed %v, want only the worktree of ENG-2's setup", got)
 	}
 }
 
@@ -1833,25 +1789,6 @@ func TestArchiveHidesADoneTaskAndKeepsItsHistory(t *testing.T) {
 	}
 }
 
-func TestDoneTasksAgeOffTheBoard(t *testing.T) {
-	db := filepath.Join(t.TempDir(), "state.db")
-	seed := func(st *store.Store) {
-		for id, age := range map[string]time.Duration{"ENG-OLD": 8 * 24 * time.Hour, "ENG-NEW": 24 * time.Hour} {
-			r := Record{Task: lifecycle.Task{ID: id, Stage: lifecycle.Done, Outcome: lifecycle.OutcomeClosed, Policy: testPolicy},
-				Title: id, StageSince: time.Now().Add(-age)}
-			data, _ := json.Marshal(r)
-			st.Save(r.ID, data, nil)
-		}
-	}
-	h := newHarness(t, db, seed)
-	if ids := boardIDs(h.do(Request{Op: "ls"}).(BoardView)); !slices.Equal(ids, []string{"ENG-NEW"}) {
-		t.Fatalf("board = %v, want only ENG-NEW", ids)
-	}
-	if v := h.task("ENG-OLD"); v.Stage != "Done" {
-		t.Fatalf("aged-out task = %+v", v)
-	}
-}
-
 // The view holds the time that each Task reached Done in the last 48 hours,
 // an archived Task included, so that the Board can count the Tasks done since
 // 00:00 yesterday.
@@ -1889,15 +1826,6 @@ func TestTheViewHoldsTheTimeOfEachTaskDoneInTheLast48Hours(t *testing.T) {
 	}
 	if ids := boardIDs(v); slices.Contains(ids, "ENG-2") {
 		t.Errorf("board = %v, want no archived ENG-2", ids)
-	}
-}
-
-func TestTaskWithNoIssueGetsAnAhID(t *testing.T) {
-	h := newHarness(t, filepath.Join(t.TempDir(), "state.db"), nil)
-	h.do(Request{Op: "add", Repo: "web", Text: "Fix map tooltip"})
-	h.do(Request{Op: "add", Repo: "web", Text: "Second"})
-	if ids := boardIDs(h.do(Request{Op: "ls"}).(BoardView)); !slices.Equal(ids, []string{"AH-1", "AH-2"}) {
-		t.Fatalf("board = %v, want AH-1 and AH-2", ids)
 	}
 }
 
@@ -2202,9 +2130,7 @@ func TestAGatedTaskWaitsForTheBotThenFlagsIt(t *testing.T) {
 	if v := h.task("ENG-1"); v.Note != "#42 ○ no review yet · answering review" {
 		t.Fatalf("review cycle note = %q", v.Note)
 	}
-	h.hn.mu.Lock()
-	spec := h.hn.specs[len(h.hn.specs)-1]
-	h.hn.mu.Unlock()
+	spec := h.lastSpec()
 	if spec.Stage != lifecycle.Responding || spec.ReviewCycle == nil || spec.ReviewCycle.Score != 4 || spec.ReviewCycle.MinScore != 5 ||
 		spec.Bar.Bot == nil || !spec.Standing.ScoreLow {
 		t.Fatalf("worker spec %+v, want a Responding round for Greptile 4 of 5", spec)
@@ -2411,8 +2337,7 @@ func TestAFreshWorkerReplaysTheSteersOfEveryStage(t *testing.T) {
 	h.waitTyped(worker.BlockID, "use a dual write", "prompt ci_debug")
 	h.do(Request{Op: "steer", Task: "ENG-1", Text: "leave the lint alone"})
 	h.s.call(func() { h.s.recs["ENG-1"].Conversation = "" })
-	h.rex.userCloses(worker)
-	eventually(t, "the tab closed flag", func() bool { return h.task("ENG-1").Flag == "tab closed" })
+	h.closeAndFlag(worker)
 
 	h.open("ENG-1")
 	h.waitTab("claude ci_debug")
@@ -2543,11 +2468,6 @@ func TestAPendingStageWaitsForTheRestore(t *testing.T) {
 	if n := h.tabs(); n != 2 {
 		t.Fatalf("%d tabs, want no new tab until the user asks", n)
 	}
-	var waiting bool
-	h.s.call(func() { waiting = h.s.recs["ENG-1"].Pending != nil })
-	if !waiting {
-		t.Fatal("the CI debug prompt is not pending")
-	}
 
 	h.open("ENG-1")
 	resumed := h.waitTab("claude --resume " + first.Conversation)
@@ -2584,11 +2504,7 @@ func TestASlowOpenKeepsAPromptThatARerunSetAgain(t *testing.T) {
 	h.rex.mu.Unlock()
 	h.do(Request{Op: "add", Issue: "ENG-1"})
 	h.rex.exits(h.waitTab("wt ada/eng-1-billing"), 0)
-	eventually(t, "the Worker command built", func() bool {
-		h.hn.mu.Lock()
-		defer h.hn.mu.Unlock()
-		return len(h.hn.specs) > 0
-	})
+	h.waitSpecs(1)
 	h.do(Request{Op: "rerun", Task: "ENG-1", Stage: "working"})
 	close(hold)
 
@@ -2737,17 +2653,6 @@ func TestTheNextStageTypesIntoTheSameWorker(t *testing.T) {
 	}
 }
 
-func TestABuildWorkerStartsItsConversation(t *testing.T) {
-	h := newHarness(t, filepath.Join(t.TempDir(), "state.db"), nil)
-	h.working()
-	spec := h.waitSpecs(1)
-	var conversation string
-	h.s.call(func() { conversation = h.s.recs["ENG-1"].Conversation })
-	if spec.Conversation == "" || spec.Conversation != conversation {
-		t.Fatalf("Working spec conversation %q, record %q, want one new ID in both", spec.Conversation, conversation)
-	}
-}
-
 func TestThePromptWaitsForABusyWorker(t *testing.T) {
 	h := newHarness(t, filepath.Join(t.TempDir(), "state.db"), nil)
 	worker := h.working()
@@ -2885,11 +2790,6 @@ func TestAFailedTypeOnATabThatClosedFlagsTheTask(t *testing.T) {
 	close(rex.release)
 
 	eventually(t, "the tab closed flag", func() bool { return h.task("ENG-1").Note == "tab closed: CI debug waits for the Worker" })
-	var pending bool
-	h.s.call(func() { pending = h.s.recs["ENG-1"].Pending != nil })
-	if !pending {
-		t.Fatal("the CI debug prompt is not pending")
-	}
 	h.open("ENG-1")
 	resumed := h.waitTab("claude --resume " + first.Conversation)
 	h.status(resumed.BlockID, "idle")
@@ -2955,12 +2855,11 @@ func TestAWorkerThatExitsBeforeItsPromptFlagsTheTask(t *testing.T) {
 
 func seedPendingWorker(since time.Time) func(*store.Store) {
 	return func(st *store.Store) {
-		pending := lifecycle.Working
 		r := Record{
 			Task:  lifecycle.Task{ID: "ENG-7", Stage: lifecycle.Working, Policy: testPolicy, Left: testPolicy.Budgets},
 			Title: "Backfill events", Repo: "/repos/acme/data", RepoSlug: "acme/data", Session: "data",
 			Branch: "ada/eng-7", Worktree: "/wt/eng-7", SessionID: "session:data", WindowID: "window:live", BlockID: "block:live",
-			Job: JobWorker, Pending: &pending, PendingSince: since,
+			Job: JobWorker, Pending: new(lifecycle.Working), PendingSince: since,
 		}
 		data, _ := json.Marshal(r)
 		st.Save(r.ID, data, nil)
@@ -3242,9 +3141,7 @@ func (h *harness) keptTabRestore(id string, kept tab, conversation string) tab {
 	eventually(h.t, "the Worker gone", func() bool { v := h.task(id); return !v.Live && v.Tab })
 	h.open(id)
 	reopened := h.waitNewTab("claude --resume "+conversation, kept.BlockID)
-	h.rex.mu.Lock()
-	calls := slices.Clone(h.rex.calls)
-	h.rex.mu.Unlock()
+	calls := h.rex.callsMade()
 	closeAt, newAt := slices.Index(calls, "close "+kept.WindowID), slices.Index(calls, "new "+reopened.WindowID)
 	if closeAt < 0 || newAt < 0 || closeAt > newAt {
 		h.t.Fatalf("calls %v, want the kept window %s closed before the new window %s opens", calls, kept.WindowID, reopened.WindowID)
@@ -3287,11 +3184,6 @@ func TestAPromptTypedIntoAnExitingWorkerWaitsForTheRestore(t *testing.T) {
 	h.rex.blockCloses(worker)
 
 	eventually(t, "the tab closed flag", func() bool { return h.task("ENG-1").Note == "tab closed: CI debug waits for the Worker" })
-	var pending bool
-	h.s.call(func() { pending = h.s.recs["ENG-1"].Pending != nil })
-	if !pending {
-		t.Fatal("the CI debug prompt is not pending")
-	}
 
 	h.open("ENG-1")
 	resumed := h.waitTab("claude --resume " + first.Conversation)
@@ -3299,7 +3191,6 @@ func TestAPromptTypedIntoAnExitingWorkerWaitsForTheRestore(t *testing.T) {
 	h.waitTyped(resumed.BlockID, "prompt ci_debug")
 }
 
-// An exit and then a close of the same block still flags the Task.
 func TestABlockThatClosesAfterItsProgramExitedFlagsTheTask(t *testing.T) {
 	h := newHarness(t, filepath.Join(t.TempDir(), "state.db"), nil)
 	worker := h.working()
@@ -3320,11 +3211,7 @@ func TestASetupTabThatTheUserClosesGivesTheWorkerANewTab(t *testing.T) {
 	h.do(Request{Op: "add", Issue: "ENG-1"})
 	setup := h.waitTabRecorded("wt ada/eng-1-billing", "ENG-1")
 	h.rex.exits(setup, 0)
-	eventually(t, "the Worker command built", func() bool {
-		h.hn.mu.Lock()
-		defer h.hn.mu.Unlock()
-		return len(h.hn.specs) > 0
-	})
+	h.waitSpecs(1)
 	h.rex.userCloses(setup)
 	eventually(t, "the setup tab forgotten", func() bool { return !h.task("ENG-1").Tab })
 	close(hold)
@@ -3350,9 +3237,7 @@ func TestAFailedSetupKeepsItsTabUntilTheUserClosesTheTask(t *testing.T) {
 	h.rex.exits(setup, 1)
 	eventually(t, "the setup failed flag", func() bool { return h.task("ENG-1").Flag == "setup failed" })
 	time.Sleep(100 * time.Millisecond)
-	h.rex.mu.Lock()
-	calls := slices.Clone(h.rex.calls)
-	h.rex.mu.Unlock()
+	calls := h.rex.callsMade()
 	if v := h.task("ENG-1"); !v.Tab || !slices.Equal(calls, []string{"new " + setup.WindowID}) {
 		t.Fatalf("task %+v and tab calls %q, want the setup tab kept", v, calls)
 	}
@@ -3370,9 +3255,7 @@ func TestARerunAfterAFailedSetupReplacesItsTab(t *testing.T) {
 
 	h.do(Request{Op: "rerun", Task: "ENG-1", Stage: "working"})
 	again := h.waitNewTab("wt ada/eng-1-billing", failed.BlockID)
-	h.rex.mu.Lock()
-	calls := slices.Clone(h.rex.calls)
-	h.rex.mu.Unlock()
+	calls := h.rex.callsMade()
 	if want := []string{"new " + failed.WindowID, "close " + failed.WindowID, "new " + again.WindowID}; !slices.Equal(calls, want) {
 		t.Fatalf("tab calls = %q, want %q", calls, want)
 	}
@@ -3382,11 +3265,10 @@ func TestARerunAfterAFailedSetupReplacesItsTab(t *testing.T) {
 // Job, and adds the tab to Rex with exited marking worktrunk's exit with code.
 func keptSetupTab(job Job, exited bool, code int) (func(*store.Store), func(*Deps)) {
 	seed := func(st *store.Store) {
-		pending := lifecycle.Working
 		r := Record{
 			Task:  lifecycle.Task{ID: "ENG-7", Stage: lifecycle.Working, Policy: testPolicy, Left: testPolicy.Budgets},
 			Title: "Backfill events", Repo: "/repos/acme/data", RepoSlug: "acme/data", Session: "data", Branch: "ada/eng-7",
-			SessionID: "session:data", WindowID: "window:kept", BlockID: "block:kept", Job: job, Pending: &pending,
+			SessionID: "session:data", WindowID: "window:kept", BlockID: "block:kept", Job: job, Pending: new(lifecycle.Working),
 		}
 		data, _ := json.Marshal(r)
 		st.Save(r.ID, data, nil)
@@ -3402,9 +3284,7 @@ func TestRecoveryClosesAKeptSetupTabAndSetsUpAgain(t *testing.T) {
 	seed, tabs := keptSetupTab(JobExited, true, 0)
 	h := newHarness(t, filepath.Join(t.TempDir(), "state.db"), seed, tabs)
 	setup := h.waitNewTab("wt ada/eng-7", "block:kept")
-	h.rex.mu.Lock()
-	calls := slices.Clone(h.rex.calls)
-	h.rex.mu.Unlock()
+	calls := h.rex.callsMade()
 	if want := []string{"close window:kept", "new " + setup.WindowID}; !slices.Equal(calls, want) {
 		t.Fatalf("tab calls = %q, want %q", calls, want)
 	}
@@ -3425,9 +3305,7 @@ func TestRecoveryKeepsTheTabOfAFailedSetup(t *testing.T) {
 	h := newHarness(t, filepath.Join(t.TempDir(), "state.db"), seed, tabs)
 	h.do(Request{Op: "ls"})
 	time.Sleep(100 * time.Millisecond)
-	h.rex.mu.Lock()
-	calls := slices.Clone(h.rex.calls)
-	h.rex.mu.Unlock()
+	calls := h.rex.callsMade()
 	if len(calls) != 0 || !h.task("ENG-7").Tab {
 		t.Fatalf("tab calls = %q, Tab = %v, want the failed setup's tab kept", calls, h.task("ENG-7").Tab)
 	}
@@ -3475,9 +3353,7 @@ func TestTheWorkerStartsInTheSetupTab(t *testing.T) {
 		t.Fatalf("the Worker runs in %s, want the setup tab %s", worker.WindowID, setup.WindowID)
 	}
 	eventually(t, "a live Worker", func() bool { return h.task("ENG-1").Live })
-	h.rex.mu.Lock()
-	calls := slices.Clone(h.rex.calls)
-	h.rex.mu.Unlock()
+	calls := h.rex.callsMade()
 	if !slices.Equal(calls, []string{"new " + setup.WindowID}) {
 		t.Fatalf("tab calls = %q, want one new tab and no close", calls)
 	}

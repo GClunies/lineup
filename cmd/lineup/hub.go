@@ -109,23 +109,14 @@ const agentSettings = `{
 }
 `
 
-// agentTab is one Hub tab: a Board view, and a Claude agent beside it on the
-// side that the [layout] table sets.
-type agentTab struct {
-	window, view, agent string // Rex window label, Board block label, agent block label
-	boardArgs           []string
-	role                []byte
-	settings            string
-	bg                  string // agent pane background
-	// compose, if set, fills in role and settings when the Hub writes them
-	// into dir, the agent's folder.
-	compose func(dir string, role []byte, settings string) ([]byte, string, error)
-}
-
-// agentTabs are in Hub tab order.
-var agentTabs = []agentTab{
-	{hubSession, "BOARD", "LINEUP", []string{"board"}, agentRole, agentSettings, "#1b2733", composeAgent},
-}
+// The Hub has one tab, labeled as its session (PROD-TABS-001). These are the
+// labels of its two panes, the Board and the agent beside it, and the agent
+// pane's background.
+const (
+	boardPane       = "BOARD"
+	agentPane       = "LINEUP"
+	agentBackground = "#1b2733"
+)
 
 // agentSplits are the rex split directions that put the agent, the new block,
 // on each side of the Board (PROD-TABS-018).
@@ -133,26 +124,23 @@ var agentSplits = map[config.AgentSide]string{
 	config.AgentLeft: "left", config.AgentRight: "right", config.AgentTop: "above", config.AgentBottom: "below",
 }
 
-// activeTab is the tab that a new Hub opens on.
-const activeTab = hubSession
-
-// formerLabels are the labels that a Hub tab had before a rename, newest
-// first, by its label now.
-var formerLabels = map[string][]string{hubSession: {"lineup", "hub"}}
+// formerLabels are the labels that the Hub tab had before a rename, newest
+// first.
+var formerLabels = []string{"lineup", "hub"}
 
 // retiredTabs are the labels of tabs that no longer exist. Their windows hold
 // a board with no agent, or a former agent, so openHub closes them.
 var retiredTabs = []string{"orchestrate", "plan", "review"}
 
-// renamed is the Hub window to relabel as label: the one under the tab's
-// former label, when no window has the label yet. The rename keeps the agent
+// renamed is the Hub window to relabel as the Hub tab: the one under a former
+// label, when no window has the tab's label yet. The rename keeps the agent
 // that runs there. openHub keeps a window that it does not know, so a new tab
 // beside the old one would run a second agent.
-func renamed(windows map[string]hubWindow, label string) (hubWindow, bool) {
-	if _, now := windows[label]; now {
+func renamed(windows map[string]hubWindow) (hubWindow, bool) {
+	if _, now := windows[hubSession]; now {
 		return hubWindow{}, false
 	}
-	for _, old := range formerLabels[label] {
+	for _, old := range formerLabels {
 		if w, ok := windows[old]; ok {
 			return w, true
 		}
@@ -160,20 +148,20 @@ func renamed(windows map[string]hubWindow, label string) (hubWindow, bool) {
 	return hubWindow{}, false
 }
 
-// hubMode is how openHub treats each Hub tab that exists.
+// hubMode is how openHub treats the Hub tab when it exists.
 type hubMode int
 
 const (
 	hubRepair hubMode = iota // lineup: reopen only a broken tab, and the Orchestrator continues its conversation
-	hubFresh                 // lineup restart: reopen every tab, and the Orchestrator starts a new session
+	hubFresh                 // lineup restart: reopen the tab, and the Orchestrator starts a new session
 )
 
-// reopens reports whether openHub closes w, the window of t, and opens the tab
-// again. openHub adds no block to a window that exists, so a tab that lacks its
-// Board or agent pane opens again (PROD-TABS-016). A tab that still runs an agent from before
-// the one agent lacks its agent pane too.
-func (m hubMode) reopens(w hubWindow, t agentTab, idle func(block string) (bool, error)) bool {
-	return m == hubFresh || !slices.Contains(w.Blocks, t.view) || !slices.Contains(w.Blocks, t.agent) || restored(w, t, idle)
+// reopens reports whether openHub closes w, the window of the Hub tab, and
+// opens the tab again. openHub adds no block to a window that exists, so a tab
+// that lacks its Board or agent pane opens again (PROD-TABS-016). A tab that
+// still runs an agent from before the one agent lacks its agent pane too.
+func (m hubMode) reopens(w hubWindow, idle func(block string) (bool, error)) bool {
+	return m == hubFresh || !slices.Contains(w.Blocks, boardPane) || !slices.Contains(w.Blocks, agentPane) || restored(w, idle)
 }
 
 // args are the arguments of lineup hub, the hidden command that a detach of
@@ -195,13 +183,13 @@ func runHub(args []string) error {
 	return fmt.Errorf("usage: lineup hub [--fresh]")
 }
 
-// restored reports whether the Board or agent pane of t in w holds an idle
+// restored reports whether the Board or agent pane in w holds an idle
 // shell, as each pane does after a Rex restart. A Rex restart keeps the pane
 // labels. openHub closes such a window and opens the tab again. A pane that
 // the user added, or one that idle cannot read, counts as live.
-func restored(w hubWindow, t agentTab, idle func(block string) (bool, error)) bool {
+func restored(w hubWindow, idle func(block string) (bool, error)) bool {
 	for i, label := range w.Blocks {
-		if label != t.view && label != t.agent {
+		if label != boardPane && label != agentPane {
 			continue
 		}
 		if ok, err := idle(w.BlockIDs[i]); err == nil && ok {
@@ -222,21 +210,18 @@ func rexRun(args ...string) ([]byte, error) {
 	return out, nil
 }
 
-// prepareAgent writes the agent's folder and trusts it for Claude. openHub
-// calls it on every run, so a new lineup binary or prompt reaches the files at once.
-// Claude reads CLAUDE.md and the settings when a session starts, so a running
-// agent picks them up at its next start.
-func prepareAgent(t agentTab) (string, error) {
-	dir := filepath.Join(stateDir(), strings.ToLower(t.agent))
+// prepareAgent writes the agent's folder and trusts it for Claude
+// (ARCH-ORCH-005). openHub calls it on every run, so a new lineup binary or
+// prompt reaches the files at once. Claude reads CLAUDE.md and the settings
+// when a session starts, so a running agent picks them up at its next start.
+func prepareAgent() (string, error) {
+	dir := filepath.Join(stateDir(), "lineup")
 	if err := os.MkdirAll(filepath.Join(dir, ".claude"), 0o700); err != nil {
 		return "", err
 	}
-	role, settings := t.role, t.settings
-	if t.compose != nil {
-		var err error
-		if role, settings, err = t.compose(dir, role, settings); err != nil {
-			return "", err
-		}
+	role, settings, err := composeAgent(dir)
+	if err != nil {
+		return "", err
 	}
 	if err := writeReplacing(filepath.Join(dir, "CLAUDE.md"), role); err != nil {
 		return "", err
@@ -291,7 +276,7 @@ func trackersLine(on trackersOn) string {
 // composeAgent adds the Tracker sections, and fills in the Local Tracker's
 // folder, the config file, the path of lineup, and the folder of the agent's
 // earlier sessions. dir is the agent's folder.
-func composeAgent(dir string, role []byte, settings string) ([]byte, string, error) {
+func composeAgent(dir string) ([]byte, string, error) {
 	cfg, err := config.Load(configPath())
 	if err != nil {
 		return nil, "", err
@@ -300,7 +285,8 @@ func composeAgent(dir string, role []byte, settings string) ([]byte, string, err
 	if err != nil {
 		return nil, "", err
 	}
-	return agentFiles(role, settings, cfg.LocalIssuesDir(), configPath(), self, sessionsDir(os.Getenv("CLAUDE_CONFIG_DIR"), dir), cfg.TrackedRepos(), cfg.PrefixedRepos())
+	role, settings := agentFiles(agentRole, agentSettings, cfg.LocalIssuesDir(), configPath(), self, sessionsDir(os.Getenv("CLAUDE_CONFIG_DIR"), dir), cfg.TrackedRepos(), cfg.PrefixedRepos())
+	return role, settings, nil
 }
 
 // trackersSection names each table that sets a tracker, and its Tracker.
@@ -344,7 +330,7 @@ func prefixesSection(prefixed []config.PrefixedRepo) []byte {
 	return []byte(b.String())
 }
 
-func agentFiles(role []byte, settings, issuesDir, configFile, self, sessions string, tracked []config.TrackedRepo, prefixed []config.PrefixedRepo) ([]byte, string, error) {
+func agentFiles(role []byte, settings, issuesDir, configFile, self, sessions string, tracked []config.TrackedRepo, prefixed []config.PrefixedRepo) ([]byte, string) {
 	out := slices.Concat(role, linearSection, githubSection, localSection, trackersSection(tracked), prefixesSection(prefixed))
 	out = bytes.ReplaceAll(out, []byte("{{issues}}"), []byte(issuesDir))
 	out = bytes.ReplaceAll(out, []byte("{{config}}"), []byte(configFile))
@@ -356,18 +342,14 @@ func agentFiles(role []byte, settings, issuesDir, configFile, self, sessions str
 		"{{configDir}}": filepath.ToSlash(filepath.Dir(configFile)), "{{lineup}}": self,
 		"{{sessions}}": filepath.ToSlash(sessions),
 	} {
-		q, err := json.Marshal(v)
-		if err != nil {
-			return nil, "", err
-		}
+		q, _ := json.Marshal(v)
 		settings = strings.ReplaceAll(settings, k, strings.Trim(string(q), `"`))
 	}
-	return out, settings, nil
+	return out, settings
 }
 
 type hubWindow struct {
 	ID       string
-	Label    string
 	Blocks   []string // block labels
 	BlockIDs []string
 }
@@ -410,7 +392,7 @@ func hubWindows() (map[string]hubWindow, bool, error) {
 	}
 	ws := map[string]hubWindow{}
 	for _, w := range v.Windows {
-		hw := hubWindow{ID: w.ID, Label: w.Label}
+		hw := hubWindow{ID: w.ID}
 		for _, l := range w.Layers {
 			for _, b := range l.Blocks {
 				hw.Blocks = append(hw.Blocks, b.Label)
@@ -423,8 +405,8 @@ func hubWindows() (map[string]hubWindow, bool, error) {
 }
 
 // openHub starts the Scheduler service, then creates the Hub session or adds
-// back whichever of its tabs is gone. mode says which tabs that exist it opens
-// again. A fresh open creates no Hub session. Each Board retries the socket
+// back its tab when it is gone. mode says whether it opens the tab again when
+// it exists. A fresh open creates no Hub session. The Board retries the socket
 // until it is up.
 func openHub(mode hubMode) error {
 	if _, err := requireTools(); err != nil {
@@ -481,48 +463,43 @@ func openHub(mode hubMode) error {
 			if _, err := rexRun("window", "close", "-s", hubSession, w.ID); err != nil {
 				return err
 			}
-			delete(windows, label)
 		}
 	}
-	for i, t := range agentTabs {
-		// The files are written on every run, as the agent reads them only
-		// when it starts.
-		dir, err := prepareAgent(t)
-		if err != nil {
+	dir, err := prepareAgent()
+	if err != nil {
+		return err
+	}
+	if w, ok := renamed(windows); ok {
+		if _, err := rexRun("window", "rename", "-s", hubSession, w.ID, hubSession); err != nil {
 			return err
 		}
-		if w, ok := renamed(windows, t.window); ok {
-			if _, err := rexRun("window", "rename", "-s", hubSession, w.ID, t.window); err != nil {
+		windows[hubSession] = w
+	}
+	if w, ok := windows[hubSession]; ok && mode.reopens(w, idle) {
+		// A close of the window would end this lineup before the tab opens
+		// again, so a copy in its own session runs the whole open again (ARCH-REX-011).
+		if slices.Contains(w.BlockIDs, os.Getenv("REX_BLOCK")) {
+			log := filepath.Join(stateDir(), "hub.log")
+			if err := detachHub(self, mode.args(), log); err != nil {
 				return err
 			}
-			windows[t.window] = w
+			fmt.Printf("lineup reopens the %s tab from a background process, because this command runs in it. Its log is %s.\n", hubSession, log)
+			return nil
 		}
-		if w, ok := windows[t.window]; ok && mode.reopens(w, t, idle) {
-			// A close of the window would end this lineup before the tab opens
-			// again, so a copy in its own session runs the whole open again (ARCH-REX-011).
-			if slices.Contains(w.BlockIDs, os.Getenv("REX_BLOCK")) {
-				log := filepath.Join(stateDir(), "hub.log")
-				if err := detachHub(self, mode.args(), log); err != nil {
-					return err
-				}
-				fmt.Printf("lineup reopens the %s tab from a background process, because this command runs in it. Its log is %s.\n", t.window, log)
-				return nil
-			}
-			if _, err := rexRun("window", "close", "-s", hubSession, w.ID); err != nil {
-				return err
-			}
-			delete(windows, t.window)
-		}
-		if _, ok := windows[t.window]; !ok {
-			if err := openAgentTab(t, dir, self, claudeBin, t.window == activeTab, mode, cfg.Layout()); err != nil {
-				return err
-			}
-		}
-		// Each run moves every tab to its place, so a Hub from before a new
-		// tab order takes the new order too.
-		if _, err := rexRun("window", "move", "-s", hubSession, t.window, "--index", strconv.Itoa(i+1)); err != nil {
+		if _, err := rexRun("window", "close", "-s", hubSession, w.ID); err != nil {
 			return err
 		}
+		delete(windows, hubSession)
+	}
+	if _, ok := windows[hubSession]; !ok {
+		if err := openAgentTab(dir, self, claudeBin, mode, cfg.Layout()); err != nil {
+			return err
+		}
+	}
+	// Each run moves the tab to the first place, so a Hub of an older form
+	// takes this layout too (PROD-TABS-001).
+	if _, err := rexRun("window", "move", "-s", hubSession, hubSession, "--index", "1"); err != nil {
+		return err
 	}
 	if shell != "" {
 		rexRun("window", "close", "-s", hubSession, shell)
@@ -555,16 +532,15 @@ func startDetached(bin string, args []string, log string) error {
 	return cmd.Process.Release()
 }
 
-// openAgentTab opens the tab, with the agent in dir, the folder that
+// openAgentTab opens the Hub tab, with the agent in dir, the folder that
 // prepareAgent wrote, on the side and at the size that layout sets. Only a
 // repair continues the agent's conversation (ARCH-ORCH-005).
-func openAgentTab(t agentTab, dir, self, claudeBin string, focus bool, mode hubMode, layout config.Layout) error {
-	cmd := agentArgv(os.Getenv("CLAUDE_CONFIG_DIR"), claudeBin, t.window)
+func openAgentTab(dir, self, claudeBin string, mode hubMode, layout config.Layout) error {
+	cmd := agentArgv(os.Getenv("CLAUDE_CONFIG_DIR"), claudeBin, hubSession)
 	if mode == hubRepair && hasConversation(os.Getenv("CLAUDE_CONFIG_DIR"), dir) {
 		cmd = append(cmd, "--continue")
 	}
-	out, err := rexRun(slices.Concat([]string{"window", "new", "-s", hubSession, t.window,
-		"--focus=" + strconv.FormatBool(focus), "--json", "--", self}, t.boardArgs)...)
+	out, err := rexRun("window", "new", "-s", hubSession, hubSession, "--focus=true", "--json", "--", self, "board")
 	if err != nil {
 		return err
 	}
@@ -572,7 +548,7 @@ func openAgentTab(t agentTab, dir, self, claudeBin string, focus bool, mode hubM
 	if err != nil {
 		return err
 	}
-	if _, err := rexRun("block", "rename", "-s", hubSession, view, t.view); err != nil {
+	if _, err := rexRun("block", "rename", "-s", hubSession, view, boardPane); err != nil {
 		return err
 	}
 	split, err := rexRun(slices.Concat([]string{"split", "-s", hubSession, "-b", view, "--split", agentSplits[layout.AgentSide],
@@ -584,10 +560,10 @@ func openAgentTab(t agentTab, dir, self, claudeBin string, focus bool, mode hubM
 	if err != nil {
 		return err
 	}
-	if _, err := rexRun("block", "rename", "-s", hubSession, agent, t.agent); err != nil {
+	if _, err := rexRun("block", "rename", "-s", hubSession, agent, agentPane); err != nil {
 		return err
 	}
-	theme, _ := json.Marshal(map[string]string{"background": t.bg, "scheme": "dark"})
+	theme, _ := json.Marshal(map[string]string{"background": agentBackground, "scheme": "dark"})
 	_, err = rexRun("block", "call", "-s", hubSession, "-b", agent, "set_theme", string(theme))
 	return err
 }
@@ -731,10 +707,8 @@ func boardOptions(path string) board.Options {
 		Backlog:   g.GitHubBacklogLabel(),
 		Checkouts: g.Checkouts,
 	}
-	b, berr := g.Board()
-	opts.Board = b
-	if berr != nil {
-		opts.ConfigErr = "config: " + berr.Error() + " (default layout)"
+	if opts.Board, err = g.Board(); err != nil {
+		opts.ConfigErr = "config: " + err.Error() + " (default layout)"
 	}
 	return opts
 }

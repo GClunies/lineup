@@ -72,6 +72,8 @@ type Where struct {
 	Table string
 }
 
+// String names the level as an error does: the key of its Repo table, else
+// the name of the level.
 func (w Where) String() string {
 	if w.Table != "" {
 		return w.Table
@@ -289,7 +291,8 @@ func (f *File) setting(k Key, path string, at []Where) Setting {
 	s.Group, s.Label = k.place(path)
 	paths := []string{path}
 	if parts := strings.Split(path, "."); parts[0] == "stage" && parts[1] != "default" {
-		if own, ok := ownSkill(parts[1], parts[2]); ok {
+		st, err := lifecycle.ParseStage(parts[1])
+		if own, ok := ownSkills[st]; ok && err == nil && parts[2] == "skill" {
 			s.Key.Default, s.Value = own, own
 		} else {
 			paths = []string{"stage.default." + parts[2], path}

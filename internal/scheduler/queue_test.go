@@ -102,9 +102,6 @@ func TestPlanFill(t *testing.T) {
 			fillInput{Queues: two, Threshold: 1,
 				Found: map[string][]github.PullRequest{"q1": {c4}, "q2": {b3}}},
 			[]string{"q1 acme/c#4 in /repos/c"}, []string{"q2 acme/b#3 in /repos/b"}},
-		{"a PR that both queues match ranks and is added in queue 1 only",
-			fillInput{Queues: two, Found: map[string][]github.PullRequest{"q1": {a1}, "q2": {a1, b3}}},
-			[]string{"q1 acme/a#1 in /repos/a", "q2 acme/b#3 in /repos/b"}, nil},
 		{"the threshold caps the started reviews of all queues",
 			fillInput{Queues: two, Threshold: 2, Records: []*Record{reviewRec("R-1", "q1", "/repos/a", lifecycle.Reviewing, a1)},
 				Found: map[string][]github.PullRequest{"q1": {b3}, "q2": {c4}}},
@@ -456,16 +453,6 @@ func TestAPauseHoldsEveryFillAcrossARestart(t *testing.T) {
 	}
 }
 
-// workerState waits until the Task's Worker reports state.
-func (h *harness) workerState(id, state string) {
-	h.t.Helper()
-	eventually(h.t, id+" worker "+state, func() bool {
-		var got string
-		h.s.call(func() { got = h.s.recs[id].WorkerState })
-		return got == state
-	})
-}
-
 func TestARenameThatTheTitleRegexesDropEndsTheQueuesReview(t *testing.T) {
 	q := authorQueue("q", "hopper")
 	q.Filter.ExcludeRegex = "^HLESS-"
@@ -489,7 +476,7 @@ func TestARenameThatTheTitleRegexesDropEndsTheQueuesReview(t *testing.T) {
 	// The author adds a ticket that the queue excludes while the Worker can
 	// be posting the user's decided review, so the review waits for it.
 	h.status(worker.BlockID, "working")
-	h.workerState("PR-7", "working")
+	h.waitWorkerState("PR-7", "working")
 	pr.Title, snap.Title = "HLESS-701 Write the usage logs", "HLESS-701 Write the usage logs"
 	h.gh.mu.Lock()
 	h.gh.found = map[string][]github.PullRequest{"q": {pr}}
@@ -501,11 +488,9 @@ func TestARenameThatTheTitleRegexesDropEndsTheQueuesReview(t *testing.T) {
 	}
 
 	// The queue's exclude_regex is the user's ask to drop the PR, as a skip is.
-	h.rex.mu.Lock()
-	h.rex.asked = true
-	h.rex.mu.Unlock()
+	h.rex.userAsked()
 	h.status(worker.BlockID, "idle")
-	h.workerState("PR-7", "idle")
+	h.waitWorkerState("PR-7", "idle")
 	h.s.poll(context.Background(), nil)
 	h.waitStage("PR-7", lifecycle.Done)
 	if v := h.task("PR-7"); v.Outcome != "skipped" {

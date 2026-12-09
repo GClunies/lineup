@@ -48,14 +48,11 @@ func (j claudeJudge) ask(ctx context.Context, c route.Clues, candidates []string
 	if err != nil {
 		return "", err
 	}
-	schema, err := json.Marshal(map[string]any{
+	schema, _ := json.Marshal(map[string]any{
 		"type":       "object",
 		"properties": map[string]any{"repo": map[string]any{"type": "string", "enum": append(slices.Clone(candidates), notSure)}},
 		"required":   []string{"repo"},
 	})
-	if err != nil {
-		return "", err
-	}
 	ctx, cancel := context.WithTimeout(ctx, judgeTimeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, bin, "-p", "--safe-mode", "--model", judgeModel, "--tools", "",

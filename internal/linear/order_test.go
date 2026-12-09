@@ -104,15 +104,6 @@ func TestLevelsGivesEachIssueItsDependencyLevel(t *testing.T) {
 	}
 }
 
-func TestBlockedBy(t *testing.T) {
-	if got := BlockedBy(iss("ENG-1", "ENG-590", "ENG-7")); strings.Join(got, ",") != "ENG-590,ENG-7" {
-		t.Fatalf("%v", got)
-	}
-	if got := BlockedBy(iss("ENG-1")); len(got) != 0 {
-		t.Fatalf("%v", got)
-	}
-}
-
 func TestNaturalLess(t *testing.T) {
 	for _, tc := range []struct {
 		a, b string

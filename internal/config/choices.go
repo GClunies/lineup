@@ -15,8 +15,11 @@ type RepoChoices struct {
 	path string
 }
 
+// NewRepoChoices reads and writes the picks in the JSON file at path.
 func NewRepoChoices(path string) *RepoChoices { return &RepoChoices{path: path} }
 
+// DefaultRepoChoicesPath is the file that holds the picks,
+// ~/.local/state/lineup/repos.json.
 func DefaultRepoChoicesPath() (string, error) {
 	home, err := os.UserHomeDir()
 	if err != nil {
@@ -37,6 +40,8 @@ func (c *RepoChoices) read() (map[string]string, error) {
 	return m, json.Unmarshal(data, &m)
 }
 
+// Get returns the Repo that the user picked for the Project, and whether the
+// user picked one. A missing file holds no pick.
 func (c *RepoChoices) Get(projectID string) (string, bool, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -52,6 +57,8 @@ func (c *RepoChoices) All() (map[string]string, error) {
 	return c.read()
 }
 
+// Set records the Repo that the user picked for the Project, and keeps every
+// other pick.
 func (c *RepoChoices) Set(projectID, repoPath string) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()

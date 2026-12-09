@@ -96,16 +96,7 @@ func TestTheOpsTakeLineupsOwnIDsInAnyCase(t *testing.T) {
 		}
 	}
 	// Each add starts its Task, so AH-1 gets its setup tab under the canonical ID.
-	var labels []string
-	eventually(t, "the AH-1 setup tab", func() bool {
-		h.rex.mu.Lock()
-		defer h.rex.mu.Unlock()
-		labels = labels[:0]
-		for _, tb := range h.rex.tabs {
-			labels = append(labels, tb.label)
-		}
-		return slices.Contains(labels, "AH-1 tidy logs")
-	})
+	eventually(t, "the AH-1 setup tab", func() bool { return slices.Contains(h.rex.labels("acme/data"), "AH-1 tidy logs") })
 	h.do(Request{Op: "close", Task: "local-7"})
 	h.waitStage("LOCAL-7", lifecycle.Done)
 }

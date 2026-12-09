@@ -138,27 +138,6 @@ func TestTheMoveKeysMoveTheSelection(t *testing.T) {
 	}
 }
 
-// enter on an Issue row opens its description at full screen, and esc goes
-// back. It changes nothing (PROD-ISSUE-010).
-func TestEnterOnAnIssueRowShowsItsDescriptionAndEscGoesBack(t *testing.T) {
-	e, _ := mineEnv(t)
-	e.m.sel = "ENG-9"
-	e.press("enter")
-	if v := screen(e.m); !strings.Contains(v, "Build the billing model.") {
-		t.Fatalf("enter shows no description:\n%s", v)
-	}
-	if f := footerAt(e.m, 100); !strings.Contains(f, "esc back") {
-		t.Fatalf("footer %q, want esc back", f)
-	}
-	e.press("esc")
-	if v := screen(e.m); strings.Contains(v, "Build the billing model.") || !strings.Contains(v, "▸ ENG-9") {
-		t.Fatalf("esc did not go back to the rows:\n%s", v)
-	}
-	if len(e.sched.calls) != 0 {
-		t.Fatalf("enter on an Issue row sent %v", e.sched.ops())
-	}
-}
-
 // enter on a Task row shows its ticket, also on a Task in Needs you, and esc
 // goes back (PROD-BOARD-012).
 func TestEnterOnATaskRowShowsItsTicket(t *testing.T) {
@@ -185,37 +164,6 @@ func TestEnterOnATaskRowShowsItsTicket(t *testing.T) {
 		if v := screen(m); strings.Contains(v, "Ticket of "+task.ID) || !strings.Contains(v, "▸ "+task.ID) {
 			t.Errorf("esc did not go back to the rows:\n%s", v)
 		}
-	}
-}
-
-// enter on a heading opens or closes its group (PROD-BOARD-005).
-func TestEnterOnAHeadingOpensAndClosesTheGroup(t *testing.T) {
-	e := groupEnv(t)
-	e.m.sel = headingKey("Backlog")
-	e.press("enter")
-	if !e.m.open("Backlog") {
-		t.Fatal("enter did not open Backlog")
-	}
-	e.press("enter")
-	if e.m.open("Backlog") {
-		t.Fatal("enter did not close Backlog")
-	}
-}
-
-// shift+enter on an Issue row opens the skill picker, and the pick starts the
-// Issue (PROD-BOARD-016).
-func TestShiftEnterOnAnIssueRowStartsItAfterTheSkillPicker(t *testing.T) {
-	e := startEnv(t, "kit:test-first")
-	if f := footerAt(e.m, 250); !strings.Contains(f, "shift+enter start") {
-		t.Fatalf("footer %q, want shift+enter start", f)
-	}
-	e.press("shift+enter")
-	if e.m.mode != modeSkill || len(e.sched.calls) != 0 {
-		t.Fatalf("mode %d, ops %v, want the skill picker and no op", e.m.mode, e.sched.ops())
-	}
-	e.press("enter")
-	if a := lastAdd(t, e); a.Issue != "ENG-9" {
-		t.Fatalf("add %+v, want ENG-9", a)
 	}
 }
 

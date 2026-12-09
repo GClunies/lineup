@@ -6,6 +6,7 @@
 package configpanel
 
 import (
+	"cmp"
 	"errors"
 	"slices"
 	"strings"
@@ -101,6 +102,8 @@ type row struct {
 	parent int // the index of the row of the parent group, or -1
 }
 
+// Model is the Bubble Tea model of the panel. New builds it, and Run shows
+// it until the user quits.
 type Model struct {
 	opts Options
 	file *config.File
@@ -155,6 +158,7 @@ func New(opts Options) Model {
 	return m
 }
 
+// Init starts no command: New reads the settings before the first view.
 func (m Model) Init() tea.Cmd { return nil }
 
 // readOnly reports whether the file does not load, so the panel edits nothing.
@@ -264,6 +268,8 @@ func (m Model) say(text string, bad bool) Model {
 	return m
 }
 
+// Update handles a key, a paste, a resize of the terminal, or the end of a
+// restart. ctrl+q quits in every mode.
 func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
@@ -541,13 +547,14 @@ func (m Model) savedKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 func (m Model) restarted(msg restartMsg) Model {
 	m.mode = modeList
 	if msg.err != nil {
-		return m.say(msg.restart+": "+strings.TrimSpace(cmpOr(msg.out, msg.err.Error())), true)
+		return m.say(msg.restart+": "+cmp.Or(strings.TrimSpace(msg.out), strings.TrimSpace(msg.err.Error())), true)
 	}
 	// lineup restart restarts the Scheduler too.
 	m.waiting = slices.DeleteFunc(m.waiting, func(r string) bool {
 		return r == msg.restart || msg.restart == config.RestartAll
 	})
-	return m.say("Ran "+msg.restart+". "+lastLine(msg.out), false)
+	lines := strings.Split(strings.TrimSpace(msg.out), "\n")
+	return m.say("Ran "+msg.restart+". "+strings.TrimSpace(lines[len(lines)-1]), false)
 }
 
 // waitsFor is the restart that the skipped restarts need, or "".
@@ -651,18 +658,6 @@ func typeInto(in textinput.Model, msg tea.KeyPressMsg) (textinput.Model, tea.Cmd
 		cmds = append(cmds, cmd)
 	}
 	return in, tea.Batch(cmds...)
-}
-
-func lastLine(s string) string {
-	lines := strings.Split(strings.TrimSpace(s), "\n")
-	return strings.TrimSpace(lines[len(lines)-1])
-}
-
-func cmpOr(s, or string) string {
-	if strings.TrimSpace(s) == "" {
-		return or
-	}
-	return s
 }
 
 // Run shows the panel until the user quits.

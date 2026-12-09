@@ -428,9 +428,6 @@ func byName(a, b string) int {
 	return cmp.Or(cmp.Compare(strings.ToLower(a), strings.ToLower(b)), strings.Compare(a, b))
 }
 
-// rank is the place of group g in the order.
-func (l sections) rank(g string) int { return slices.Index(l.order, g) }
-
 // withClosed returns l with group g closed or open. A close gives the group
 // its limit back. l stays as it was.
 func (l sections) withClosed(g string, closed bool) sections {

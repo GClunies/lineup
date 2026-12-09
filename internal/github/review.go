@@ -60,8 +60,7 @@ func (f Filter) KeepsTitle(title string) bool {
 // teams is empty. With no author: qualifier the search would match every
 // author, so it must not run.
 func (f Filter) Query(members map[string][]string) (q string, ok bool) {
-	parts := []string{f.Base}
-	parts = append(parts, "is:open")
+	parts := []string{f.Base, "is:open"}
 	for _, r := range f.Repo {
 		parts = append(parts, "repo:"+r)
 	}
@@ -157,11 +156,7 @@ func (c *Client) SearchPRs(ctx context.Context, viewer string, searches []Search
 	errs := make([]error, len(searches))
 	var wg sync.WaitGroup
 	for i, s := range searches {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			lists[i], errs[i] = c.searchOne(ctx, viewer, s)
-		}()
+		wg.Go(func() { lists[i], errs[i] = c.searchOne(ctx, viewer, s) })
 	}
 	wg.Wait()
 	if err := errors.Join(errs...); err != nil {
@@ -182,9 +177,7 @@ func (c *Client) searchOne(ctx context.Context, viewer string, s Search) ([]Pull
 				Nodes []gqlSearchPR `json:"nodes"`
 			} `json:"s"`
 		} `json:"data"`
-		Errors []struct {
-			Message string `json:"message"`
-		} `json:"errors"`
+		Errors []gqlError `json:"errors"`
 	}
 	parseErr := json.Unmarshal(raw, &resp)
 	switch {
@@ -207,20 +200,17 @@ func (c *Client) searchOne(ctx context.Context, viewer string, s Search) ([]Pull
 }
 
 type gqlSearchPR struct {
-	Number            int       `json:"number"`
-	Title             string    `json:"title"`
-	URL               string    `json:"url"`
-	IsDraft           bool      `json:"isDraft"`
-	CreatedAt         time.Time `json:"createdAt"`
-	IsCrossRepository bool      `json:"isCrossRepository"`
-	HeadRefOid        string    `json:"headRefOid"`
-	BaseRefName       string    `json:"baseRefName"`
-	ViewerDidAuthor   bool      `json:"viewerDidAuthor"`
-	Author            *struct {
-		Typename string `json:"__typename"`
-		Login    string `json:"login"`
-	} `json:"author"`
-	Repository struct {
+	Number            int        `json:"number"`
+	Title             string     `json:"title"`
+	URL               string     `json:"url"`
+	IsDraft           bool       `json:"isDraft"`
+	CreatedAt         time.Time  `json:"createdAt"`
+	IsCrossRepository bool       `json:"isCrossRepository"`
+	HeadRefOid        string     `json:"headRefOid"`
+	BaseRefName       string     `json:"baseRefName"`
+	ViewerDidAuthor   bool       `json:"viewerDidAuthor"`
+	Author            *gqlAuthor `json:"author"`
+	Repository        struct {
 		NameWithOwner string `json:"nameWithOwner"`
 	} `json:"repository"`
 	ReviewRequests struct {
@@ -236,13 +226,10 @@ type gqlSearchPR struct {
 	} `json:"viewerReviews"`
 	LatestReviews struct {
 		Nodes []struct {
-			Author *struct {
-				Typename string `json:"__typename"`
-				Login    string `json:"login"`
-			} `json:"author"`
-			State           string    `json:"state"`
-			SubmittedAt     time.Time `json:"submittedAt"`
-			ViewerDidAuthor bool      `json:"viewerDidAuthor"`
+			Author          *gqlAuthor `json:"author"`
+			State           string     `json:"state"`
+			SubmittedAt     time.Time  `json:"submittedAt"`
+			ViewerDidAuthor bool       `json:"viewerDidAuthor"`
 			Commit          *struct {
 				OID string `json:"oid"`
 			} `json:"commit"`

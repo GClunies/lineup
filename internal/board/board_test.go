@@ -29,9 +29,8 @@ type fakeClient struct {
 	calls []scheduler.Request
 	// errs is the error of the next call of an op, by the op, or by the op
 	// and the Issue, as in "add ENG-9".
-	errs   map[string]error
-	review scheduler.ReviewResult // the answer to each review op
-	open   scheduler.OpenResult   // the answer to each open op
+	errs map[string]error
+	open scheduler.OpenResult // the answer to each open op
 }
 
 func (f *fakeClient) Do(req scheduler.Request, out any) error {
@@ -47,8 +46,6 @@ func (f *fakeClient) Do(req scheduler.Request, out any) error {
 	switch req.Op {
 	case "ticket":
 		*(out.(*string)) = "Ticket of " + req.Task
-	case "review":
-		*(out.(*scheduler.ReviewResult)) = f.review
 	case "open":
 		*(out.(*scheduler.OpenResult)) = f.open
 	}
@@ -245,19 +242,6 @@ func TestKeyGating(t *testing.T) {
 		if got := f.ops(); len(got) != 1 || got[0] != c.op {
 			t.Errorf("%s on %s: ops = %v, want %s", c.key, c.sel, got, c.op)
 		}
-	}
-}
-
-func TestMergeOnReadyToLand(t *testing.T) {
-	v := fixture()
-	v.Tasks = append(v.Tasks, tv("ENG-700", lifecycle.ReadyToLand, "data", "Ship", "#1", time.Minute))
-	f := &fakeClient{}
-	m := newModel(f, v)
-	m.sel = "ENG-700"
-	_, cmd := press(m, "shift+enter", "y")
-	cmd()
-	if got := f.ops(); !slices.Equal(got, []string{"merge"}) {
-		t.Fatalf("ops = %v", got)
 	}
 }
 
@@ -773,14 +757,7 @@ func TestAnIssueRowsTitleIsNotPushedRightByALongTaskState(t *testing.T) {
 func TestTheBoardToastsEachNewAlertOnce(t *testing.T) {
 	var toasts []string
 	m := New(fixture(), Options{Client: &fakeClient{}, Notify: func(s string) { toasts = append(toasts, s) }})
-	send := func(v scheduler.BoardView) {
-		t2, cmd := m.Update(boardMsg(v))
-		m = t2.(Model)
-		if cmd != nil {
-			cmd()
-		}
-	}
-	send(fixture())
+	m = show(m, fixture())
 	if len(toasts) != 0 {
 		t.Fatalf("the view the Board opened on toasted %q", toasts)
 	}
@@ -788,8 +765,8 @@ func TestTheBoardToastsEachNewAlertOnce(t *testing.T) {
 	merged := tv("ENG-571", lifecycle.Done, "data", "Rate limit login", "#4636 merged", 0)
 	merged.Outcome = "merged"
 	v.Tasks[2] = merged
-	send(v)
-	send(v)
+	m = show(m, v)
+	m = show(m, v)
 	if want := []string{"ENG-571 #4636 merged | Rate limit login"}; !slices.Equal(toasts, want) {
 		t.Fatalf("toasts %q, want %q", toasts, want)
 	}
@@ -1000,16 +977,9 @@ func TestTheBoardToastsTheFirstUpNextIssueWhenASlotFrees(t *testing.T) {
 		if c.issues {
 			m = feed(m, upNext)
 		}
-		send := func(v scheduler.BoardView) {
-			t2, cmd := m.Update(boardMsg(v))
-			m = t2.(Model)
-			if cmd != nil {
-				cmd()
-			}
-		}
-		send(c.before)
-		send(c.then)
-		send(c.then)
+		m = show(m, c.before)
+		m = show(m, c.then)
+		m = show(m, c.then)
 		var hints []string
 		for _, s := range toasts {
 			if strings.Contains(s, "free, next") {

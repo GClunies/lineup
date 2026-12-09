@@ -1,6 +1,7 @@
 package configpanel
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 	"strings"
@@ -146,7 +147,7 @@ func (m Model) legend() []string {
 }
 
 func (m Model) tabLine() string {
-	global, repo := " Global ", " Repo: "+cmpOr(m.repo, "none")+" ▾ "
+	global, repo := " Global ", " Repo: "+cmp.Or(m.repo, "none")+" ▾ "
 	if m.tab == tabGlobal {
 		return " " + head.Render("["+global+"]") + "  " + dim.Render(repo+"   tab switches")
 	}
@@ -320,11 +321,8 @@ func (m Model) levelNote(w config.Where) string {
 		return dim.Render("  not set up: the save writes its table")
 	case w.Level == config.LevelOwner && !m.file.SetUp(w.Table):
 		return dim.Render("  no table yet: the save writes it")
-	}
-	for _, s := range m.edit.SetAt() {
-		if s.Level == w.Level {
-			return dim.Render("  replaces its value")
-		}
+	case slices.ContainsFunc(m.edit.SetAt(), func(s config.Where) bool { return s.Level == w.Level }):
+		return dim.Render("  replaces its value")
 	}
 	return ""
 }

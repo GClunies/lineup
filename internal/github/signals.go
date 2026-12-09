@@ -66,11 +66,7 @@ func newReviews(prev, cur *PR, viewer string) []lifecycle.Signal {
 			fresh = append(fresh, r)
 		}
 	}
-	for i := 1; i < len(fresh); i++ {
-		for j := i; j > 0 && fresh[j].SubmittedAt.Before(fresh[j-1].SubmittedAt); j-- {
-			fresh[j], fresh[j-1] = fresh[j-1], fresh[j]
-		}
-	}
+	slices.SortStableFunc(fresh, func(a, b Review) int { return a.SubmittedAt.Compare(b.SubmittedAt) })
 	var out []lifecycle.Signal
 	var changes, comments bool
 	for _, r := range fresh {

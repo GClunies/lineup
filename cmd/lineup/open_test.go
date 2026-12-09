@@ -2,25 +2,16 @@ package main
 
 import (
 	"bytes"
-	"encoding/json"
 	"errors"
 	"testing"
 
 	"github.com/gclunies/lineup/internal/scheduler"
 )
 
-func openReply(t *testing.T, action scheduler.OpenAction) scheduler.Response {
-	data, err := json.Marshal(scheduler.OpenResult{TaskView: scheduler.TaskView{ID: "AH-1", Title: "Add billing model"}, Action: action})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return scheduler.Response{OK: true, Data: data}
-}
-
 func TestLineupOpenSendsOpen(t *testing.T) {
-	c, got := fakeScheduler(t, map[string]scheduler.Response{"open": openReply(t, scheduler.OpenRestored)})
+	c, got := fakeScheduler(t, map[string]scheduler.Response{"open": dataReply(t, scheduler.OpenResult{TaskView: scheduler.TaskView{ID: "AH-1", Title: "Add billing model"}, Action: scheduler.OpenRestored})})
 	var out bytes.Buffer
-	if err := cmdOpen(c, []string{"AH-1"}, &out); err != nil {
+	if err := clientCommands["open"](c, []string{"AH-1"}, &out); err != nil {
 		t.Fatal(err)
 	}
 	if reqs := got(); len(reqs) != 1 || reqs[0].Op != "open" || reqs[0].Task != "AH-1" {
@@ -48,12 +39,6 @@ func TestLineupOpenReportsTheSchedulersRefusal(t *testing.T) {
 	err := cmdOpen(c, []string{"AH-1"}, &bytes.Buffer{})
 	if err == nil || err.Error() != "AH-1 is Done and its worktree is gone" {
 		t.Fatalf("err = %v", err)
-	}
-}
-
-func TestOpenIsAClientCommand(t *testing.T) {
-	if _, ok := clientCommands["open"]; !ok {
-		t.Fatal("lineup open is not a client command")
 	}
 }
 

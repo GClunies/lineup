@@ -12,8 +12,6 @@ import (
 	"github.com/gclunies/lineup/internal/scheduler"
 )
 
-const logUsage = "[--by day|week|month] [--since <duration or date>] [--json]"
-
 // cmdLog prints the recap of the work in each day, week, or month of a
 // window, by default yesterday and today, then the Tasks that need the user
 // now (PROD-WORKER-022, PROD-WORKER-023, PROD-WORKER-024).
@@ -21,7 +19,7 @@ func cmdLog(c scheduler.Client, args []string, out io.Writer) error {
 	q := scheduler.StatsQuery{}
 	var since string
 	var asJSON bool
-	fs, err := parse("log", logUsage, args, func(fs *flag.FlagSet) {
+	fs, err := parse("log", "[--by day|week|month] [--since <duration or date>] [--json]", args, func(fs *flag.FlagSet) {
 		fs.StringVar(&q.By, "by", "day", "a recap for each day, week, or month")
 		fs.StringVar(&since, "since", "2d", "the window: a count of days such as 30d, of weeks such as 2w, a duration such as 36h, or a date such as 2026-11-01")
 		fs.BoolVar(&asJSON, "json", false, "print JSON")

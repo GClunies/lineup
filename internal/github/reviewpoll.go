@@ -15,6 +15,7 @@ type PRRef struct {
 	Number int
 }
 
+// String returns owner/name#number.
 func (r PRRef) String() string { return r.Repo + "#" + strconv.Itoa(r.Number) }
 
 // ReviewedPR is what a review Task reads of the PR that it reviews.
@@ -101,9 +102,7 @@ func parseReviewed(raw []byte, refs []PRRef) (map[PRRef]*ReviewedPR, error) {
 		Data map[string]*struct {
 			PullRequest *gqlReviewed `json:"pullRequest"`
 		} `json:"data"`
-		Errors []struct {
-			Message string `json:"message"`
-		} `json:"errors"`
+		Errors []gqlError `json:"errors"`
 	}
 	if err := json.Unmarshal(raw, &resp); err != nil {
 		return nil, fmt.Errorf("parse GraphQL response: %w", err)

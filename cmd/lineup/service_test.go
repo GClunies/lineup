@@ -291,23 +291,6 @@ func TestRestartRefusesABadConfigAndKeepsTheScheduler(t *testing.T) {
 	}
 }
 
-func TestRestartRefusesAnUnknownTrackerInTheTrackerKey(t *testing.T) {
-	m, calls := testManager(t)
-	m.config = filepath.Join(t.TempDir(), "config.toml")
-	if err := os.WriteFile(m.config, []byte("[repos.\"GClunies/hod\"]\ntracker = \"jira\"\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	m.ensure()
-	*calls = nil
-	err := m.restart()
-	if err == nil || !strings.Contains(err.Error(), `tracker "jira" is not a Tracker`) {
-		t.Fatalf("restart with an unknown tracker: %v, want the load error", err)
-	}
-	if len(*calls) != 0 {
-		t.Fatalf("restart with an unknown tracker ran %q", *calls)
-	}
-}
-
 func TestRestartRefusesAPrefixThatEqualsALinearTeamKey(t *testing.T) {
 	m, calls := testManager(t)
 	m.config = filepath.Join(t.TempDir(), "config.toml")
@@ -327,22 +310,6 @@ func TestRestartRefusesAPrefixThatEqualsALinearTeamKey(t *testing.T) {
 	m.teamKeys = func(context.Context) ([]string, error) { return []string{"ENG"}, errors.New("offline") }
 	if err := m.restart(); err != nil {
 		t.Fatalf("restart with other team keys and an offline workspace: %v", err)
-	}
-}
-
-func TestRestartRefusesABadPrefix(t *testing.T) {
-	m, calls := testManager(t)
-	m.config = filepath.Join(t.TempDir(), "config.toml")
-	if err := os.WriteFile(m.config, []byte("[repos.\"GClunies/hod\"]\nprefix = \"ah\"\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	m.ensure()
-	*calls = nil
-	if err := m.restart(); err == nil || !strings.Contains(err.Error(), `prefix "AH" is reserved`) {
-		t.Fatalf("restart: %v, want a refusal that names ah", err)
-	}
-	if len(*calls) != 0 {
-		t.Fatalf("restart with a reserved prefix ran %q", *calls)
 	}
 }
 

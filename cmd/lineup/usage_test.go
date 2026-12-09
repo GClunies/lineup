@@ -2,7 +2,6 @@ package main
 
 import (
 	"bytes"
-	"encoding/json"
 	"io"
 	"strings"
 	"testing"
@@ -13,12 +12,8 @@ import (
 var spent = scheduler.Usage{Input: 268, Output: 83615, CacheWrite: 634187, CacheRead: 22427257, AgentSeconds: 18752}
 
 func TestLineupShowPrintsTheUsage(t *testing.T) {
-	u := spent
-	data, err := json.Marshal(scheduler.TaskDetail{TaskView: scheduler.TaskView{ID: "ah-64", Repo: "lineup", Stage: "Working", Title: "Explore the ideas", Usage: &u}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	c, _ := fakeScheduler(t, map[string]scheduler.Response{"show": {OK: true, Data: data}})
+	detail := scheduler.TaskDetail{TaskView: scheduler.TaskView{ID: "ah-64", Repo: "lineup", Stage: "Working", Title: "Explore the ideas", Usage: &spent}}
+	c, _ := fakeScheduler(t, map[string]scheduler.Response{"show": dataReply(t, detail)})
 	var out bytes.Buffer
 	if err := cmdShow(c, []string{"ah-64"}, &out); err != nil {
 		t.Fatal(err)
@@ -31,8 +26,7 @@ func TestLineupShowPrintsTheUsage(t *testing.T) {
 }
 
 func TestLineupLsJSONPrintsEachTasksUsage(t *testing.T) {
-	u := spent
-	board := scheduler.BoardView{Tasks: []scheduler.TaskView{{ID: "ah-64", Usage: &u}, {ID: "ah-65"}}}
+	board := scheduler.BoardView{Tasks: []scheduler.TaskView{{ID: "ah-64", Usage: &spent}, {ID: "ah-65"}}}
 	c, got := fakeScheduler(t, map[string]scheduler.Response{"ls": dataReply(t, board)})
 	var out bytes.Buffer
 	if err := cmdLs(c, []string{"--json"}, &out); err != nil {

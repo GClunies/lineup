@@ -30,7 +30,7 @@ type QA struct {
 // on. It reads the Repo's [qa] table now, so a setting applies to each merge
 // after the restart that loads it (ARCH-QA-002). It reads files, so only
 // lanes call it.
-func (s *Scheduler) startQA(ctx context.Context, build Record) {
+func (s *Scheduler) startQA(build Record) {
 	qa, err := s.d.Config.QA(build.Repo)
 	if err != nil {
 		s.d.Log.Error("qa settings", "task", build.ID, "err", err)
@@ -240,8 +240,8 @@ func (s *Scheduler) recheck(id string) error {
 
 // fileFix is the user's Start a fix Task. It files the fix Issue in the
 // Tracker of the build Task's Issue, or of an ad hoc build Task's Repo, ends
-// the QA Task, and returns the new Issue's ID (PROD-QA-011). The Tracker call runs off the loop, and a second
-// call during it files no second Issue.
+// the QA Task, and returns the new Issue's ID (PROD-QA-011). The Tracker
+// call runs off the loop, and a second call during it files no second Issue.
 func (s *Scheduler) fileFix(ctx context.Context, id string) (string, error) {
 	var r Record
 	err := s.with(id, func(p *Record) error {
@@ -260,15 +260,12 @@ func (s *Scheduler) fileFix(ctx context.Context, id string) (string, error) {
 	}
 	defer s.call(func() { delete(s.fixing, r.ID) })
 	key, _ := s.d.Config.RepoTracker(r.Repo)
-	is, err := s.d.Tracker.CreateFix(ctx, r.Issue, key, fixTitle(r), fixBody(r))
+	title := "Fix QA of " + strings.TrimPrefix(r.ID, qaPrefix) + ": " + r.Title
+	is, err := s.d.Tracker.CreateFix(ctx, r.Issue, key, title, fixBody(r))
 	if err != nil {
 		return "", fmt.Errorf("file the fix Issue: %w", err)
 	}
 	return is.Identifier, s.signal(r.ID, lifecycle.QAFixFiled{Issue: is.Identifier})
-}
-
-func fixTitle(r Record) string {
-	return "Fix QA of " + strings.TrimPrefix(r.ID, qaPrefix) + ": " + r.Title
 }
 
 // fixBody holds the findings and the links to the Issue, the PR, and the

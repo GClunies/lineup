@@ -4,7 +4,6 @@ import (
 	"slices"
 	"strings"
 
-	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
 )
 
@@ -12,13 +11,6 @@ import (
 // text, only the Task and Issue rows whose ID and title match show, every
 // group with a match is open, and j and k skip the headings. The filter
 // lives for this run only.
-
-func newFilter() textinput.Model {
-	f := textinput.New()
-	f.Prompt = "/ "
-	f.SetStyles(textinput.Styles{})
-	return f
-}
 
 // query is the filter's text, or "" for no filter.
 func (m Model) query() string { return strings.TrimSpace(m.filter.Value()) }

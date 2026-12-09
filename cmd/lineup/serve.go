@@ -93,8 +93,8 @@ func serve() error {
 	}
 	defer st.Close()
 
-	gh := &githubPort{c: &github.Client{}}
-	if gh.viewer, err = gh.c.Viewer(ctx); err != nil {
+	gh := &githubPort{Client: &github.Client{}}
+	if gh.viewer, err = gh.Viewer(ctx); err != nil {
 		return fmt.Errorf("gh: %w", err)
 	}
 	rc := &rex.Client{}
@@ -103,10 +103,10 @@ func serve() error {
 		return fmt.Errorf("rex: %w", err)
 	}
 	local := localissues.Store{Dir: cfg.LocalIssuesDir(), Prefixes: cfg.Prefixes()}
-	lin := &trackerPort{cfg: cfg}
+	lin := &linearTracker{cfg: cfg}
 	tracker := trackerMux{kinds: map[string]issueTracker{
 		scheduler.KindLinear: lin,
-		scheduler.KindGitHub: githubTracker{c: gh.c, labels: cfg.GitHubLabels(), stateDir: stateDir()},
+		scheduler.KindGitHub: githubTracker{c: gh.Client, labels: cfg.GitHubLabels(), stateDir: stateDir()},
 		scheduler.KindLocal:  localTracker{s: local},
 	}, prefixes: cfg.Prefixes(), fixTracker: cfg.FixTracker}
 	s, err := scheduler.New(scheduler.Deps{
@@ -206,11 +206,10 @@ func loginGitHub(ctx context.Context, gh *github.Client, dir string, out io.Writ
 	return nil
 }
 
-// logout stops GitHub being a Tracker. gh stays signed in, because lineup needs it for PRs.
-// linearLogout is linear.Logout, which tests replace.
-type linearLogout func(ctx context.Context, which string, local bool) ([]string, error)
-
-func logout(args []string, out io.Writer, logoutLinear linearLogout) error {
+// logout signs out of a Tracker: lineup logout linear [workspace] [--local] |
+// github. logoutLinear is linear.Logout, which tests replace. GitHub stops
+// being a Tracker, and gh stays signed in, because lineup needs it for PRs.
+func logout(args []string, out io.Writer, logoutLinear func(ctx context.Context, which string, local bool) ([]string, error)) error {
 	const use = "usage: lineup logout linear [workspace] [--local], or lineup logout github"
 	if len(args) == 0 {
 		return errors.New(use)

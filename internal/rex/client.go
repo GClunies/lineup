@@ -1,5 +1,6 @@
-// Package rex wraps the rex CLI (API revision 7). Every call runs rex as a
-// subprocess with exec and never through a shell.
+// Package rex wraps the rex CLI, for a Rex server at API revision 7 or
+// later. Every call runs rex as a subprocess with exec and never through a
+// shell.
 package rex
 
 import (
@@ -8,21 +9,30 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os/exec"
 	"regexp"
 	"slices"
-	"sort"
 	"strings"
 	"sync"
 	"time"
 )
 
-type Client struct{ Bin string } // "rex" when empty
+// A Client runs the rex CLI.
+type Client struct {
+	// Bin is the rex binary to run. An empty Bin runs rex from the PATH.
+	Bin string
+}
 
+// A Session is one session of the Rex server.
 type Session struct{ ID, Label string }
 
+// A Window is a tab that NewWindow opened: its session, its ID, and the ID
+// of the block that runs its command.
 type Window struct{ SessionID, WindowID, BlockID string }
 
+// A WindowView is one tab of a SessionView, with the blocks of all its
+// layers.
 type WindowView struct {
 	ID, Label string
 	BlockIDs  []string
@@ -30,12 +40,21 @@ type WindowView struct {
 	Labels []string
 }
 
+// A SessionView is one session as View reads it, with its tabs.
 type SessionView struct {
 	ID, Label string
 	Windows   []WindowView
 }
 
-type StatusRecord struct{ State, Kind, Msg, App string }
+// A StatusRecord is an OSC 7501 program status record of a block. State is
+// the program's state, such as working, idle, or blocked. Kind says what a
+// blocked program waits for, such as permission or question. Msg is the
+// program's message.
+type StatusRecord struct {
+	State string `json:"state"`
+	Kind  string `json:"kind"`
+	Msg   string `json:"msg"`
+}
 
 func (c *Client) bin() string {
 	if c.Bin == "" {
@@ -62,6 +81,7 @@ func IsNotFound(err error) bool {
 	return err != nil && targetNotFound.MatchString(err.Error())
 }
 
+// Sessions lists the sessions of the Rex server.
 func (c *Client) Sessions(ctx context.Context) ([]Session, error) {
 	out, err := c.run(ctx, "session", "ls", "--json")
 	if err != nil {
@@ -173,13 +193,8 @@ func withEnv(env map[string]string, argv []string) []string {
 	if len(env) == 0 {
 		return argv
 	}
-	keys := make([]string, 0, len(env))
-	for k := range env {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
 	out := []string{"env"}
-	for _, k := range keys {
+	for _, k := range slices.Sorted(maps.Keys(env)) {
 		out = append(out, k+"="+env[k])
 	}
 	return append(out, argv...)
@@ -231,6 +246,7 @@ func (c *Client) CloseBlock(ctx context.Context, session, block string) error {
 	return err
 }
 
+// CloseWindow closes the tab and its blocks. A missing tab is no error.
 func (c *Client) CloseWindow(ctx context.Context, session, windowID string) error {
 	_, err := c.run(ctx, "window", "close", "-s", session, windowID)
 	if IsNotFound(err) {
@@ -269,6 +285,8 @@ func (c *Client) MoveWindowTo(ctx context.Context, session, window, to string) e
 	return err
 }
 
+// DestroySession kills the session and its tabs. A missing session is no
+// error.
 func (c *Client) DestroySession(ctx context.Context, session string) error {
 	_, err := c.run(ctx, "session", "kill", session)
 	if IsNotFound(err) {
@@ -277,6 +295,7 @@ func (c *Client) DestroySession(ctx context.Context, session string) error {
 	return err
 }
 
+// View reads the tabs of the session and the blocks of each tab.
 func (c *Client) View(ctx context.Context, session string) (SessionView, error) {
 	out, err := c.run(ctx, "session", "inspect", "--json", session)
 	if err != nil {
@@ -385,24 +404,19 @@ func (c *Client) CloseLayer(ctx context.Context, session, layer string) error {
 	return err
 }
 
+// ProgramStatus returns the program status records of the block.
 func (c *Client) ProgramStatus(ctx context.Context, session, block string) ([]StatusRecord, error) {
 	out, err := c.run(ctx, "block", "call", "-s", session, "-b", block, "program_status")
 	if err != nil {
 		return nil, err
 	}
 	var v struct {
-		Records []struct {
-			State, Kind, Msg, App string
-		} `json:"records"`
+		Records []StatusRecord `json:"records"`
 	}
 	if err := json.Unmarshal(out, &v); err != nil {
 		return nil, err
 	}
-	var rs []StatusRecord
-	for _, r := range v.Records {
-		rs = append(rs, StatusRecord(r))
-	}
-	return rs, nil
+	return v.Records, nil
 }
 
 // loginShell is the program that Rex starts in a plain tab on macOS.
@@ -542,11 +556,13 @@ func (c *Client) write(ctx context.Context, session, block, data string) error {
 	return err
 }
 
+// Capture returns the screen and the scrollback of the block as plain text.
 func (c *Client) Capture(ctx context.Context, session, block string) (string, error) {
 	out, err := c.run(ctx, "capture", "-s", session, "-b", block)
 	return string(out), err
 }
 
+// Focus makes the block the focused block of its session.
 func (c *Client) Focus(ctx context.Context, session, block string) error {
 	_, err := c.run(ctx, "focus", "-s", session, block)
 	return err

@@ -75,6 +75,7 @@ func (g ghIssue) issue(repo string) Issue {
 	return is
 }
 
+// Issue reads the Issue number of the repository repo.
 func (c *Client) Issue(ctx context.Context, repo string, number int) (Issue, error) {
 	out, err := c.run(ctx, "issue", "view", strconv.Itoa(number), "--repo", repo, "--json", "number,title,body,url,state,labels,projectItems")
 	if err != nil {
@@ -102,6 +103,7 @@ func (c *Client) CreateIssue(ctx context.Context, repo, title, body string) (Iss
 	return Issue{Repo: repo, Number: n, Title: title, Body: body, URL: url, State: "OPEN"}, nil
 }
 
+// AssignToMe adds the user to the assignees of the Issue number of repo.
 func (c *Client) AssignToMe(ctx context.Context, repo string, number int) error {
 	_, err := c.run(ctx, "issue", "edit", strconv.Itoa(number), "--repo", repo, "--add-assignee", "@me")
 	return err

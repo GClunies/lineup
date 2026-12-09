@@ -7,6 +7,7 @@ import (
 	"time"
 )
 
+// ErrUnknownTask means that no Task on the Board has the ID.
 var ErrUnknownTask = errors.New("unknown task")
 
 // NotAllowedError is a user signal that does not fit the Task's Stage.
@@ -15,10 +16,13 @@ type NotAllowedError struct {
 	Stage  Stage
 }
 
+// Error names the Signal and the Stage, for example "pr-merge is not allowed
+// in In review".
 func (e *NotAllowedError) Error() string {
 	return fmt.Sprintf("%s is not allowed in %s", e.Signal, e.Stage)
 }
 
+// Budgets holds a count for each Loop budget of a Task.
 type Budgets struct {
 	CIDebug    int `json:"ci_debug"`
 	Responding int `json:"responding"`
@@ -70,6 +74,9 @@ type ReviewCycle struct {
 	Score int
 }
 
+// Task is the lifecycle state of one Task: its Kind, Stage, flag, and
+// budgets, and the latest Standing of its PR. The Scheduler saves it in the
+// Record of the Task.
 type Task struct {
 	ID string `json:"id"`
 	// Kind is build in a Task from before review Tasks.
@@ -119,6 +126,8 @@ func (t *Task) ReviewCycle() *ReviewCycle {
 	return &ReviewCycle{*t.Policy.Bar.Bot, *t.BotScore}
 }
 
+// Group is the Board group of the Task. A flag puts a Task that has not
+// ended in Needs you, except a question that waits for its Lead.
 func (t *Task) Group() Group {
 	if t.Stage == Done {
 		return GroupDone
@@ -132,6 +141,8 @@ func (t *Task) Group() Group {
 	return GroupNeedsYou
 }
 
+// Board holds the Tasks by their ID, and the thresholds that limit their
+// starts.
 type Board struct {
 	Thresholds Thresholds
 	Tasks      map[string]*Task
@@ -212,24 +223,20 @@ func (b *Board) Apply(id string, s Signal) ([]Effect, error) {
 			return []Effect{Cleanup{}}, nil
 		}
 		switch t.Kind {
-		case KindQA:
-			return t.finish(OutcomeClosed), nil
+		case KindBuild:
+			return append([]Effect{Cleanup{}}, t.finish(OutcomeClosed)...), nil
 		case KindLead:
 			// The user's close of a Lead in Project done also completes the
 			// Project in the Tracker (PROD-PROJ-014).
-			complete := t.Stage == ProjectDone
-			effects := t.finish(OutcomeClosed)
-			if complete {
-				effects = append(effects, CompleteProject{})
+			if t.Stage == ProjectDone {
+				return append(t.finish(OutcomeClosed), CompleteProject{}), nil
 			}
-			return effects, nil
 		case KindReview:
 			if s.Skipped {
 				return t.finish(OutcomeSkipped), nil
 			}
-			return t.finish(OutcomeClosed), nil
 		}
-		return append([]Effect{Cleanup{}}, t.finish(OutcomeClosed)...), nil
+		return t.finish(OutcomeClosed), nil
 
 	case RunProject:
 		switch t.Stage {
@@ -397,7 +404,7 @@ func (t *Task) observe(s Signal) []Effect {
 		if !t.settles() {
 			return nil
 		}
-		effects := t.settle()
+		effects := routes[t.Standing.Next()](t)
 		if t.Take {
 			t.measure(s.Facts)
 		}
@@ -561,10 +568,8 @@ func (t *Task) settles() bool {
 	return t.Stage.Agent() && t.Flag == ReasonBudgetSpent && t.BarFlag
 }
 
-// settle moves the Task to where the Standing's first gap leads. A Task that
-// is there already does not change, so a repeated pr-seen changes nothing.
-func (t *Task) settle() []Effect { return routes[t.Standing.Next()](t) }
-
+// routes moves a Task to where the first gap of its Standing leads. A Task
+// that is there already does not change, so a repeated pr-seen changes nothing.
 var routes = [...]func(*Task) []Effect{
 	NoGap:       (*Task).land,
 	GapConflict: func(t *Task) []Effect { return t.spend(respondingLoop, t.why()) },
@@ -616,11 +621,15 @@ func (t *Task) await() []Effect {
 	return []Effect{TrackerStatus{"in_review"}}
 }
 
+// land enters Ready to land. The Responding budget is per review, so a fresh
+// review gets it back.
 func (t *Task) land() []Effect {
 	if t.Stage == ReadyToLand {
 		return nil
 	}
-	return t.ready()
+	t.enter(ReadyToLand)
+	t.Left.Responding = t.Policy.Budgets.Responding
+	return nil
 }
 
 // answered reports whether a Responding round that pushed nothing did its
@@ -684,14 +693,6 @@ func (t *Task) reviewCycle() []Effect {
 func (t *Task) startAgent(stage Stage) []Effect {
 	t.enter(stage)
 	return []Effect{PromptWorker{stage}}
-}
-
-// ready enters Ready to land. The Responding budget is per review, so a fresh
-// review gets it back.
-func (t *Task) ready() []Effect {
-	t.enter(ReadyToLand)
-	t.Left.Responding = t.Policy.Budgets.Responding
-	return nil
 }
 
 // finish ends the Task. A review Task and a Lead have no Tracker status to

@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -120,7 +121,7 @@ func TestRepoDetectPrintsTheSetupAsJSON(t *testing.T) {
 		t.Fatal(err)
 	}
 	web := filepath.Join(home, "repos", "acme", "web")
-	want := `{"repo":"acme/web","checkout":` + quote(web) + `,"trackers_on":["linear","github"],"tracker":"github",
+	want := `{"repo":"acme/web","checkout":` + strconv.Quote(web) + `,"trackers_on":["linear","github"],"tracker":"github",
 		"review_bot":{"name":"greptile","min_review_score":5,"max_review_cycles":5},
 		"landing_bar":{"checks":"all","threads":"replied","approvals":"required"},
 		"prefix":"",
@@ -137,11 +138,6 @@ func TestRepoDetectPrintsTheSetupAsJSON(t *testing.T) {
 	if want := []string{"facts acme/web", "hooks " + web}; !slices.Equal(*calls, want) {
 		t.Errorf("calls %q, want %q", *calls, want)
 	}
-}
-
-func quote(s string) string {
-	b, _ := json.Marshal(s)
-	return string(b)
 }
 
 func TestRepoDetectReportsAWorktrunkFailureInTheOutput(t *testing.T) {

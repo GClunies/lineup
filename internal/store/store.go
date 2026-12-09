@@ -39,6 +39,8 @@ CREATE TABLE IF NOT EXISTS skips (
 	at    TEXT NOT NULL
 );`
 
+// Event is one entry in the history of a Task: the Signal, the Stage before
+// and after it, and a detail.
 type Event struct {
 	TaskID string    `json:"task_id"`
 	At     time.Time `json:"at"`
@@ -48,8 +50,12 @@ type Event struct {
 	Detail string    `json:"detail,omitempty"`
 }
 
+// Store is the SQLite database of the Scheduler. It holds the Task records,
+// their events, the settings, and the skips.
 type Store struct{ db *sql.DB }
 
+// Open opens the database at path. It makes the database and its folder when
+// they are missing.
 func Open(path string) (*Store, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return nil, err
@@ -66,6 +72,7 @@ func Open(path string) (*Store, error) {
 	return &Store{db}, nil
 }
 
+// Close closes the database.
 func (s *Store) Close() error { return s.db.Close() }
 
 // Tasks returns every Task record as stored.
@@ -125,6 +132,7 @@ func (s *Store) Rename(from, to string, data []byte) error {
 	return tx.Commit()
 }
 
+// Events returns the events of the Task, oldest first.
 func (s *Store) Events(taskID string) ([]Event, error) {
 	rows, err := s.db.Query(`SELECT task_id, at, signal, from_stage, to_stage, detail FROM events WHERE task_id = ? ORDER BY seq`, taskID)
 	if err != nil {
@@ -144,7 +152,8 @@ func (s *Store) Events(taskID string) ([]Event, error) {
 	return out, rows.Err()
 }
 
-// Setting returns "" and no error for a key that was never set.
+// Setting returns the value of the setting key, or "" and no error for a key
+// that was never set.
 func (s *Store) Setting(key string) (string, error) {
 	var v string
 	err := s.db.QueryRow(`SELECT value FROM settings WHERE key = ?`, key).Scan(&v)
@@ -154,6 +163,7 @@ func (s *Store) Setting(key string) (string, error) {
 	return v, err
 }
 
+// SetSetting sets the setting key to value.
 func (s *Store) SetSetting(key, value string) error {
 	_, err := s.db.Exec(`INSERT INTO settings(key, value) VALUES(?, ?)
 		ON CONFLICT(key) DO UPDATE SET value = excluded.value`, key, value)

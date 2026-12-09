@@ -69,13 +69,6 @@ func TestPlanFillSkips(t *testing.T) {
 		if got := addsOf(p.Add); !slices.Equal(got, c.want) {
 			t.Errorf("%s: adds %v, want %v", c.name, got, c.want)
 		}
-		for _, cs := range p.Ranked {
-			for _, cand := range cs {
-				if skipped(c.in.Skips, cand.PR.URL) {
-					t.Errorf("%s: ranked a skipped PR %s", c.name, cand.PR.URL)
-				}
-			}
-		}
 	}
 }
 

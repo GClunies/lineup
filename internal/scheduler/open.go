@@ -9,14 +9,17 @@ import (
 	"github.com/gclunies/lineup/internal/store"
 )
 
+// OpenAction says what lineup open did.
 type OpenAction string
 
+// The actions of lineup open.
 const (
 	OpenFocused  OpenAction = "focused"  // the Task's tab was live, and it came to the front
 	OpenRestored OpenAction = "restored" // a new tab resumed the Task's conversation
 	OpenStarted  OpenAction = "started"  // the conversation was gone, and a fresh Worker began again
 )
 
+// OpenResult is the Task that lineup open opened, and what the open did.
 type OpenResult struct {
 	TaskView
 	Action OpenAction `json:"action"`
@@ -123,12 +126,8 @@ func (s *Scheduler) restore(ctx context.Context, id string, focus bool) (OpenRes
 			}
 		}
 	}
-	return s.opened(res, id), nil
-}
-
-func (s *Scheduler) opened(res OpenResult, id string) OpenResult {
 	if r, ok := s.snapshot(id); ok {
 		res.TaskView = r.view()
 	}
-	return res
+	return res, nil
 }

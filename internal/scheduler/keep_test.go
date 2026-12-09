@@ -19,7 +19,8 @@ func keepAll(d *Deps) { d.Worktrees.(*fakeWorktrees).keep = true }
 // The user's close of a build Task with uncommitted changes keeps its
 // worktree for keep_worktree_days, for a merged, a closed, and an ad hoc Task.
 // Each tick tries the removal again. At the end, lineup commits the changes
-// on the Task's branch and removes the worktree (PROD-TABS-008, PROD-TABS-022).
+// on the Task's branch and removes the worktree (PROD-TABS-008, PROD-TABS-020,
+// PROD-TABS-022).
 func TestAUsersCloseKeepsADirtyWorktreeForItsDaysThenCommitsAndRemovesIt(t *testing.T) {
 	for _, c := range []struct {
 		name, id, branch string

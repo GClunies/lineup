@@ -91,6 +91,7 @@ func (r *Record) asksForDecisions(st Status) bool {
 // ReviewAction says what the review op did.
 type ReviewAction string
 
+// The actions of lineup review.
 const (
 	ReviewAdded     ReviewAction = "added"     // a new review Task, started
 	ReviewRestarted ReviewAction = "restarted" // the open Task had stopped, now running again

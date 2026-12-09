@@ -2,7 +2,6 @@ package main
 
 import (
 	"bytes"
-	"encoding/json"
 	"errors"
 	"path/filepath"
 	"testing"
@@ -14,8 +13,7 @@ import (
 // removed it (PROD-TABS-020).
 func TestLineupCloseSaysWhyItKeptTheWorktree(t *testing.T) {
 	for _, why := range []string{"worktree kept: uncommitted changes in /wt/eng-1", ""} {
-		data, _ := json.Marshal(why)
-		c, got := fakeScheduler(t, map[string]scheduler.Response{"close": {OK: true, Data: data}})
+		c, got := fakeScheduler(t, map[string]scheduler.Response{"close": dataReply(t, why)})
 		var out bytes.Buffer
 		if err := cmdClose(c, []string{"ENG-1"}, &out); err != nil {
 			t.Fatal(err)
@@ -44,8 +42,7 @@ func TestLineupCloseWithNoIDSendsItsBlockAndItsFolder(t *testing.T) {
 	}
 	for name, block := range map[string]string{"in a Rex tab": "block:7", "outside Rex": ""} {
 		t.Setenv("REX_BLOCK", block)
-		data, _ := json.Marshal("")
-		cl, got := fakeScheduler(t, map[string]scheduler.Response{"close": {OK: true, Data: data}})
+		cl, got := fakeScheduler(t, map[string]scheduler.Response{"close": dataReply(t, "")})
 		if err := cmdClose(cl, nil, &bytes.Buffer{}); err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}

@@ -3,6 +3,7 @@ package linear
 import (
 	"context"
 	"errors"
+	"maps"
 	"net/url"
 	"os"
 	"strings"
@@ -31,9 +32,7 @@ func fakeStores(t *testing.T, initial map[string]*tokens) map[string]*tokens {
 	useStateDir(t, t.TempDir())
 	var mu sync.Mutex
 	items := map[string]*tokens{}
-	for k, v := range initial {
-		items[k] = v
-	}
+	maps.Copy(items, initial)
 	oldR, oldW, oldD, oldWho := readStore, writeStore, removeStore, whoami
 	readStore = func(acct string) (*tokens, error) {
 		mu.Lock()

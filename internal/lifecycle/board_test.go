@@ -113,16 +113,6 @@ func TestTabClosedCleansUpADoneTask(t *testing.T) {
 	}
 }
 
-func TestTabClosedChangesNothingInAStartedStage(t *testing.T) {
-	for _, stage := range []Stage{Working, CIRunning, CIDebug, InReview, Responding, ReadyToLand} {
-		b, task := taskIn(stage)
-		effects, err := b.Apply("T", TabClosed{})
-		if err != nil || len(effects) != 0 || task.Stage != stage {
-			t.Errorf("%s: effects %#v, err %v, stage %s, want no change", stage, effects, err, task.Stage)
-		}
-	}
-}
-
 func TestATaskSavesItsStageByKey(t *testing.T) {
 	_, task := taskIn(CIDebug)
 	raw, err := json.Marshal(task)
@@ -717,8 +707,8 @@ func TestAClosedTabFlagsOnlyAStageThatNeedsTheWorker(t *testing.T) {
 	}
 	for _, stage := range []Stage{CIRunning, InReview, ReadyToLand} {
 		b, task := taskIn(stage)
-		if effects, err := b.Apply("T", TabClosed{}); err != nil || effects != nil || task.Flag != "" {
-			t.Errorf("tab closed in %s: flag %q effects %v err %v", stage, task.Flag, effects, err)
+		if effects, err := b.Apply("T", TabClosed{}); err != nil || effects != nil || task.Stage != stage || task.Flag != "" {
+			t.Errorf("tab closed in %s: stage %s flag %q effects %v err %v", stage, task.Stage, task.Flag, effects, err)
 		}
 	}
 }

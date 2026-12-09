@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"os"
 	"slices"
 	"strconv"
@@ -23,6 +24,7 @@ import (
 	"github.com/gclunies/lineup/internal/store"
 )
 
+// Deps holds the ports and the settings of a Scheduler.
 type Deps struct {
 	Rex       Rex
 	GitHub    GitHub
@@ -54,14 +56,18 @@ type Deps struct {
 	PromptWait time.Duration
 }
 
+// RexEventKind is what happened in a Rex block.
 type RexEventKind int
 
+// The kinds of a RexEvent.
 const (
-	EvStatus RexEventKind = iota
-	EvExited
-	EvClosed
+	EvStatus RexEventKind = iota // the program reported a status
+	EvExited                     // the program exited
+	EvClosed                     // the block closed
 )
 
+// RexEvent is one event of a Rex block. ExitCode is set for EvExited, and
+// Status for EvStatus.
 type RexEvent struct {
 	Kind     RexEventKind
 	BlockID  string
@@ -69,6 +75,8 @@ type RexEvent struct {
 	Status   Status
 }
 
+// Scheduler owns the Record of each Task. One loop goroutine changes the
+// Records, and the Effects of each Task run on its own lane (ARCH-CORE-008).
 type Scheduler struct {
 	d        Deps
 	inbox    chan func()
@@ -116,6 +124,9 @@ type orphan struct {
 	ev RexEvent
 }
 
+// New loads the Tasks from the store. It converts each Record from an older
+// lineup, and moves each Record to its canonical ID (ARCH-STATE-003,
+// ARCH-STATE-004).
 func New(d Deps) (*Scheduler, error) {
 	if d.Now == nil {
 		d.Now = time.Now
@@ -270,7 +281,6 @@ func (s *Scheduler) transition(r *Record, ev store.Event, effects []lifecycle.Ef
 	moved := ev.From != ev.To
 	if moved {
 		r.StageSince = ev.At
-
 		if r.Stage == lifecycle.Done {
 			s.markMerged(r)
 		}
@@ -379,13 +389,10 @@ func (s *Scheduler) enqueue(id string, f func(context.Context)) {
 }
 
 // snapshot returns a copy of the Record for a lane to read.
-func (s *Scheduler) snapshot(id string) (Record, bool) {
-	var r Record
-	var ok bool
+func (s *Scheduler) snapshot(id string) (r Record, ok bool) {
 	s.call(func() {
-		var p *Record
-		if p, ok = s.recs[id]; ok {
-			r = *p
+		if p, found := s.recs[id]; found {
+			r, ok = *p, true
 		}
 	})
 	return r, ok
@@ -402,7 +409,7 @@ func (s *Scheduler) update(id string, f func(r *Record)) {
 }
 
 // fail flags the Task with an error from an Effect or a check.
-func (s *Scheduler) fail(id string, what string, err error) {
+func (s *Scheduler) fail(id, what string, err error) {
 	s.d.Log.Error(what, "task", id, "err", err)
 	s.call(func() {
 		if r, ok := s.recs[id]; ok {
@@ -436,7 +443,7 @@ func (s *Scheduler) exec(ctx context.Context, id string, e lifecycle.Effect) {
 		}
 		s.cleanup(ctx, r)
 	case lifecycle.StartQA:
-		s.startQA(ctx, r)
+		s.startQA(r)
 	case lifecycle.CompleteProject:
 		if r.Project == nil {
 			return
@@ -678,8 +685,11 @@ func (s *Scheduler) removeSession(ctx context.Context, r Record) {
 }
 
 func (s *Scheduler) byBlock(block string) *Record {
+	if block == "" {
+		return nil
+	}
 	for _, r := range s.recs {
-		if r.BlockID == block && block != "" {
+		if r.BlockID == block {
 			return r
 		}
 	}
@@ -821,10 +831,6 @@ func (s *Scheduler) forgetTab(r *Record) {
 	if window == "" {
 		return
 	}
-	s.closeLater(id, session, window)
-}
-
-func (s *Scheduler) closeLater(id, session, window string) {
 	s.enqueue(id, func(ctx context.Context) {
 		if err := s.d.Rex.CloseWindow(ctx, session, window); err != nil {
 			s.d.Log.Warn("close tab", "task", id, "err", err)
@@ -845,8 +851,8 @@ func (s *Scheduler) idleShell(ctx context.Context, r *Record) bool {
 
 func (s *Scheduler) keepOrphan(ev RexEvent) {
 	cutoff := s.now().Add(-time.Minute)
-	for b, os := range s.orphans {
-		if os[len(os)-1].at.Before(cutoff) {
+	for b, evs := range s.orphans {
+		if evs[len(evs)-1].at.Before(cutoff) {
 			delete(s.orphans, b)
 		}
 	}
@@ -963,7 +969,7 @@ func (s *Scheduler) pollTasks(ctx context.Context, ids []string) {
 	if len(keys) == 0 {
 		return
 	}
-	res, err := s.d.GitHub.Poll(ctx, slices.Collect(mapKeys(keys)))
+	res, err := s.d.GitHub.Poll(ctx, slices.Collect(maps.Keys(keys)))
 	if err != nil {
 		s.d.Log.Error("github poll", "err", err)
 		return
@@ -997,16 +1003,6 @@ func (s *Scheduler) pollTasks(ctx context.Context, ids []string) {
 // minutes. Passed checks and no score after this long mean the bot is not
 // reviewing, for example in a Repo where it is not installed.
 const botReviewWait = 15 * time.Minute
-
-func mapKeys[K comparable, V any](m map[K]V) func(func(K) bool) {
-	return func(yield func(K) bool) {
-		for k := range m {
-			if !yield(k) {
-				return
-			}
-		}
-	}
-}
 
 func prURL(p *PRSnapshot) string {
 	if p == nil {
@@ -1231,30 +1227,14 @@ func (s *Scheduler) keepWorktree(r *Record, detail string) {
 
 // list returns the Records in a stable order: oldest first.
 func (s *Scheduler) list() []*Record {
-	out := slices.Collect(func(yield func(*Record) bool) {
-		for _, r := range s.recs {
-			if !yield(r) {
-				return
-			}
-		}
-	})
+	out := slices.Collect(maps.Values(s.recs))
 	slices.SortFunc(out, func(a, b *Record) int {
 		if c := a.CreatedAt.Compare(b.CreatedAt); c != 0 {
 			return c
 		}
-		return cmpString(a.ID, b.ID)
+		return strings.Compare(a.ID, b.ID)
 	})
 	return out
-}
-
-func cmpString(a, b string) int {
-	switch {
-	case a < b:
-		return -1
-	case a > b:
-		return 1
-	}
-	return 0
 }
 
 // doneShownFor is how long a Done Task that keeps no tab and no worktree

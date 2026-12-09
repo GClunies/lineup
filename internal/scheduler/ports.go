@@ -18,8 +18,11 @@ import (
 // The Scheduler reaches every outside system through these ports. cmd/lineup
 // wires them to the real adapters, and the tests wire them to fakes.
 
+// Window is a tab that Rex opened: its session, its window, and its block.
 type Window struct{ SessionID, WindowID, BlockID string }
 
+// Status is the program status of a block: its state, such as working or
+// idle, the kind of a blocked state, such as question, and its message.
 type Status struct{ State, Kind, Msg string }
 
 // Tab is one tab of a session: its window and its label.
@@ -33,7 +36,11 @@ type Pane struct {
 	Args                    []string
 }
 
+// Rex is the Rex app, which holds the sessions, tabs, and blocks of the
+// Tasks.
 type Rex interface {
+	// EnsureSession returns the ID of the session with the label. It creates
+	// the session when no session has the label.
 	EnsureSession(ctx context.Context, label string) (string, error)
 	// RenameSession gives the session the label, unless another session has
 	// it. A missing session is no error.
@@ -47,6 +54,7 @@ type Rex interface {
 	NewBlock(ctx context.Context, session, block, cwd string, env map[string]string, argv []string) (string, error)
 	// CloseBlock closes one block. Its tab stays while it holds another block.
 	CloseBlock(ctx context.Context, session, block string) error
+	// CloseWindow closes the tab.
 	CloseWindow(ctx context.Context, session, window string) error
 	// Tabs returns the tabs of a session in tab order. A missing session has none.
 	Tabs(ctx context.Context, session string) ([]Tab, error)
@@ -58,6 +66,7 @@ type Rex interface {
 	// MoveWindowTo moves the tab to the end of the session to, and its blocks
 	// keep running.
 	MoveWindowTo(ctx context.Context, session, window, to string) error
+	// DestroySession removes the session.
 	DestroySession(ctx context.Context, session string) error
 	// Blocks returns the IDs of the live blocks in a session. A missing session has none.
 	Blocks(ctx context.Context, session string) (map[string]bool, error)
@@ -73,10 +82,14 @@ type Rex interface {
 	// LastExit returns the exit code of block's program in a tab that Rex
 	// kept after the exit. exited is false while the program runs.
 	LastExit(ctx context.Context, session, block string) (code int, exited bool, err error)
+	// ProgramStatus reads the status that the program in the block reports.
+	// It is the zero Status when the program reports none.
 	ProgramStatus(ctx context.Context, session, block string) (Status, error)
+	// Type types the text into the block, then presses Enter.
 	Type(ctx context.Context, session, block, text string) error
 	// Focus shows the block in the Rex app.
 	Focus(ctx context.Context, session, window, block string) error
+	// Capture reads the block's terminal text.
 	Capture(ctx context.Context, session, block string) (string, error)
 }
 
@@ -124,7 +137,10 @@ type ReviewSnapshot struct {
 	ReviewedAt time.Time
 }
 
+// GitHub reads PRs and teams from GitHub, and merges PRs.
 type GitHub interface {
+	// RepoSlug reads the owner/name of the GitHub repository of the checkout
+	// at repoPath.
 	RepoSlug(ctx context.Context, repoPath string) (string, error)
 	// ReviewPRs reads each PR by number. A PR that GitHub does not return is absent.
 	ReviewPRs(ctx context.Context, keys []ReviewKey) (map[ReviewKey]ReviewSnapshot, error)
@@ -132,6 +148,7 @@ type GitHub interface {
 	Poll(ctx context.Context, keys []PRKey) (map[PRKey]PRSnapshot, error)
 	// Signals compares two snapshots of one PR. prev is nil before the first.
 	Signals(prev, cur *PRSnapshot) []lifecycle.Signal
+	// Merge merges the PR number in the repository repo, owner/name.
 	Merge(ctx context.Context, repo string, number int) error
 	// SearchPRs runs every search in one call, as the user, and returns each
 	// Key's PRs.
@@ -147,9 +164,12 @@ var ErrUncommitted = errors.New("the worktree has uncommitted changes")
 // ErrNoWorktree is the error of a read in a worktree whose folder is gone.
 var ErrNoWorktree = errors.New("the worktree is gone")
 
+// Worktrees adds and removes the worktrees of Tasks.
 type Worktrees interface {
 	// CreateArgv is the command that creates and sets up the worktree in the Task tab.
 	CreateArgv(repo, branch string) []string
+	// Path is the folder of the branch's worktree. It is an error when the
+	// branch has no worktree.
 	Path(ctx context.Context, repo, branch string) (string, error)
 	// Remove removes the worktree at path, whatever branch it holds now, or
 	// the branch's worktree when no worktree is at path. The error wraps
@@ -255,6 +275,8 @@ type WorkerQuestion struct {
 	Task, Title, Repo, Stage, Text string
 }
 
+// Harness is the agent program of the Workers. It builds each Worker's
+// prompt and command, and reads what each conversation spent.
 type Harness interface {
 	// Prepare readies a new worktree for the Harness, for example by trusting it.
 	Prepare(ctx context.Context, repo, worktree string) error
@@ -322,6 +344,7 @@ func SplitID(id string) (prefix string, n int, ok bool) {
 	return m[1], n, err == nil
 }
 
+// Issue is a Tracker Issue as a Task keeps it.
 type Issue struct {
 	// Kind is the Tracker: KindLinear, KindGitHub, or KindLocal. It is empty
 	// in a Record from before Trackers other than Linear.
@@ -377,6 +400,7 @@ type Project struct {
 // or canceled. A duplicate is canceled.
 type IssueState string
 
+// The states of an Issue.
 const (
 	IssueOpen      IssueState = "open"
 	IssueCompleted IssueState = "completed"
@@ -412,6 +436,7 @@ type NewProject struct {
 	Repo string
 }
 
+// Tracker reads and writes the Issues and the Projects of the Trackers.
 type Tracker interface {
 	// Lookup finds the Issue in the Tracker of the given Kind, or in the one
 	// that KindOf reads from the identifier when kind is empty.
@@ -445,7 +470,10 @@ type Tracker interface {
 	CompleteProject(ctx context.Context, p Project) error
 }
 
+// Config reads lineup's configuration.
 type Config interface {
+	// Policy is the policy of a Task in the Repo with the overrides. A bad
+	// override is an error.
 	Policy(repo string, overrides map[string]string) (lifecycle.Policy, error)
 	// RepoForIssue picks the Repo that the Issue maps to. The error wraps
 	// ErrNoRepo when no mapping exists, and says why. It is a *RepoAsk when

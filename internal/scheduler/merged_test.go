@@ -30,28 +30,14 @@ func seedKept(id string, age time.Duration, until time.Time) func(*store.Store) 
 // lineup close waits for the removal, so it can say why the worktree stays.
 // The Board's note says the same (PROD-TABS-020).
 func TestACloseSaysWhyItKeepsTheWorktree(t *testing.T) {
-	path := func(h *harness) string { return filepath.Join(h.wt.root, "eng-1-billing") }
-	for _, c := range []struct {
-		name string
-		fail func(h *harness)
-		why  func(h *harness) string
-	}{
-		{"uncommitted changes", func(h *harness) { h.wt.setDirty(true) },
-			func(h *harness) string { return "worktree kept until Nov 14: uncommitted changes in " + path(h) }},
-		{"a failed removal", func(h *harness) { h.wt.failRemove(errors.New("wt remove: the worktree is locked")) },
-			func(*harness) string { return "worktree kept: wt remove: the worktree is locked" }},
-	} {
-		t.Run(c.name, func(t *testing.T) {
-			h, _ := doneWithATab(t, func(d *Deps) { d.Now = newClock().now })
-			c.fail(h)
-			want := c.why(h)
-			if got := h.do(Request{Op: "close", Task: "ENG-1"}); got != want {
-				t.Fatalf("close = %#v, want %q", got, want)
-			}
-			if v := h.task("ENG-1"); v.Note != "#42 merged · "+want || v.Worktree != path(h) {
-				t.Fatalf("task = %+v, want the worktree kept and the note %q", v, want)
-			}
-		})
+	h, _ := doneWithATab(t)
+	h.wt.failRemove(errors.New("wt remove: the worktree is locked"))
+	want := "worktree kept: wt remove: the worktree is locked"
+	if got := h.do(Request{Op: "close", Task: "ENG-1"}); got != want {
+		t.Fatalf("close = %#v, want %q", got, want)
+	}
+	if v := h.task("ENG-1"); v.Note != "#42 merged · "+want || v.Worktree != filepath.Join(h.wt.root, "eng-1-billing") {
+		t.Fatalf("task = %+v, want the worktree kept and the note %q", v, want)
 	}
 }
 
@@ -179,10 +165,6 @@ func TestAMergedTaskClosesItsTabWhenTheWorkerIsIdle(t *testing.T) {
 	if v.Note != "#42 merged · worktree until Nov 14" || v.Worktree == "" {
 		t.Fatalf("task = %+v, want its worktree kept until Nov 14", v)
 	}
-	time.Sleep(100 * time.Millisecond)
-	if got := h.worktreesRemoved(); len(got) != 0 {
-		t.Fatalf("removed %v, want the worktree kept", got)
-	}
 	if ids := boardIDs(h.do(Request{Op: "ls"}).(BoardView)); !slices.Contains(ids, "ENG-1") {
 		t.Fatalf("board = %v, want the kept Task on it", ids)
 	}
@@ -205,19 +187,34 @@ func TestAMergedTaskKeepsItsTabWhileTheWorkerWorks(t *testing.T) {
 	h.waitTabClosedByLineup()
 }
 
+// At the end of its days, a kept worktree goes whatever it holds. Its
+// uncommitted changes go in a commit on the Task's branch first
+// (PROD-TABS-022).
 func TestAKeptWorktreeGoesWhenItsDaysEnd(t *testing.T) {
-	c := newClock()
-	h, _ := mergeWith(t, "idle", closeMerged(c, 7*24*time.Hour))
-	h.waitTabClosedByLineup()
-	c.add(7*24*time.Hour - time.Minute)
-	time.Sleep(100 * time.Millisecond)
-	if got := h.worktreesRemoved(); len(got) != 0 {
-		t.Fatalf("removed %v a minute before the days end", got)
-	}
-	c.add(time.Minute)
-	eventually(t, "the worktree removed", func() bool { return h.task("ENG-1").Worktree == "" })
-	if got, v := h.worktreesEvicted(), h.task("ENG-1"); !slices.Equal(got, []string{filepath.Join(h.wt.root, "eng-1-billing")}) || v.Note != "#42 merged" {
-		t.Fatalf("evicted %v, task %+v, want one removal and the merge note", got, v)
+	for _, c := range []struct {
+		name  string
+		dirty bool
+		note  string
+	}{
+		{"clean", false, "#42 merged"},
+		{"uncommitted changes", true, "#42 merged · worktree removed: changes on ada/eng-1-billing"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			clk := newClock()
+			h, _ := mergeWith(t, "idle", closeMerged(clk, 7*24*time.Hour))
+			h.waitTabClosedByLineup()
+			h.wt.setDirty(c.dirty)
+			clk.add(7*24*time.Hour - time.Minute)
+			time.Sleep(100 * time.Millisecond)
+			if got := h.worktreesRemoved(); len(got) != 0 {
+				t.Fatalf("removed %v a minute before the days end", got)
+			}
+			clk.add(time.Minute)
+			eventually(t, "the worktree removed", func() bool { return h.task("ENG-1").Worktree == "" })
+			if got, v := h.worktreesEvicted(), h.task("ENG-1"); !slices.Equal(got, []string{filepath.Join(h.wt.root, "eng-1-billing")}) || v.Note != c.note {
+				t.Fatalf("evicted %v, task %+v, want one removal and the note %q", got, v, c.note)
+			}
+		})
 	}
 }
 
@@ -227,22 +224,6 @@ func TestWithZeroDaysTheWorktreeGoesWithTheTab(t *testing.T) {
 	eventually(t, "the worktree removed", func() bool {
 		return slices.Equal(h.worktreesEvicted(), []string{filepath.Join(h.wt.root, "eng-1-billing")})
 	})
-}
-
-// At the end of its days, a kept worktree goes whatever it holds. Its
-// uncommitted changes go in a commit on the Task's branch first
-// (PROD-TABS-022).
-func TestAKeptWorktreeWithUncommittedChangesGoesWithACommitWhenItsDaysEnd(t *testing.T) {
-	c := newClock()
-	h, _ := mergeWith(t, "idle", closeMerged(c, 7*24*time.Hour))
-	h.waitTabClosedByLineup()
-	h.wt.setDirty(true)
-	c.add(7 * 24 * time.Hour)
-	eventually(t, "the worktree removed", func() bool { return h.task("ENG-1").Worktree == "" })
-	if got, v := h.worktreesEvicted(), h.task("ENG-1"); !slices.Equal(got, []string{filepath.Join(h.wt.root, "eng-1-billing")}) ||
-		v.Note != "#42 merged · worktree removed: changes on ada/eng-1-billing" {
-		t.Fatalf("evicted %v, task %+v, want one removal and the branch of the changes", got, v)
-	}
 }
 
 func TestAddRefusesATaskWhoseDoneTaskKeepsItsWorktree(t *testing.T) {

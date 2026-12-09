@@ -52,9 +52,7 @@ type gqlRepoFacts struct {
 			} `json:"pullRequests"`
 		} `json:"repository"`
 	} `json:"data"`
-	Errors []struct {
-		Message string `json:"message"`
-	} `json:"errors"`
+	Errors []gqlError `json:"errors"`
 }
 
 // RepoFacts reads the facts of the repository owner/name in one query.

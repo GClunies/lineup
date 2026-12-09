@@ -2,7 +2,6 @@ package intent
 
 import (
 	"bufio"
-	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -231,10 +230,8 @@ func statementIDs(t *testing.T) map[string]bool {
 	return ids
 }
 
-func TestCorpora(t *testing.T) {
-	statementIDs(t)
-}
-
+// TestCitationsNameRealStatements checks each corpus, then each citation of
+// a statement in the repo.
 func TestCitationsNameRealStatements(t *testing.T) {
 	ids := statementIDs(t)
 	skip := map[string]bool{".git": true, ".audit": true, "node_modules": true}
@@ -279,7 +276,7 @@ func TestNoADRsOrSpecs(t *testing.T) {
 		if _, err := os.Stat(filepath.Join(repoRoot, dir)); err == nil {
 			t.Errorf("%s exists. lineup keeps its intent in docs/product-intent and docs/architecture-intent", dir)
 		} else if !os.IsNotExist(err) {
-			t.Fatal(fmt.Errorf("%s: %w", dir, err))
+			t.Fatalf("%s: %v", dir, err)
 		}
 	}
 }

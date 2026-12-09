@@ -1,7 +1,8 @@
 package linear
 
 import (
-	"sort"
+	"cmp"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -99,6 +100,9 @@ func splitID(id string) (key string, n int, ok bool) {
 	return id[:i], n, err == nil
 }
 
+// stateRank is the order of the workflow state types, as work flows.
+var stateRank = map[string]int{"triage": 0, "backlog": 1, "unstarted": 2, "started": 3, "completed": 4, "canceled": 5}
+
 // projectStateRank is the order of the Project status groups in a Linear view.
 var projectStateRank = map[string]int{"started": 0, "planned": 1, "backlog": 2, "paused": 3, "completed": 4, "canceled": 5}
 
@@ -118,27 +122,6 @@ func PriorityRank(p int) int {
 	return p
 }
 
-// cmpFloat orders a before b when less, as -1, 0, 1.
-func cmpFloat(a, b float64) int {
-	switch {
-	case a < b:
-		return -1
-	case a > b:
-		return 1
-	}
-	return 0
-}
-
-// firstNonZero is the first comparison that tells a and b apart.
-func firstNonZero(cs ...int) int {
-	for _, c := range cs {
-		if c != 0 {
-			return c
-		}
-	}
-	return 0
-}
-
 // ProjectOrder returns ps in the order of a Linear Project view grouped by
 // status: status type (started, planned, backlog, paused, completed,
 // canceled) with Linear's status position descending inside a type, then
@@ -146,15 +129,14 @@ func firstNonZero(cs ...int) int {
 // is unchanged.
 func ProjectOrder(ps []ProjectInfo) []ProjectInfo {
 	out := append([]ProjectInfo(nil), ps...)
-	sort.SliceStable(out, func(i, j int) bool {
-		a, b := out[i], out[j]
-		return firstNonZero(
+	slices.SortStableFunc(out, func(a, b ProjectInfo) int {
+		return cmp.Or(
 			rankOf(projectStateRank, a.StatusType)-rankOf(projectStateRank, b.StatusType),
-			cmpFloat(b.StatusPosition, a.StatusPosition),
+			cmp.Compare(b.StatusPosition, a.StatusPosition),
 			strings.Compare(a.Status, b.Status),
 			PriorityRank(a.Priority)-PriorityRank(b.Priority),
-			cmpFloat(a.PrioritySortOrder, b.PrioritySortOrder),
-		) < 0
+			cmp.Compare(a.PrioritySortOrder, b.PrioritySortOrder),
+		)
 	})
 	return out
 }

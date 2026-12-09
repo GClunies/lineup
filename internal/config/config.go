@@ -46,6 +46,8 @@ const (
 // their order in the lifecycle.
 var trackerEvents = []string{"started", "in_review", "merged", "qa_passed", "closed"}
 
+// Resolved is the configuration of one Task: the layers of its Repo, lowest
+// first, then the Task overrides.
 type Resolved struct {
 	// PR is false for a Task whose work ends without a pull request.
 	PR           bool
@@ -61,6 +63,9 @@ type Resolved struct {
 	Claude string
 }
 
+// StageConfig is the Worker of one Stage: its model and effort, the skill
+// that starts its prompt, and a command that the prompt tells it to run
+// first.
 type StageConfig struct{ Model, Effort, Skill, Command string }
 
 // QA is a Repo's resolved [qa] layers. With Enabled, each merge of a build
@@ -73,6 +78,8 @@ type QA struct {
 
 const defaultMaxWait = 48 * time.Hour
 
+// Policy is the part of the configuration that the lifecycle reads: the
+// loop budgets and the Landing bar.
 func (r Resolved) Policy() lifecycle.Policy {
 	return lifecycle.Policy{Budgets: r.Budgets, Bar: r.Bar}
 }
@@ -260,7 +267,7 @@ type globalFile struct {
 	LocalTracker   bool   `toml:"local_tracker"`
 	LocalIssuesDir string `toml:"local_issues_dir"`
 	Review         struct {
-		Queues []queueFile `toml:"queues"`
+		Queues []ReviewQueue `toml:"queues"`
 	} `toml:"review"`
 	Thresholds thresholdsFile `toml:"thresholds"`
 	// QA is the top-level [qa] table, which holds no key. It names the
@@ -364,15 +371,12 @@ type PRFilter struct {
 // ReviewQueue is a PR filter whose PRs lineup reviews without being asked.
 // The review threshold counts the started reviews of every queue.
 type ReviewQueue struct {
-	Name string
-	PRFilter
-}
-
-type queueFile struct {
 	Name string `toml:"name"`
 	PRFilter
 }
 
+// Global is the loaded config file. Load parses and checks the file once,
+// and each method trusts the result (ARCH-CONFIG-001).
 type Global struct {
 	file     globalFile
 	board    Board
@@ -420,13 +424,7 @@ func (g *Global) GitHubBacklogLabel() string {
 }
 
 // ReviewQueues are the [[review.queues]] entries, in config order.
-func (g *Global) ReviewQueues() []ReviewQueue {
-	var out []ReviewQueue
-	for _, q := range g.file.Review.Queues {
-		out = append(out, ReviewQueue{Name: q.Name, PRFilter: q.PRFilter})
-	}
-	return out
-}
+func (g *Global) ReviewQueues() []ReviewQueue { return slices.Clone(g.file.Review.Queues) }
 
 // Thresholds is the threshold of each kind of work: each key of
 // [thresholds], else its default (PROD-LIFE-003). A key of "off" is 0, so it
@@ -509,7 +507,7 @@ func parseGlobal(globalPath, data string) (*Global, error) {
 	if err := g.checkRepos(); err != nil {
 		return nil, fmt.Errorf("%s: %w", globalPath, err)
 	}
-	if err := g.checkPrefixes(nil); err != nil {
+	if err := g.CheckPrefixTeams(nil); err != nil {
 		return nil, fmt.Errorf("%s: %w", globalPath, err)
 	}
 	for ws, w := range g.file.Linear {
@@ -621,11 +619,12 @@ func (g *Global) checkRepos() error {
 	return nil
 }
 
-// checkPrefixes refuses a prefix that is not a word of letters, digits, and
-// dashes, a prefix of an owner/* table, a prefix that two tables share, a
-// reserved prefix, and a prefix that equals a Linear team key. Each check
-// ignores case. The team keys are those of every teams list, and teamKeys.
-func (g *Global) checkPrefixes(teamKeys []string) error {
+// CheckPrefixTeams refuses a prefix that is not a word of letters, digits,
+// and dashes, a prefix of an owner/* table, a prefix that two tables share,
+// a reserved prefix, and a prefix that equals a Linear team key. Each check
+// ignores case. The team keys are those of every teams list, and teamKeys:
+// lineup restart passes the team keys of each Linear workspace.
+func (g *Global) CheckPrefixTeams(teamKeys []string) error {
 	teams := g.teamKeys(teamKeys)
 	seen := map[string]string{}
 	for _, key := range slices.Sorted(maps.Keys(g.file.Repos)) {
@@ -705,11 +704,7 @@ func (g *Global) SuggestPrefix(key string, teamKeys []string) string {
 	return ""
 }
 
-// CheckPrefixTeams refuses a prefix that equals one of the team keys, in any
-// case. lineup restart passes the team keys of each Linear workspace.
-func (g *Global) CheckPrefixTeams(teamKeys []string) error { return g.checkPrefixes(teamKeys) }
-
-func validateReview(queues []queueFile) error {
+func validateReview(queues []ReviewQueue) error {
 	names := map[string]bool{}
 	for i, q := range queues {
 		where := fmt.Sprintf("review.queues[%d]", i)
@@ -811,16 +806,14 @@ func decodeStrict(text string, v any) error {
 		return err
 	}
 	if keys := md.Undecoded(); len(keys) > 0 {
-		for _, k := range keys {
+		names := make([]string, len(keys))
+		for i, k := range keys {
 			if k[0] == "harness" || k[len(k)-1] == "harness" {
 				return errHarnessGone
 			}
 			if len(k) >= 2 && k[0] == "review" && k[1] == "views" {
 				return errViewTablesGone
 			}
-		}
-		names := make([]string, len(keys))
-		for i, k := range keys {
 			names[i] = k.String()
 		}
 		msg := "unknown keys: " + strings.Join(names, ", ")
@@ -865,11 +858,9 @@ func (g *Global) validate(l *layer, where string) error {
 			return fmt.Errorf("%s: %w", where, err)
 		}
 	}
-	if q := l.QA; q != nil {
-		if q.MaxWait != nil {
-			if _, err := parseMaxWait(*q.MaxWait); err != nil {
-				return fmt.Errorf("%s: %w", where, err)
-			}
+	if q := l.QA; q != nil && q.MaxWait != nil {
+		if _, err := parseMaxWait(*q.MaxWait); err != nil {
+			return fmt.Errorf("%s: %w", where, err)
 		}
 	}
 	if m := l.Merged; m != nil && m.KeepWorktreeDays != nil {
@@ -1000,11 +991,11 @@ func (g *Global) Resolve(repoPath string, overrides map[string]string) (Resolved
 		PR:           true,
 		PollInterval: defaultPollInterval,
 		Budgets:      lifecycle.Budgets{CIDebug: defaultBudget, Responding: defaultBudget},
+		Bar:          DefaultBar(),
 		QA:           QA{MaxWait: defaultMaxWait},
 	}
 
 	var bot reviewBotFile
-	res.Bar = DefaultBar()
 	for _, l := range layers {
 		if f := l.LandingBar; f != nil {
 			if err := f.apply(&res.Bar); err != nil {
@@ -1071,7 +1062,7 @@ func (g *Global) Resolve(repoPath string, overrides map[string]string) (Resolved
 		return Resolved{}, err
 	}
 
-	if res.Claude, err = g.claudePath(); err != nil {
+	if res.Claude, err = g.ClaudePath(); err != nil {
 		return Resolved{}, err
 	}
 	return res, nil
@@ -1081,17 +1072,6 @@ func (g *Global) Resolve(repoPath string, overrides map[string]string) (Resolved
 // sets no skill for them, so only their own [stage.<key>] table changes it.
 // A Lead grills the user by default (PROD-PROJ-002).
 var ownSkills = map[lifecycle.Stage]string{lifecycle.Shaping: "grilling"}
-
-// ownSkill is the own default skill of the stage key, when field is skill
-// and the Stage has one.
-func ownSkill(stageKey, field string) (string, bool) {
-	st, err := lifecycle.ParseStage(stageKey)
-	if field != "skill" || err != nil {
-		return "", false
-	}
-	skill, ok := ownSkills[st]
-	return skill, ok
-}
 
 func apply(sc *StageConfig, s stageFile) {
 	for dst, src := range map[*string]*string{&sc.Model: s.Model, &sc.Effort: s.Effort, &sc.Skill: s.Skill, &sc.Command: s.Command} {
@@ -1140,11 +1120,9 @@ func applyOverrides(res *Resolved, overrides map[string]string) error {
 	return nil
 }
 
-// ClaudePath is the absolute path of the claude binary.
-func (g *Global) ClaudePath() (string, error) { return g.claudePath() }
-
-// claudePath never asks a login shell: on this machine the login shell finds a broken codex.
-func (g *Global) claudePath() (string, error) {
+// ClaudePath is the absolute path of the claude binary. It never asks a
+// login shell: on this machine the login shell finds a broken codex.
+func (g *Global) ClaudePath() (string, error) {
 	found, err := g.lookPath("claude")
 	if err != nil {
 		return "", fmt.Errorf("claude is not on PATH: %w", err)
@@ -1267,6 +1245,8 @@ type Inherited struct {
 	LandingBar InheritedBar
 }
 
+// InheritedBot holds the [review_bot] keys that [defaults] and the owner/*
+// table set.
 type InheritedBot struct {
 	Name            string
 	MinReviewScore  *int

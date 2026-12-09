@@ -3,6 +3,7 @@ package scheduler
 import (
 	"encoding/json"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -73,13 +74,8 @@ func TestStatsGivesEachDayOfTheWindowWhatTheWorkersSpentAndProduced(t *testing.T
 		{Start: dayOf(1), Done: 1, Merged: 1, FirstPass: 1, Usage: Usage{Input: 5, Output: 50}},
 		{Start: dayOf(0), Started: 1, Done: 1},
 	}
-	if len(st.Rows) != len(want) {
-		t.Fatalf("rows = %+v, want %+v", st.Rows, want)
-	}
-	for i := range want {
-		if st.Rows[i] != want[i] {
-			t.Errorf("row %d = %+v, want %+v", i, st.Rows[i], want[i])
-		}
+	if !slices.Equal(st.Rows, want) {
+		t.Errorf("rows = %+v, want %+v", st.Rows, want)
 	}
 	if total := (StatsRow{Started: 2, Done: 3, Merged: 1, FirstPass: 1, Usage: Usage{Input: 5, Output: 157, CacheRead: 70, AgentSeconds: 60}}); st.Total != total {
 		t.Errorf("total = %+v, want %+v", st.Total, total)
@@ -213,13 +209,8 @@ func TestTallyGivesARowForEachWeekFromMondayAndEachMonth(t *testing.T) {
 		"month": {{Start: "2026-11-01", Started: 1, Usage: Usage{Output: 110}}, {Start: "2026-12-01", Started: 1}},
 	} {
 		st := tally(by, first, last, recs, usage, make([]bool, len(recs)))
-		if len(st.Rows) != len(want) {
-			t.Fatalf("%s: rows = %+v, want %+v", by, st.Rows, want)
-		}
-		for i := range want {
-			if st.Rows[i] != want[i] {
-				t.Errorf("%s: row %d = %+v, want %+v", by, i, st.Rows[i], want[i])
-			}
+		if !slices.Equal(st.Rows, want) {
+			t.Errorf("%s: rows = %+v, want %+v", by, st.Rows, want)
 		}
 	}
 }

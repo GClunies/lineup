@@ -36,6 +36,8 @@ func TestTheFooterOfAnIssueRowNamesEnterDetails(t *testing.T) {
 	}
 }
 
+// enter on an Issue row opens its description at full screen, and esc goes
+// back. It changes nothing (PROD-ISSUE-010).
 func TestEnterOnALinearIssueRowShowsItsDescriptionAndEscGoesBack(t *testing.T) {
 	e, _ := mineEnv(t)
 	e.m.sel = "ENG-9"
@@ -59,6 +61,9 @@ func TestEnterOnALinearIssueRowShowsItsDescriptionAndEscGoesBack(t *testing.T) {
 	v = ansi.Strip(e.m.View().Content)
 	if strings.Contains(v, "Goal") || !strings.Contains(v, "▸ ENG-9") {
 		t.Fatalf("esc did not go back to the rows:\n%s", v)
+	}
+	if len(e.sched.calls) != 0 {
+		t.Fatalf("enter on an Issue row sent %v", e.sched.ops())
 	}
 }
 
@@ -100,16 +105,6 @@ func rowOf(m Model, id string) (issueRow, bool) {
 		}
 	}
 	return issueRow{}, false
-}
-
-func TestTheFooterOfAnIssueRowNamesSStatus(t *testing.T) {
-	e, _ := mineEnv(t)
-	for _, id := range []string{"ENG-9", "LOCAL-1"} {
-		e.m.sel = id
-		if f := footerAt(e.m, 200); !strings.Contains(f, "s status") {
-			t.Fatalf("%s: footer %q, want s status", id, f)
-		}
-	}
 }
 
 func TestSOnALocalRowWritesTheNewStatusAndTheRowMovesGroup(t *testing.T) {

@@ -55,7 +55,7 @@ type layerPreview struct {
 	layer           string
 }
 
-// NewPreview is the preview of the Board in the Rex block. Its layer runs
+// NewPreview returns the preview of the Board in the Rex block. Its layer runs
 // argv, which paints the Worker of the Task that file names. It makes its
 // first Rex call when it opens a layer (PROD-BOARD-017).
 func NewPreview(rex Layers, block, file string, argv []string) Preview {
@@ -125,7 +125,7 @@ const (
 	captureEvery = 500 * time.Millisecond
 )
 
-// RunPreview is the viewer in the preview layer. It paints the live screen
+// RunPreview runs the viewer in the preview layer. It paints the live screen
 // of the Worker whose Task the file names, and captures it again when the
 // file names another Task and every 500 ms. It returns nil once the Board's
 // process is gone, so Rex drops the layer (ARCH-REX-014). size gives the
