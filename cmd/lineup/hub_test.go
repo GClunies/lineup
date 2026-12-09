@@ -44,10 +44,7 @@ func TestAgentArgvUnsetsAnEmptyConfigDir(t *testing.T) {
 }
 
 func TestTheAgentLearnsWhichTrackersAreOnAtEachPrompt(t *testing.T) {
-	role, settings, err := agentFiles(agentRole, agentSettings, "/Users/g/issues", "/Users/g/.config/lineup/config.toml", "/Users/g/bin/lineup", "/Users/g/.claude/projects/-Users-g-state-lineup", nil, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
+	role, settings := agentFiles(agentRole, agentSettings, "/Users/g/issues", "/Users/g/.config/lineup/config.toml", "/Users/g/bin/lineup", "/Users/g/.claude/projects/-Users-g-state-lineup", nil, nil)
 	for _, name := range []string{"## Linear", "## GitHub", "## Local"} {
 		if !strings.Contains(string(role), "\n"+name+"\n") {
 			t.Errorf("the role has no %s section", name)
@@ -88,10 +85,7 @@ func TestTheAgentLearnsWhichTrackersAreOnAtEachPrompt(t *testing.T) {
 }
 
 func TestAgentRoleLeavesNeedsYouToTheBoard(t *testing.T) {
-	raw, _, err := agentFiles(agentRole, agentSettings, "/Users/g/issues", "/Users/g/.config/lineup/config.toml", "/Users/g/bin/lineup", "/Users/g/.claude/projects/-Users-g-state-lineup", nil, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
+	raw, _ := agentFiles(agentRole, agentSettings, "/Users/g/issues", "/Users/g/.config/lineup/config.toml", "/Users/g/bin/lineup", "/Users/g/.claude/projects/-Users-g-state-lineup", nil, nil)
 	role := string(raw)
 	_, questions, ok := strings.Cut(role, "\n## Questions\n")
 	if !ok {
@@ -158,10 +152,7 @@ func section(t *testing.T, role, heading string) string {
 }
 
 func TestTheOrchestratorSearchesForLinksBeforeItWritesAnIssue(t *testing.T) {
-	raw, _, err := agentFiles(agentRole, agentSettings, "/Users/g/issues", "/Users/g/.config/lineup/config.toml", "/Users/g/bin/lineup", "/Users/g/.claude/projects/-Users-g-state-lineup", nil, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
+	raw, _ := agentFiles(agentRole, agentSettings, "/Users/g/issues", "/Users/g/.config/lineup/config.toml", "/Users/g/bin/lineup", "/Users/g/.claude/projects/-Users-g-state-lineup", nil, nil)
 	role := string(raw)
 	if plans := section(t, role, "## Plans"); !strings.Contains(plans, "Before you create or change an Issue, find its links and show them to the user") {
 		t.Errorf("the Plans section does not send the agent to the links search:\n%s", plans)
@@ -379,7 +370,7 @@ func TestBoardOptionsListTheTeamKeys(t *testing.T) {
 }
 
 func TestOpenHubRenamesTheHubTab(t *testing.T) {
-	hub, lineup := hubWindow{ID: "w7", Label: "hub"}, hubWindow{ID: "w6", Label: "lineup"}
+	hub, lineup := hubWindow{ID: "w7"}, hubWindow{ID: "w6"}
 	cases := []struct {
 		name    string
 		windows map[string]hubWindow
@@ -815,10 +806,7 @@ func TestTheRoleNamesEachRepoTableAndItsTracker(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	raw, _, err := agentFiles(agentRole, agentSettings, "/Users/g/issues", path, "/Users/g/bin/lineup", "/Users/g/.claude/projects/-Users-g-state-lineup", cfg.TrackedRepos(), cfg.PrefixedRepos())
-	if err != nil {
-		t.Fatal(err)
-	}
+	raw, _ := agentFiles(agentRole, agentSettings, "/Users/g/issues", path, "/Users/g/bin/lineup", "/Users/g/.claude/projects/-Users-g-state-lineup", cfg.TrackedRepos(), cfg.PrefixedRepos())
 	_, section, ok := strings.Cut(string(raw), "\n## Trackers\n")
 	if !ok {
 		t.Fatalf("the role has no Trackers section:\n%s", raw)
@@ -838,10 +826,7 @@ func TestTheRoleNamesEachRepoTableAndItsTracker(t *testing.T) {
 		t.Errorf("the no Repo mapping row offers Repos of other Trackers:\n%s", questions)
 	}
 
-	none, _, err := agentFiles(agentRole, agentSettings, "/Users/g/issues", path, "/Users/g/bin/lineup", "/Users/g/.claude/projects/-Users-g-state-lineup", nil, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
+	none, _ := agentFiles(agentRole, agentSettings, "/Users/g/issues", path, "/Users/g/bin/lineup", "/Users/g/.claude/projects/-Users-g-state-lineup", nil, nil)
 	if !strings.Contains(string(none), "No table sets a tracker, so no Repo takes Issues.") {
 		t.Errorf("a config with no tracker gives no plain Trackers section")
 	}
@@ -857,10 +842,7 @@ func TestTheRoleNamesEachRepoPrefixAndItsFileRule(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	raw, _, err := agentFiles(agentRole, agentSettings, "/Users/g/issues", path, "/Users/g/bin/lineup", "/Users/g/.claude/projects/-Users-g-state-lineup", cfg.TrackedRepos(), cfg.PrefixedRepos())
-	if err != nil {
-		t.Fatal(err)
-	}
+	raw, _ := agentFiles(agentRole, agentSettings, "/Users/g/issues", path, "/Users/g/bin/lineup", "/Users/g/.claude/projects/-Users-g-state-lineup", cfg.TrackedRepos(), cfg.PrefixedRepos())
 	_, section, ok := strings.Cut(string(raw), "\n## Repo prefixes\n")
 	if !ok {
 		t.Fatalf("the role has no Repo prefixes section:\n%s", raw)
@@ -875,10 +857,7 @@ func TestTheRoleNamesEachRepoPrefixAndItsFileRule(t *testing.T) {
 	if !strings.Contains(local, "run `lineup next-id <repo>`") {
 		t.Errorf("the Local section does not name lineup next-id:\n%s", local)
 	}
-	open, _, err := agentFiles(agentRole, agentSettings, "/Users/g/issues", path, "/Users/g/bin/lineup", "/Users/g/.claude/projects/-Users-g-state-lineup", nil, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
+	open, _ := agentFiles(agentRole, agentSettings, "/Users/g/issues", path, "/Users/g/bin/lineup", "/Users/g/.claude/projects/-Users-g-state-lineup", nil, nil)
 	if !strings.Contains(string(open), "No Repo has a prefix.") {
 		t.Errorf("a config with no prefix gives no plain Repo prefixes section")
 	}
@@ -978,10 +957,7 @@ func TestABadLayoutStopsLineupBeforeItChangesTheHub(t *testing.T) {
 }
 
 func TestTheOrchestratorRunsMakeTicketAndTicketItself(t *testing.T) {
-	raw, _, err := agentFiles(agentRole, agentSettings, "/Users/g/issues", "/Users/g/.config/lineup/config.toml", "/Users/g/bin/lineup", "/Users/g/.claude/projects/-Users-g-state-lineup", nil, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
+	raw, _ := agentFiles(agentRole, agentSettings, "/Users/g/issues", "/Users/g/.config/lineup/config.toml", "/Users/g/bin/lineup", "/Users/g/.claude/projects/-Users-g-state-lineup", nil, nil)
 	role := string(raw)
 	skills := section(t, role, "## Skills")
 	for _, want := range []string{

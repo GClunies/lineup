@@ -300,7 +300,8 @@ func composeAgent(dir string, role []byte, settings string) ([]byte, string, err
 	if err != nil {
 		return nil, "", err
 	}
-	return agentFiles(role, settings, cfg.LocalIssuesDir(), configPath(), self, sessionsDir(os.Getenv("CLAUDE_CONFIG_DIR"), dir), cfg.TrackedRepos(), cfg.PrefixedRepos())
+	role, settings = agentFiles(role, settings, cfg.LocalIssuesDir(), configPath(), self, sessionsDir(os.Getenv("CLAUDE_CONFIG_DIR"), dir), cfg.TrackedRepos(), cfg.PrefixedRepos())
+	return role, settings, nil
 }
 
 // trackersSection names each table that sets a tracker, and its Tracker.
@@ -344,7 +345,7 @@ func prefixesSection(prefixed []config.PrefixedRepo) []byte {
 	return []byte(b.String())
 }
 
-func agentFiles(role []byte, settings, issuesDir, configFile, self, sessions string, tracked []config.TrackedRepo, prefixed []config.PrefixedRepo) ([]byte, string, error) {
+func agentFiles(role []byte, settings, issuesDir, configFile, self, sessions string, tracked []config.TrackedRepo, prefixed []config.PrefixedRepo) ([]byte, string) {
 	out := slices.Concat(role, linearSection, githubSection, localSection, trackersSection(tracked), prefixesSection(prefixed))
 	out = bytes.ReplaceAll(out, []byte("{{issues}}"), []byte(issuesDir))
 	out = bytes.ReplaceAll(out, []byte("{{config}}"), []byte(configFile))
@@ -356,18 +357,14 @@ func agentFiles(role []byte, settings, issuesDir, configFile, self, sessions str
 		"{{configDir}}": filepath.ToSlash(filepath.Dir(configFile)), "{{lineup}}": self,
 		"{{sessions}}": filepath.ToSlash(sessions),
 	} {
-		q, err := json.Marshal(v)
-		if err != nil {
-			return nil, "", err
-		}
+		q, _ := json.Marshal(v)
 		settings = strings.ReplaceAll(settings, k, strings.Trim(string(q), `"`))
 	}
-	return out, settings, nil
+	return out, settings
 }
 
 type hubWindow struct {
 	ID       string
-	Label    string
 	Blocks   []string // block labels
 	BlockIDs []string
 }
@@ -410,7 +407,7 @@ func hubWindows() (map[string]hubWindow, bool, error) {
 	}
 	ws := map[string]hubWindow{}
 	for _, w := range v.Windows {
-		hw := hubWindow{ID: w.ID, Label: w.Label}
+		hw := hubWindow{ID: w.ID}
 		for _, l := range w.Layers {
 			for _, b := range l.Blocks {
 				hw.Blocks = append(hw.Blocks, b.Label)
@@ -481,7 +478,6 @@ func openHub(mode hubMode) error {
 			if _, err := rexRun("window", "close", "-s", hubSession, w.ID); err != nil {
 				return err
 			}
-			delete(windows, label)
 		}
 	}
 	for i, t := range agentTabs {
