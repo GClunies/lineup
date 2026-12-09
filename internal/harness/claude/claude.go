@@ -1,5 +1,6 @@
 // Package claude adapts the Claude Code Harness: the profile folder, the
-// worktree trust entry, the Worker command, and the Stage prompts.
+// worktree trust entry, the Worker command, the Stage prompts, and the usage
+// read (ARCH-HARNESS-001).
 package claude
 
 import (
@@ -181,8 +182,8 @@ func lock(dir string) (func(), error) {
 	}
 }
 
-// SessionFlags name the session, so that the prompt box, the /resume picker,
-// and the terminal title show the name.
+// SessionFlags returns the flags that name the session, so that the prompt
+// box, the /resume picker, and the terminal title show the name.
 func SessionFlags(name string) []string {
 	return []string{"--name", name}
 }
@@ -275,6 +276,7 @@ func allowedTools(kind lifecycle.Kind) string {
 	return "--allowedTools=Bash(lineup ask:*)"
 }
 
+// TaskInfo is what a Stage prompt tells a Worker about its Task.
 type TaskInfo struct {
 	// ID is the Task's ID on the Board.
 	ID string
