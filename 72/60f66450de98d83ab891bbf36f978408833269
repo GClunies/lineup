@@ -1,0 +1,25 @@
+internal/linear/order.go
+  s_6f800cfffa8178::t_8878aa4d19cd62 132-133,135,138-139
+  s_6f800cfffa8178::t_60ad77c04af4fd 4-5
+  s_6f800cfffa8178::t_f9f142ba9106a0 103-105
+internal/linear/client.go
+  s_6f800cfffa8178::t_0a8e59e305877b 8
+  s_6f800cfffa8178::t_e7e0529b824b24 15
+  s_6f800cfffa8178::t_17ea3c427c007f 469-470
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "7260f66450de98d83ab891bbf36f978408833269",
+  "prompts": {},
+  "sessions": {
+    "s_6f800cfffa8178": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b7cd6050-fc93-4016-a9bb-c404748eeceb",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
