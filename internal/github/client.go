@@ -179,9 +179,12 @@ func (c *Client) Snapshot(ctx context.Context, keys []Key) (map[Key]*PR, error) 
 
 type gqlResponse struct {
 	Data   map[string]*gqlRepo `json:"data"`
-	Errors []struct {
-		Message string `json:"message"`
-	} `json:"errors"`
+	Errors []gqlError          `json:"errors"`
+}
+
+// gqlError is one error of a GraphQL reply.
+type gqlError struct {
+	Message string `json:"message"`
 }
 
 type gqlRepo struct {
@@ -199,50 +202,32 @@ type gqlComment struct {
 	Body   string    `json:"body"`
 }
 
-type gqlCommit struct {
-	Oid string `json:"oid"`
-}
-
-// merge is the commit and the time of a PR's merge, or zeros for a PR that
-// did not merge.
-func merge(c *gqlCommit, at *time.Time) (string, time.Time) {
-	var oid string
-	var t time.Time
-	if c != nil {
-		oid = c.Oid
-	}
-	if at != nil {
-		t = *at
-	}
-	return oid, t
-}
-
 type gqlRollup struct {
 	State string `json:"state"`
 }
 
 type gqlPR struct {
-	Number           int        `json:"number"`
-	URL              string     `json:"url"`
-	State            string     `json:"state"`
-	ClosedAt         time.Time  `json:"closedAt"`
-	IsDraft          bool       `json:"isDraft"`
-	HeadRefOid       string     `json:"headRefOid"`
-	MergeStateStatus string     `json:"mergeStateStatus"`
-	ReviewDecision   string     `json:"reviewDecision"`
-	MergeCommit      *gqlCommit `json:"mergeCommit"`
-	MergedAt         *time.Time `json:"mergedAt"`
-	ReviewRequests   struct {
+	Number           int       `json:"number"`
+	URL              string    `json:"url"`
+	State            string    `json:"state"`
+	ClosedAt         time.Time `json:"closedAt"`
+	IsDraft          bool      `json:"isDraft"`
+	HeadRefOid       string    `json:"headRefOid"`
+	MergeStateStatus string    `json:"mergeStateStatus"`
+	ReviewDecision   string    `json:"reviewDecision"`
+	// MergeCommit and MergedAt are null, and so zero, on a PR that did not merge.
+	MergeCommit struct {
+		Oid string `json:"oid"`
+	} `json:"mergeCommit"`
+	MergedAt       time.Time `json:"mergedAt"`
+	ReviewRequests struct {
 		TotalCount int `json:"totalCount"`
 	} `json:"reviewRequests"`
 	LatestReviews struct {
 		Nodes []struct {
-			Author *struct {
-				Typename string `json:"__typename"`
-				Login    string `json:"login"`
-			} `json:"author"`
-			State       string    `json:"state"`
-			SubmittedAt time.Time `json:"submittedAt"`
+			Author      *gqlAuthor `json:"author"`
+			State       string     `json:"state"`
+			SubmittedAt time.Time  `json:"submittedAt"`
 		} `json:"nodes"`
 	} `json:"latestReviews"`
 	Commits struct {
@@ -278,10 +263,7 @@ type gqlPR struct {
 			IsResolved bool `json:"isResolved"`
 			Opener     struct {
 				Nodes []struct {
-					Author *struct {
-						Typename string `json:"__typename"`
-						Login    string `json:"login"`
-					} `json:"author"`
+					Author *gqlAuthor `json:"author"`
 				} `json:"nodes"`
 			} `json:"opener"`
 			Recent struct {
@@ -417,8 +399,9 @@ func (g gqlPR) toPR() *PR {
 		ReviewDecision:   g.ReviewDecision,
 		ReviewRequests:   g.ReviewRequests.TotalCount,
 		CommitCount:      g.Commits.TotalCount,
+		MergeCommit:      g.MergeCommit.Oid,
+		MergedAt:         g.MergedAt,
 	}
-	pr.MergeCommit, pr.MergedAt = merge(g.MergeCommit, g.MergedAt)
 	for _, r := range g.LatestReviews.Nodes {
 		rv := Review{State: r.State, SubmittedAt: r.SubmittedAt}
 		if r.Author != nil {

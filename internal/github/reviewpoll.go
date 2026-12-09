@@ -101,9 +101,7 @@ func parseReviewed(raw []byte, refs []PRRef) (map[PRRef]*ReviewedPR, error) {
 		Data map[string]*struct {
 			PullRequest *gqlReviewed `json:"pullRequest"`
 		} `json:"data"`
-		Errors []struct {
-			Message string `json:"message"`
-		} `json:"errors"`
+		Errors []gqlError `json:"errors"`
 	}
 	if err := json.Unmarshal(raw, &resp); err != nil {
 		return nil, fmt.Errorf("parse GraphQL response: %w", err)

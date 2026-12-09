@@ -182,9 +182,7 @@ func (c *Client) searchOne(ctx context.Context, viewer string, s Search) ([]Pull
 				Nodes []gqlSearchPR `json:"nodes"`
 			} `json:"s"`
 		} `json:"data"`
-		Errors []struct {
-			Message string `json:"message"`
-		} `json:"errors"`
+		Errors []gqlError `json:"errors"`
 	}
 	parseErr := json.Unmarshal(raw, &resp)
 	switch {
@@ -207,20 +205,17 @@ func (c *Client) searchOne(ctx context.Context, viewer string, s Search) ([]Pull
 }
 
 type gqlSearchPR struct {
-	Number            int       `json:"number"`
-	Title             string    `json:"title"`
-	URL               string    `json:"url"`
-	IsDraft           bool      `json:"isDraft"`
-	CreatedAt         time.Time `json:"createdAt"`
-	IsCrossRepository bool      `json:"isCrossRepository"`
-	HeadRefOid        string    `json:"headRefOid"`
-	BaseRefName       string    `json:"baseRefName"`
-	ViewerDidAuthor   bool      `json:"viewerDidAuthor"`
-	Author            *struct {
-		Typename string `json:"__typename"`
-		Login    string `json:"login"`
-	} `json:"author"`
-	Repository struct {
+	Number            int        `json:"number"`
+	Title             string     `json:"title"`
+	URL               string     `json:"url"`
+	IsDraft           bool       `json:"isDraft"`
+	CreatedAt         time.Time  `json:"createdAt"`
+	IsCrossRepository bool       `json:"isCrossRepository"`
+	HeadRefOid        string     `json:"headRefOid"`
+	BaseRefName       string     `json:"baseRefName"`
+	ViewerDidAuthor   bool       `json:"viewerDidAuthor"`
+	Author            *gqlAuthor `json:"author"`
+	Repository        struct {
 		NameWithOwner string `json:"nameWithOwner"`
 	} `json:"repository"`
 	ReviewRequests struct {
@@ -236,13 +231,10 @@ type gqlSearchPR struct {
 	} `json:"viewerReviews"`
 	LatestReviews struct {
 		Nodes []struct {
-			Author *struct {
-				Typename string `json:"__typename"`
-				Login    string `json:"login"`
-			} `json:"author"`
-			State           string    `json:"state"`
-			SubmittedAt     time.Time `json:"submittedAt"`
-			ViewerDidAuthor bool      `json:"viewerDidAuthor"`
+			Author          *gqlAuthor `json:"author"`
+			State           string     `json:"state"`
+			SubmittedAt     time.Time  `json:"submittedAt"`
+			ViewerDidAuthor bool       `json:"viewerDidAuthor"`
 			Commit          *struct {
 				OID string `json:"oid"`
 			} `json:"commit"`
