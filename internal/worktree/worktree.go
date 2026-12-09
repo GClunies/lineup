@@ -51,22 +51,20 @@ func CreateArgv(bin, repo, branch string) []string {
 	return []string{"sh", "-c", createScript, "sh", bin, repo, branch}
 }
 
-type listOutput struct {
-	Items []struct {
-		Branch   string `json:"branch"`
-		Worktree *struct {
-			Path string `json:"path"`
-		} `json:"worktree"`
-	} `json:"items"`
-}
-
 // worktrees maps the path of each worktree of the Repo to its branch.
 func worktrees(ctx context.Context, bin, repo string) (map[string]string, error) {
 	out, err := run(ctx, bin, "-C", repo, "--config-set", "list.json-schema=2", "list", "--format=json")
 	if err != nil {
 		return nil, err
 	}
-	var l listOutput
+	var l struct {
+		Items []struct {
+			Branch   string `json:"branch"`
+			Worktree *struct {
+				Path string `json:"path"`
+			} `json:"worktree"`
+		} `json:"items"`
+	}
 	if err := json.Unmarshal(out, &l); err != nil {
 		return nil, fmt.Errorf("parse wt list output: %w", err)
 	}
