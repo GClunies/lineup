@@ -1,0 +1,26 @@
+cmd/lineup/service.go
+  s_6f800cfffa8178::t_91ab3531ad4ddc 72-74
+  s_6f800cfffa8178::t_9a1eef5cd70e1b 130-131,133
+  s_6f800cfffa8178::t_3ae91de266bfa7 132
+  s_6f800cfffa8178::t_8085f4e8fff91e 266-267
+  s_6f800cfffa8178::t_0ed48c5bce4acd 36-37,39
+  s_6f800cfffa8178::t_a81627912f01ea 45
+  s_6f800cfffa8178::t_94da1170bb5c7f 111
+  s_6f800cfffa8178::t_cab25014ec0636 193-196,199-200
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "aee7af86d774b32b7217249a5a54c6779542a2f2",
+  "prompts": {},
+  "sessions": {
+    "s_6f800cfffa8178": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b7cd6050-fc93-4016-a9bb-c404748eeceb",
+        "model": "unknown"
+      },
+      "human_author": "Gregory Clunies <greg.clunies@gmail.com>"
+    }
+  }
+}
